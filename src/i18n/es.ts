@@ -341,6 +341,7 @@ export const es: Messages = {
   'selfTest.check.diag': 'diagnóstico',
   'selfTest.check.phone': 'página del teléfono',
   'selfTest.check.controller': 'controlador',
+  'selfTest.check.touch': 'pantalla táctil',
 
   'op.waitingBefore': 'Esperando a la acción anterior.',
   'op.stoppedForPairing': 'Detenido para vincular un coche.',

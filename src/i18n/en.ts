@@ -343,6 +343,7 @@ export const en = {
   'selfTest.check.diag': 'diagnostics',
   'selfTest.check.phone': 'phone page',
   'selfTest.check.controller': 'controller',
+  'selfTest.check.touch': 'touch screen',
 
   'op.waitingBefore': 'Waiting for the action before it.',
   'op.stoppedForPairing': 'Stopped to pair a car.',

@@ -21,7 +21,7 @@ const CHECKS: Record<string, Key> = {
   bridge: 'selfTest.check.bridge',
   screen: 'selfTest.check.screen', sound: 'selfTest.check.sound', status: 'selfTest.check.status',
   cardata: 'selfTest.check.cardata', diag: 'selfTest.check.diag', phone: 'selfTest.check.phone',
-  controller: 'selfTest.check.controller',
+  controller: 'selfTest.check.controller', touch: 'selfTest.check.touch',
 };
 
 /** "Module: controller"; a group or check this app does not know keeps the car's name. */

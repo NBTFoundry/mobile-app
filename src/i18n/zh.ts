@@ -341,6 +341,7 @@ export const zh: Messages = {
   'selfTest.check.diag': '诊断',
   'selfTest.check.phone': '手机页面',
   'selfTest.check.controller': '控制器',
+  'selfTest.check.touch': '触摸屏',
 
   'op.waitingBefore': '正在等待之前的操作。',
   'op.stoppedForPairing': '已停止以配对车辆。',

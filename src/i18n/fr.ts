@@ -341,6 +341,7 @@ export const fr: Messages = {
   'selfTest.check.diag': 'diagnostic',
   'selfTest.check.phone': 'page du téléphone',
   'selfTest.check.controller': 'contrôleur',
+  'selfTest.check.touch': 'écran tactile',
 
   'op.waitingBefore': 'En attente de l’action précédente.',
   'op.stoppedForPairing': 'Arrêté pour associer une voiture.',

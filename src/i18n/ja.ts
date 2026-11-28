@@ -341,6 +341,7 @@ export const ja: Messages = {
   'selfTest.check.diag': '診断',
   'selfTest.check.phone': 'スマホのページ',
   'selfTest.check.controller': 'コントローラー',
+  'selfTest.check.touch': 'タッチ画面',
 
   'op.waitingBefore': '前の操作を待っています。',
   'op.stoppedForPairing': '車両のペアリングのため停止しました。',

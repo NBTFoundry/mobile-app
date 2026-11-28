@@ -341,6 +341,7 @@ export const de: Messages = {
   'selfTest.check.diag': 'Diagnose',
   'selfTest.check.phone': 'Telefonseite',
   'selfTest.check.controller': 'Controller',
+  'selfTest.check.touch': 'Touchscreen',
 
   'op.waitingBefore': 'Warten auf die vorherige Aktion.',
   'op.stoppedForPairing': 'Angehalten, um ein Fahrzeug zu koppeln.',
