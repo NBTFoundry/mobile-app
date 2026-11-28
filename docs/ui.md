@@ -80,7 +80,9 @@ flowchart TD
   phone. NBT Manager releases use their own update flow; from 0.5.2 the car starts the new
   one at once.
 - Phone page (an installed application whose package declares `companion`): read every 2 s
-  while shown; a malformed widget is left out (`src/protocol/companion.ts`).
+  while shown; a malformed widget is left out (`src/protocol/companion.ts`). A list (bridge
+  1.11) shows the rows the application gave, "21–40 of 312", Previous and Next: the phone asks
+  for another window and reads the page again after 0.3 s.
 - A Wi-Fi code another app hands over (`nbtmanager://pair?wifi=…`) opens Pair a car with it;
   nothing starts until the user taps.
 - "What's new" (`src/whatsNew.ts`): once after an update that brings something, and again

@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: MPL-2.0
 /** An application's page on the phone: its widgets, read every 2 s while shown, and the
- * driver's taps sent back. The application decides what each tap changes. */
-import { useEffect, useState } from 'react';
+ * driver's taps sent back. The application decides what each tap changes. A list shows the
+ * rows the application gave and pages through the rest: it asks for another window, then
+ * reads the page again at once. */
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { COMPANION_POLL_MS, openCompanion, refreshCompanion, tapCompanion, type CompanionResult } from '../car/companion';
-import type { Widget } from '../protocol/companion';
+import { windowValue, type Widget } from '../protocol/companion';
 import type { CarRecord } from '../store/cars';
 import { Dialog } from '../ui/Dialog';
 import { Body, Busy, Button, Heading, Label, Panel, Progress, Row } from '../ui/kit';
 import { t } from '../i18n';
 
 type Choice = Extract<Widget, { kind: 'choice' }>;
+type List = Extract<Widget, { kind: 'list' }>;
+
+/** How long the application gets to publish another window before the page is read again. */
+const WINDOW_READ_MS = 300;
 
 export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: string; onClose: () => void }) {
   const [result, setResult] = useState<CompanionResult>();
@@ -18,6 +24,8 @@ export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: str
   const [problem, setProblem] = useState<string>();
   /** Opened when the panel opens, and again on Retry. */
   const [round, setRound] = useState(0);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -39,6 +47,35 @@ export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: str
     setProblem(undefined);
     setProblem(await tapCompanion(car, app, id, value));
   };
+  /** Asks list `id` for its rows from `first`, then reads the page without waiting 2 s. */
+  const showRows = async (id: string, first: number) => {
+    setProblem(undefined);
+    const failed = await tapCompanion(car, app, id, windowValue(first));
+    if (failed) { setProblem(failed); return; }
+    await new Promise(resolve => setTimeout(resolve, WINDOW_READ_MS));
+    const shown = await refreshCompanion(car, app);
+    if (mounted.current && 'page' in shown) setResult(shown);
+  };
+  const list = (w: List, key: string) => {
+    const size = Math.max(w.next - w.first, 1);
+    return (
+      <View key={key} style={styles.list}>
+        <Body muted>{w.label}</Body>
+        {w.rows.map(row => <Row key={row.key} title={row.text} onPress={() => void tap(w.id, row.key)} />)}
+        {w.total > w.next - w.first ? (
+          <View style={styles.pager}>
+            <Body muted>{t('companion.rows', { from: w.total ? w.first + 1 : 0, to: w.next, total: w.total })}</Body>
+            <View style={styles.buttons}>
+              <Button label={t('companion.previous')} kind="plain" disabled={w.first === 0}
+                onPress={() => void showRows(w.id, Math.max(w.first - size, 0))} />
+              <Button label={t('companion.next')} kind="plain" disabled={w.next >= w.total}
+                onPress={() => void showRows(w.id, w.next)} />
+            </View>
+          </View>
+        ) : null}
+      </View>
+    );
+  };
   const retry = () => {
     setResult(undefined); setProblem(undefined);
     setRound(r => r + 1);
@@ -54,6 +91,7 @@ export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: str
       case 'choice': return <Row key={key} title={w.label} detail={w.value} onPress={() => setChoosing(w)} />;
       case 'progress': return <View key={key} style={styles.progress}><Body muted>{w.label}</Body>
         <Progress value={w.percent / 100} /></View>;
+      case 'list': return list(w, key);
     }
   };
   return (
@@ -81,5 +119,7 @@ export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: str
 const styles = StyleSheet.create({
   widgets: { gap: 12 },
   progress: { gap: 6 },
+  list: { gap: 8 },
+  pager: { gap: 6 },
   buttons: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
 });

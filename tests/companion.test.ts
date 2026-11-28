@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { isValue, parseCompanion, WIDGETS_MAX } from '../src/protocol/companion';
+import { isValue, parseCompanion, ROWS_MAX, windowValue, WIDGETS_MAX } from '../src/protocol/companion';
 
 describe('phone page', () => {
   it('reads every widget', () => {
@@ -28,6 +28,29 @@ describe('phone page', () => {
     'COMPANION\tready\n', 'COMPANION\tready\nx\ntext\ta\n', 'COMPANION\tready\n01\n', 'COMPANION\ton\n',
     'COMPANION\tready\n1\ntext\ta', `COMPANION\tready\n1\n${'text\ta\n'.repeat(WIDGETS_MAX + 1)}`,
   ])('rejects a malformed reply %#', text => expect(() => parseCompanion(text)).toThrow());
+
+  it('reads a list and its window (bridge 1.11)', () => {
+    const page = parseCompanion('COMPANION\tready\n3\nlist\tgames\tGames\t40\t20\t20\tAlpha\t21\tBeta\n');
+    expect(page).toEqual({ on: true, sequence: '3', widgets: [{ kind: 'list', id: 'games', label: 'Games', total: 40,
+      first: 20, next: 22, rows: [{ key: '20', text: 'Alpha' }, { key: '21', text: 'Beta' }] }] });
+    // An empty list; a malformed row is left out, its place kept for paging.
+    expect(parseCompanion('COMPANION\tready\n1\nlist\tg\tG\t0\t0\n')).toMatchObject({ widgets: [{ total: 0, rows: [] }] });
+    expect(parseCompanion('COMPANION\tready\n1\nlist\tg\tG\t9\t0\t@1\tx\tk\ty\tk\tz\n'))
+      .toMatchObject({ widgets: [{ next: 3, rows: [{ key: 'k', text: 'y' }] }] });
+    expect(windowValue(40)).toBe('@40');
+    expect(isValue(windowValue(4294967295))).toBe(true);
+  });
+
+  it('leaves out a malformed list', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => `${i}\tRow ${i}`).join('\t');
+    const bad = ['list\tg\tG\t2\t1\t0\ta\t1\tb', 'list\tG\tG\t1\t0\t0\ta', 'list\tg\tG\t01\t0',
+      'list\tg\tG\t1\t0\t0', 'list\tg\t\t1\t0\t0\ta', `list\tg\tG\t99\t0\t${rows(ROWS_MAX + 1)}`,
+      'list\tg\tG\t4294967296\t0'];
+    const page = parseCompanion(`COMPANION\tready\n1\n${bad.join('\n')}\ntext\tok\n`);
+    expect(page).toEqual({ on: true, sequence: '1', widgets: [{ kind: 'text', text: 'ok' }] });
+    expect(parseCompanion(`COMPANION\tready\n1\nlist\tg\tG\t99\t0\t${rows(ROWS_MAX)}\n`))
+      .toMatchObject({ widgets: [{ next: ROWS_MAX }] });
+  });
 
   it('checks event values', () => {
     expect(isValue('', true) && isValue('eco') && !isValue('') && !isValue('a,b') && !isValue('a\tb')

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** An application's phone page (the manager's docs/companion-bridge.md): `COMPANION\toff\n`,
  * or `COMPANION\tready\n`, a sequence line and one widget per line. The page comes from the
- * application: a malformed widget is left out, not the page. */
+ * application: a malformed widget is left out, not the page; a malformed row, not the list. */
 import { ProtocolError, isU64 } from './bytes';
 import { MAX_REPLY } from './replies';
 
@@ -11,11 +11,16 @@ export type Widget =
   | { kind: 'button'; id: string; label: string }
   | { kind: 'toggle'; id: string; label: string; on: boolean }
   | { kind: 'choice'; id: string; label: string; value: string; choices: string[] }
-  | { kind: 'progress'; label: string; percent: number };
+  | { kind: 'progress'; label: string; percent: number }
+  /** Rows `first` to `next - 1` of `total` (bridge 1.11); `rows` leaves out malformed ones. */
+  | { kind: 'list'; id: string; label: string; total: number; first: number; next: number; rows: ListRow[] };
+
+export type ListRow = { key: string; text: string };
 
 export type CompanionPage = { on: false } | { on: true; sequence: string; widgets: Widget[] };
 
 export const WIDGETS_MAX = 32;
+export const ROWS_MAX = 50;
 const ID = /^[a-z0-9_-]{1,24}$/;
 const CONTROL = /[\x00-\x1f\x7f]/;
 
@@ -35,9 +40,33 @@ const isText = (s: string | undefined): s is string =>
 export const isValue = (s: string | undefined, empty = false): s is string =>
   s !== undefined && (empty || s.length > 0) && !CONTROL.test(s) && !s.includes(',') && utf8Length(s) <= 24;
 export const isWidgetId = (s: string | undefined): s is string => !!s && ID.test(s);
+/** A list's count or row number: canonical decimal, 32 bits. */
+const isCount = (s: string | undefined): s is string => !!s && /^(0|[1-9][0-9]{0,9})$/.test(s) && Number(s) <= 0xffffffff;
+
+/** The event value that asks list for its rows from `first`. */
+export const windowValue = (first: number) => `@${first}`;
+
+function list(fields: string[]): Widget | undefined {
+  const [id, label, total, first, ...cells] = fields;
+  if (!isWidgetId(id) || !isText(label) || !isCount(total) || !isCount(first) || cells.length % 2) return undefined;
+  const count = cells.length / 2;
+  if (count > ROWS_MAX || Number(first) + count > Number(total)) return undefined;
+  const rows: ListRow[] = [];
+  const keys = new Set<string>();
+  for (let i = 0; i < cells.length; i += 2) {
+    const key = cells[i], text = cells[i + 1];
+    if (isValue(key) && !key.startsWith('@') && isText(text) && !keys.has(key)) {
+      keys.add(key);
+      rows.push({ key, text });
+    }
+  }
+  return { kind: 'list', id, label, total: Number(total), first: Number(first), next: Number(first) + count, rows };
+}
 
 function widget(line: string): Widget | undefined {
-  const [kind, a, b, c, d, ...rest] = line.split('\t');
+  const fields = line.split('\t');
+  if (fields[0] === 'list') return list(fields.slice(1));
+  const [kind, a, b, c, d, ...rest] = fields;
   if (rest.length) return undefined;
   switch (kind) {
     case 'title':
