@@ -109,7 +109,13 @@ The **manager installer** is the exception to car-side approval: it installs,
 updates and removes NBT Manager itself over SSH through a Wi-Fi ENET adapter,
 using the Rust installer core from `NBTFoundry/installer` (`mobile/`, through
 UniFFI). It enables SSH on the head unit only after the user agrees, and asks
-before removing.
+before removing. The store app carries no NBT Manager release: the installer
+sends the one in the library (`src/installer/release.ts`), offers to download
+the catalog's when the phone holds none or an older one, and the core checks
+the file against its built-in key and reads it where it lies. A new manager
+release therefore needs no build or update of the app, and the phone keeps one
+copy for the installer and for a paired car. A kit build has its release built
+in.
 
 ### Pairing from another app
 
@@ -138,9 +144,10 @@ yarn prebuild          # generates android/ (not committed)
 `yarn installer-core` (`scripts/build-installer-core.sh`) builds
 `libnbt_installer.so` from `../installer` (or `$NBT_INSTALLER_SOURCE`) and generates
 its UniFFI binding, both into `modules/car-install/android/generated/` (not
-committed). A development build has no manager release inside, so Install and
-Update are unavailable there; `--release` embeds one (`NBT_MANAGER_RELEASE`,
-`NBT_MANAGER_PUBLIC_KEY`, which the manager's kit build sets). For the x86_64
+committed). A development build has no manager key inside, so Install and
+Update are unavailable there unless `NBT_MANAGER_PUBLIC_KEY` is set; `--release`
+needs it, and embeds a release too when `NBT_MANAGER_RELEASE` is set (the
+manager's kit build sets both; the store build only the key). For the x86_64
 emulator: `NBT_INSTALLER_ABIS="arm64-v8a x86_64" yarn installer-core`, and build
 with `-PreactNativeArchitectures=x86_64`.
 
@@ -237,8 +244,8 @@ moves it to another, and to production. Anyone can join closed testing:
 [nbtfoundry.github.io/beta.html](https://nbtfoundry.github.io/beta.html).
 
 The cloud build builds the installer core itself (`eas/build-core.sh`, run as
-`eas-build-post-install`) from the pins in `eas/pins.env`: the installer commit and
-the public NBT Manager release it embeds, checked against `eas/manager-public.pem`.
+`eas-build-post-install`) from the pins in `eas/pins.env`: the installer commit,
+built with the manager's public key (`eas/manager-public.pem`) and no release.
 Play signs the app with its own key; EAS holds only the upload key. Version codes
 are EAS's, from 1000; kit APKs keep their own key and the kit sequence, so a phone
 moves between a store build and a kit APK only by uninstalling (and pairing again).
@@ -260,7 +267,7 @@ iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.
 | `src/store/` | Cars (SecureStore), downloaded packages (app storage), online catalog, the merged application list, preferences, activity, the app's own update, diagnostics |
 | `src/screens/`, `src/ui/` | Screens and shared components, icons, animations ([docs/ui.md](docs/ui.md)) |
 | `src/i18n/` | The texts in each language, the language shown and its detection |
-| `src/installer/` | Manager installer session, state, tools and log panels |
+| `src/installer/` | Manager installer session, state, the release it sends, tools and log panels |
 | `modules/device-key/` | P-256 keys in the Android Keystore (Kotlin) |
 | `modules/car-link/` | Wi-Fi join, allow-listed HTTP on the car network, file hashing (Kotlin) |
 | `modules/car-install/` | The installer core through UniFFI; holds the adapter's Wi-Fi and mobile data (Kotlin) |

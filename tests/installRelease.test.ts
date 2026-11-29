@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: MPL-2.0
+/** The installer sends the newest NBT Manager release the phone holds, and names a newer one online. */
+import { installRelease, newerOnline, type BuiltIn } from '../src/installer/release';
+import type { Catalog } from '../src/store/catalog';
+import type { LibraryEntry } from '../src/store/library';
+
+jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
+jest.mock('../modules/car-link', () => ({ CarLink: {} }));
+
+/** A kit build: a release built in. The store app: the key only. */
+const built: BuiltIn = { available: true, version: '0.5.5', sequence: 5005, files: true };
+const store: BuiltIn = { available: false, version: '', sequence: 0, files: true };
+const held = (app: string, version: string, sequence: string): LibraryEntry => ({
+  sha256: `${app}${sequence}`.padEnd(64, '0'), fileName: `${app}.nbt`, size: 10, addedAt: 1,
+  info: { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [] },
+});
+const fileOf = (entry: LibraryEntry) => `file:///library/${entry.sha256}.nbt`;
+const accepts = (version: string, sequence: number) => () => ({ available: true, version, sequence });
+const refuses = () => ({ available: false, version: '', sequence: 0 });
+const catalog = (...releases: [string, string, boolean?][]): Catalog => ({ generated: 0, fetchedAt: 0, apps: [{
+  id: 'manager', name: 'NBT Manager', summary: '', repo: 'NBTFoundry/manager', license: 'MPL-2.0', category: 'system',
+  releases: releases.map(([version, sequence, prerelease]) => ({ version, sequence, prerelease: !!prerelease, compat: '',
+    properties: [], text: [], notes: [], files: [] })),
+}] });
+
+const sent = (b: BuiltIn) => ({ available: b.available, version: b.version, sequence: b.sequence, file: null });
+
+describe('the release the store app sends', () => {
+  it('is the library\'s, once the core accepts it', () => {
+    expect(installRelease(store, [], refuses, fileOf)).toEqual(sent(store));
+    const release = held('manager', '0.8.0', '8000');
+    expect(installRelease(store, [release], accepts('0.8.0', 8000), fileOf))
+      .toEqual({ available: true, version: '0.8.0', sequence: 8000, file: fileOf(release) });
+    // A file the key does not verify, or another application's package: nothing to send.
+    expect(installRelease(store, [release], refuses, fileOf)).toEqual(sent(store));
+    expect(installRelease(store, [held('doom', '1.0.24', '9000')], accepts('1.0.24', 9000), fileOf)).toEqual(sent(store));
+  });
+
+  it('is none in a build without the key', () => {
+    const none: BuiltIn = { ...store, files: false };
+    let asked = 0;
+    const count = () => { asked += 1; return { available: true, version: '0.8.0', sequence: 8000 }; };
+    expect(installRelease(none, [held('manager', '0.8.0', '8000')], count, fileOf)).toEqual(sent(none));
+    expect(asked).toBe(0);
+  });
+});
+
+describe('the release a kit build sends', () => {
+  it('is the built-in one until the library holds a newer one the core accepts', () => {
+    expect(installRelease(built, [], refuses, fileOf)).toEqual(sent(built));
+    const newer = held('manager', '0.8.0', '8000');
+    expect(installRelease(built, [newer], accepts('0.8.0', 8000), fileOf))
+      .toEqual({ available: true, version: '0.8.0', sequence: 8000, file: fileOf(newer) });
+  });
+
+  it('never goes back, and never takes a file the core refuses', () => {
+    let asked = 0;
+    const count = () => { asked += 1; return { available: true, version: '0.5.0', sequence: 5000 }; };
+    // Older or the same in the library: the core is not even asked.
+    expect(installRelease(built, [held('manager', '0.5.0', '5000')], count, fileOf).file).toBeNull();
+    expect(installRelease(built, [held('manager', '0.5.5', '5005')], count, fileOf).file).toBeNull();
+    expect(asked).toBe(0);
+    // The manifest says newer, the signed release does not, or the signature fails.
+    expect(installRelease(built, [held('manager', '0.8.0', '8000')], count, fileOf)).toEqual(sent(built));
+    expect(installRelease(built, [held('manager', '0.8.0', '8000')], refuses, fileOf)).toEqual(sent(built));
+    expect(asked).toBe(1);
+  });
+});
+
+describe('the release to download', () => {
+  it('is the catalog\'s when the phone holds none or an older one', () => {
+    const one = catalog(['0.8.0', '8000']);
+    expect(newerOnline(one, false, store, sent(store))?.release.version).toBe('0.8.0');
+    expect(newerOnline(one, false, built, sent(built))?.release.version).toBe('0.8.0');
+    expect(newerOnline(catalog(['0.5.5', '5005']), false, built, sent(built))).toBeUndefined();
+    expect(newerOnline(undefined, false, store, sent(store))).toBeUndefined();
+    // Downloaded: nothing more to get.
+    expect(newerOnline(one, false, store, { available: true, version: '0.8.0', sequence: 8000, file: 'f' })).toBeUndefined();
+  });
+
+  it('follows the betas choice and stays quiet in a build without the key', () => {
+    const both = catalog(['0.8.0', '8000'], ['0.9.0', '9000', true]);
+    expect(newerOnline(both, false, store, sent(store))?.release.version).toBe('0.8.0');
+    expect(newerOnline(both, true, store, sent(store))?.release.version).toBe('0.9.0');
+    const none: BuiltIn = { ...store, files: false };
+    expect(newerOnline(both, true, none, sent(none))).toBeUndefined();
+  });
+});

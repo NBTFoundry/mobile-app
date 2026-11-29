@@ -27,15 +27,20 @@ export type InstallTool =
 export type ConnectSettings = { host: string; port: number; user: string; password: string; gateway: string | null };
 
 type CarInstallNative = {
-  /** The manager release built into this app. */
+  /** The manager release built into this app (kit builds; the store app has none), and `files`:
+   * the core has the manager's key, so `release` can accept a downloaded one. */
   bundled(): { available: boolean; version: string; sequence: number; message: string; testApp: boolean;
-    controllerExample: string };
+    controllerExample: string; files: boolean };
+  /** A manager release in a file of the app's storage: `available` when the core's key verifies
+   * it and it is not older than a built-in one. */
+  release(uri: string): { available: boolean; version: string; sequence: number };
   defaults(): Omit<ConnectSettings, 'gateway'>;
   /** Holds the Wi-Fi the phone is on and mobile data, then connects in the background. */
   connect(settings: ConnectSettings): Promise<{ addresses: string[]; mobileData: boolean }>;
   confirmActivation(approve: boolean): void;
-  install(): boolean;
-  update(): boolean;
+  /** `uri`: the file `release` accepted, or null for the built-in release. */
+  install(uri: string | null): boolean;
+  update(uri: string | null): boolean;
   tool(name: InstallTool, text: string | null): boolean;
   disconnect(): void;
   addListener(event: 'onEvent', listener: (event: InstallerEvent) => void): EventSubscription;

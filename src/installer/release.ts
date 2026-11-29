@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: MPL-2.0
+/**
+ * Which NBT Manager release Install and Update send. The store app carries
+ * none: it sends the one in the library, downloaded from the catalog, so a new
+ * manager release needs no new build or update of the app, and the phone keeps
+ * one copy for the installer and for a paired car. The installer core checks
+ * the file's signature against its built-in key and reads it where it lies. A
+ * kit build has a release built in, which a newer one in the library replaces.
+ */
+import { compareU64 } from '../protocol/bytes';
+import { releaseFor, type Catalog, type CatalogApp, type CatalogRelease } from '../store/catalog';
+import { newestFor, type LibraryEntry } from '../store/library';
+
+/** A release as the installer core reports it. */
+export type CoreRelease = { available: boolean; version: string; sequence: number };
+/** The built-in release, and whether the core has the key to check a file with. */
+export type BuiltIn = CoreRelease & { files: boolean };
+
+export type InstallRelease = CoreRelease & {
+  /** The library file to send; null for the built-in release, or when there is none. */
+  file: string | null;
+};
+
+const text = (sequence: number) => String(Math.trunc(sequence));
+
+/** `check` asks the installer core about a library file; `fileOf` gives an entry's location. */
+export function installRelease(built: BuiltIn, library: LibraryEntry[],
+  check: (file: string) => CoreRelease, fileOf: (entry: LibraryEntry) => string): InstallRelease {
+  const held = newestFor(library, 'manager');
+  if (built.files && held && (!built.available || compareU64(held.info.sequence, text(built.sequence)) > 0)) {
+    const file = fileOf(held);
+    const checked = check(file);
+    if (checked.available && (!built.available || checked.sequence > built.sequence)) {
+      return { available: true, version: checked.version, sequence: checked.sequence, file };
+    }
+  }
+  return { available: built.available, version: built.version, sequence: built.sequence, file: null };
+}
+
+/** The catalog's release to download: the phone holds none to send, or an older one. */
+export function newerOnline(catalog: Catalog | undefined, betas: boolean, built: BuiltIn, chosen: InstallRelease):
+  { app: CatalogApp; release: CatalogRelease } | undefined {
+  const app = built.files ? catalog?.apps.find(a => a.id === 'manager') : undefined;
+  const release = app && releaseFor(app, betas);
+  return app && release && (!chosen.available || compareU64(release.sequence, text(chosen.sequence)) > 0)
+    ? { app, release } : undefined;
+}

@@ -40,6 +40,9 @@ flowchart TD
   analytics), When the app opens (connect to the car, off),
   This phone (Activity, Downloads, Your cars, the installer), About (versions, the app's own
   update, links, Share details).
+- **Install NBT Manager on a car** (`InstallerScreen`): names the release it sends, the
+  library's. When the phone holds none, or the catalog lists a newer one, a panel offers to
+  download it; Install and Update wait for a release.
 - **Activity bar** (`ActivityBar`): over the tabs while an action runs (its picture, a line
   for its progress) and after one failed, until Activity is opened.
 

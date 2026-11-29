@@ -18,6 +18,8 @@ import net.cornera.nbtmgr.install.core.Tool
 import net.cornera.nbtmgr.install.core.bundledRelease
 import net.cornera.nbtmgr.install.core.controllerConfigExample
 import net.cornera.nbtmgr.install.core.defaultConnection
+import net.cornera.nbtmgr.install.core.releaseFile
+import net.cornera.nbtmgr.install.core.takesReleaseFiles
 import java.io.File
 
 class ConnectSettings : Record {
@@ -46,6 +48,14 @@ class CarInstallModule : Module() {
 
   private fun current(): Session? = synchronized(lock) { session }
 
+  /** A file of the app's own storage, as a path for the installer core; nothing else is read. */
+  private fun ownFile(uri: String): String {
+    val path = android.net.Uri.parse(uri).takeIf { it.scheme == "file" }?.path ?: throw fail("invalid")
+    val file = File(path).canonicalFile
+    if (!file.path.startsWith(context().filesDir.canonicalPath + File.separator)) throw fail("invalid")
+    return file.path
+  }
+
   override fun definition() = ModuleDefinition {
     Name("CarInstall")
     Events("onEvent")
@@ -59,6 +69,16 @@ class CarInstallModule : Module() {
         "message" to release.message,
         "testApp" to release.testApp,
         "controllerExample" to controllerConfigExample(),
+        "files" to takesReleaseFiles(),
+      )
+    }
+
+    Function("release") { uri: String ->
+      val release = releaseFile(ownFile(uri))
+      mapOf(
+        "available" to release.available,
+        "version" to release.version,
+        "sequence" to release.sequence.toDouble(),
       )
     }
 
@@ -96,8 +116,14 @@ class CarInstallModule : Module() {
     }
 
     Function("confirmActivation") { approve: Boolean -> current()?.confirmActivation(approve) }
-    Function("install") { current()?.install() ?: false }
-    Function("update") { current()?.update() ?: false }
+    Function("install") { uri: String? ->
+      val file = uri?.let { ownFile(it) }
+      current()?.let { if (file != null) it.installFile(file) else it.install() } ?: false
+    }
+    Function("update") { uri: String? ->
+      val file = uri?.let { ownFile(it) }
+      current()?.let { if (file != null) it.updateFile(file) else it.update() } ?: false
+    }
 
     Function("tool") { name: String, text: String? ->
       val tool = when (name) {

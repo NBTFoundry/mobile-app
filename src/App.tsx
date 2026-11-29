@@ -175,7 +175,7 @@ function App() {
   if (route.page === 'licenses') screen = <LicensesScreen />;
   else if (route.page === 'keys') screen = <KeysScreen state={state} />;
   else if (route.page === 'pairing') screen = <PairScreen state={state} code={route.pairCode} />;
-  else if (route.page === 'installer') screen = <InstallerScreen />;
+  else if (route.page === 'installer') screen = <InstallerScreen app={state} />;
   else if (route.page === 'cars') screen = <CarsScreen state={state} />;
   else if (route.page === 'activity') screen = <ActivityScreen />;
   else if (route.page === 'downloads') screen = <DownloadsScreen state={state} />;
