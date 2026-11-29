@@ -165,7 +165,6 @@ async function flushOutboxInner(catalog: Catalog | undefined, fixedNow?: number)
   let sent = 0;
   for (const item of due) {
     if (!permitted()) {
-      await clearOutbox();
       break;
     }
     if (!item.test && !updatesEnabled()) {
@@ -213,7 +212,7 @@ async function flushOutboxInner(catalog: Catalog | undefined, fixedNow?: number)
         break;
       }
     } catch {
-      await recordRetry(item.sha256, clock());
+      if (permitted()) await recordRetry(item.sha256, clock());
       break;
     } finally {
       clearTimeout(timer);

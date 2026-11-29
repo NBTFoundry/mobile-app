@@ -525,4 +525,30 @@ describe('car collection and upload pacing', () => {
     try { await flushOutbox(makeCatalog()); expect(fetch).not.toHaveBeenCalled(); }
     finally { global.fetch = saved; mockState.failWrites = false; }
   });
+
+  it('ignores a late cancellation after re-enabling and requeuing the same report', async () => {
+    const now = Date.now();
+    const body = scrubReport(sampleReport('doom', '1'), '0.4.0')!;
+    await enqueueReport(body, 'doom', { now });
+    let rejectLater!: (reason: Error) => void;
+    let started!: () => void;
+    const began = new Promise<void>(r => { started = r; });
+    const saved = global.fetch;
+    global.fetch = jest.fn(() => new Promise<Response>((_resolve, reject) => {
+      rejectLater = reject; started();
+    }));
+    try {
+      const task = flushOutbox(makeCatalog(), now);
+      await began;
+      await chooseCrashReports(false);
+      await chooseCrashReports(true);
+      await enqueueReport(body, 'doom', { now });
+      rejectLater(new Error('late abort'));
+      await task;
+      const state = await loadOutboxState(now);
+      expect(state.items).toHaveLength(1);
+      expect(state.items[0]!.attempts).toBe(0);
+      expect(state.items[0]!.nextAttemptAt).toBe(now);
+    } finally { global.fetch = saved; }
+  });
 });
