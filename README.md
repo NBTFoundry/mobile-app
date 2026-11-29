@@ -37,8 +37,8 @@ Expo SDK 58, React Native 0.88, Android 10 and later, application id
 `org.nbtfoundry.manager`. In English, French, German, Italian, Spanish, Chinese and
 Japanese, following the phone's language (English for any other); More › Language
 chooses one ([docs/ui.md](docs/ui.md)). Small updates reach the app between store builds:
-it downloads them by itself and starts them the next time it opens; analytics (start-up times, crashes) can be turned off in More
-([docs/updates.md](docs/updates.md)).
+it downloads them by itself and starts them the next time it opens; analytics (start-up times, crashes) and scrubbed car crash reports can be turned off in More
+([docs/updates.md](docs/updates.md), [docs/crash-upload.md](docs/crash-upload.md)).
 
 **Supported head units:** BMW NBT Evo (iDrive 6). Support for the earlier NBT
 may come later.
@@ -265,6 +265,7 @@ iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.
 | --- | --- |
 | `src/protocol/` | Signing text, pairing code, reply and package parsers, session, action flows |
 | `src/car/` | Native link and signer, the action runner, user-facing messages |
+| `src/crash/` | Shared scrubbing rules, car crash report outbox, automatic upload ([docs/crash-upload.md](docs/crash-upload.md)) |
 | `src/route.ts` | Where the app is: tab, page, application, section |
 | `src/store/` | Cars (SecureStore), downloaded packages (app storage), online catalog, the merged application list, preferences, activity, the app's own update, diagnostics |
 | `src/screens/`, `src/ui/` | Screens and shared components, icons, animations ([docs/ui.md](docs/ui.md)) |

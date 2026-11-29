@@ -1,0 +1,25 @@
+NBT Manager crash report
+Application: doom
+Version: 1.0.24
+Sequence: 1000024
+Report: 3
+Time: 2026-11-22 14:03:11
+Started: by hand
+Process: 4182
+Ran: 12.4 s
+Ended: ended by signal 11 (SIGSEGV, invalid memory access)
+NBT Manager: 0.5.5 (sequence 5005)
+Scrubbed: 1 (phone app 0.4.0)
+
+Its output and its host's notes, the end of this run:
+[doom] stage: startup
+[doom] stage: load
+[doom] stage: render
+[doom] FATAL sig=11 code=1 addr=0x10 pc=0x0804b120 lr=0x08049004 sp=0x07fff2c0 stage=render
+[doom] pc in /lib/libc.so.3+0x3e8dc (memcpy+0x1c)
+[doom] lr in /opt/nbt/apps/doom+0x4200
+[host] ended by signal 11 (SIGSEGV, invalid memory access)
+
+The system log's newest fault lines (sloginfo, any process):
+Nov 22 14:03:11    1    10     0 run fault pid 4182 tid 1 signal 11 code 1 ip 0x0804b120 doom
+Nov 22 14:03:11    1    10     0 Process 4182 (doom) terminated SIGSEGV code=1 fltno=11 ip=0804b120

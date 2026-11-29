@@ -315,6 +315,7 @@ export const es: Messages = {
   'crash.cleared': 'Informes de fallos borrados.',
   'crash.clearFailed': 'No se pudieron borrar los informes de fallos. Consulta Actividad para ver los detalles.',
   'crash.refresh': 'Actualizar',
+  'crash.autoSendNote': 'Los nuevos informes de NBT Manager y las apps del catálogo se envían automáticamente sin datos personales. Desactívalo en Más › Ajustes.',
   'selfTest.title': 'Autoprueba',
   'selfTest.reading': 'Leyendo la autoprueba…',
   'selfTest.read': 'Autoprueba leída.',
@@ -525,6 +526,8 @@ export const es: Messages = {
   'theme.hint': "«Como el coche» sigue el tema que muestra la pantalla de tu coche.",
   'diag.title': "Analíticas",
   'diag.detail': "Tiempos de arranque y fallos",
+  'crashUpload.title': "Enviar informes de fallos del coche",
+  'crashUpload.detail': "Sin datos personales, para corregir errores",
   'about.tagline': "NBTFoundry · código abierto",
   'about.app': "Esta app",
   'about.update': "Actualización de la app",
@@ -550,4 +553,5 @@ export const es: Messages = {
   'whatsNew.settings': "Ajustes en Más: claro u oscuro, tema, idioma y lo que hace la app al abrirse.",
   'whatsNew.updates': "La app se actualiza sola: descarga la actualización al abrirse y la aplica en el siguiente inicio.",
   'whatsNew.diagnostics': "Las analíticas ayudan a corregir problemas. Desactívalas en Más › Ajustes.",
+  'whatsNew.crashReports': "Los informes de fallos del coche pueden enviarse automáticamente sin datos personales. Desactívalos en Más › Ajustes.",
 };

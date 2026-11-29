@@ -128,6 +128,22 @@ it('refuses another schema and leaves out a malformed application', () => {
   expect(catalog.apps.map(a => a.id)).toEqual(['gauges']);
 });
 
+it('accepts crashIntake only under HTTPS on Scaleway fr-par functions', () => {
+  const base = { schema: 1, generated: '2026-11-23T09:00:00Z', apps: [] };
+  expect(parseCatalog({ ...base, crashIntake: 'https://crash-intake-abc.functions.fnc.fr-par.scw.cloud' }, 1).crashIntake)
+    .toBe('https://crash-intake-abc.functions.fnc.fr-par.scw.cloud');
+  for (const badUrl of [
+    'http://crash-intake.functions.fnc.fr-par.scw.cloud',
+    'https://evil.example.com/v1/report',
+    'https://crash.functions.fnc.nl-ams.scw.cloud',
+    'https://crash.functions.fnc.fr-par.scw.cloud/extra',
+    'https://crash.functions.fnc.fr-par.scw.cloud?x=1',
+    123,
+  ]) {
+    expect(parseCatalog({ ...base, crashIntake: badUrl }, 1).crashIntake).toBeUndefined();
+  }
+});
+
 it('says what is newest only from a catalog read within a day that lists the application', () => {
   const catalog = catalogOf(app('doom', [{ version: '1.0.0', sequence: '1000000' }]), app('gauges', []));
   expect(listsNewest(catalog, 'doom', catalog.fetchedAt + CATALOG_CURRENT_MS - 1)).toBe(true);

@@ -315,6 +315,7 @@ export const zh: Messages = {
   'crash.cleared': '崩溃报告已清除。',
   'crash.clearFailed': '无法清除崩溃报告。请在“活动”中查看详情。',
   'crash.refresh': '刷新',
+  'crash.autoSendNote': '来自 NBT Manager 和应用目录中应用的新崩溃报告会自动发送，不含个人数据。可在“更多 › 设置”中关闭。',
   'selfTest.title': '自检',
   'selfTest.reading': '正在读取自检结果…',
   'selfTest.read': '已读取自检结果。',
@@ -525,6 +526,8 @@ export const zh: Messages = {
   'theme.hint': "“跟随车辆”使用车辆屏幕显示的主题。",
   'diag.title': "分析数据",
   'diag.detail': "启动时间和崩溃",
+  'crashUpload.title': "发送车辆崩溃报告",
+  'crashUpload.detail': "不含个人数据，用于修复问题",
   'about.tagline': "NBTFoundry · 开源",
   'about.app': "此应用",
   'about.update': "应用更新",
@@ -550,4 +553,5 @@ export const zh: Messages = {
   'whatsNew.settings': "“更多”中的设置：浅色或深色、主题、语言，以及应用打开时的操作。",
   'whatsNew.updates': "应用会自动更新：打开时下载更新，下次启动时生效。",
   'whatsNew.diagnostics': "分析数据有助于修复问题。可在“更多 › 设置”中关闭。",
+  'whatsNew.crashReports': "车辆的崩溃报告可自动发送且不含个人数据。可在“更多 › 设置”中关闭。",
 };

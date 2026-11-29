@@ -315,6 +315,7 @@ export const it: Messages = {
   'crash.cleared': 'Rapporti di arresto anomalo cancellati.',
   'crash.clearFailed': 'Impossibile cancellare i rapporti di arresto anomalo. Vedi Attività per i dettagli.',
   'crash.refresh': 'Aggiorna',
+  'crash.autoSendNote': 'I nuovi rapporti di NBT Manager e delle app del catalogo vengono inviati automaticamente senza dati personali. Disattivalo in Altro › Impostazioni.',
   'selfTest.title': 'Autotest',
   'selfTest.reading': 'Lettura dell’autotest…',
   'selfTest.read': 'Autotest letto.',
@@ -525,6 +526,8 @@ export const it: Messages = {
   'theme.hint': "«Come l’auto» segue il tema mostrato dallo schermo della tua auto.",
   'diag.title': "Dati di analisi",
   'diag.detail': "Tempi di avvio e arresti anomali",
+  'crashUpload.title': "Invia i rapporti sugli arresti dall’auto",
+  'crashUpload.detail': "Senza dati personali, per correggere i bug",
   'about.tagline': "NBTFoundry · open source",
   'about.app': "Questa app",
   'about.update': "Aggiornamento dell’app",
@@ -550,4 +553,5 @@ export const it: Messages = {
   'whatsNew.settings': "Impostazioni in Altro: chiaro o scuro, tema, lingua e cosa fa l’app all’apertura.",
   'whatsNew.updates': "L’app si aggiorna da sola: scarica l’aggiornamento all’apertura e lo applica all’avvio successivo.",
   'whatsNew.diagnostics': "I dati di analisi aiutano a risolvere i problemi. Puoi disattivarli in Altro › Impostazioni.",
+  'whatsNew.crashReports': "I rapporti sugli arresti dall’auto possono essere inviati automaticamente senza dati personali. Puoi disattivarli in Altro › Impostazioni.",
 };

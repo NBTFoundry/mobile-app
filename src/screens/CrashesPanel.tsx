@@ -7,6 +7,7 @@ import { clearCrashReports, crashTitle, fetchAllCrashes, fetchCrash, fetchCrashe
 import type { CarLog } from '../car/logs';
 import type { CarCrash } from '../protocol/replies';
 import type { CarRecord } from '../store/cars';
+import { usePreferences } from '../store/preferences';
 import { Body, Busy, Button, Label, Panel, Row } from '../ui/kit';
 import { t } from '../i18n';
 import { LogView, share } from './LogView';
@@ -21,6 +22,7 @@ export function CrashesPanel({ car, app, onClose, onRead }: {
   const [busy, setBusy] = useState<string>();
   /** Read when the panel opens, and again on Refresh. */
   const [round, setRound] = useState(0);
+  const sendingCrashes = usePreferences().crashReports !== false;
   const tell = useEffectEvent((count: number) => onRead?.(count));
   useEffect(() => {
     let live = true;
@@ -64,6 +66,7 @@ export function CrashesPanel({ car, app, onClose, onRead }: {
   return (
     <Panel>
       <Label>{t('crash.title')}</Label>
+      {sendingCrashes ? <Body muted>{t('crash.autoSendNote')}</Body> : null}
       {list && 'unsupported' in list ? <Body muted>{t('crash.unsupported')}</Body> : null}
       {list && 'problem' in list ? <Body>{list.problem}</Body> : null}
       {crashes && !crashes.length ? <Body muted>{t('crash.none')}</Body> : null}

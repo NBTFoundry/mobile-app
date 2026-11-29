@@ -12,7 +12,8 @@ import { HOME, back, depth, screenKey, type Route, type Tab } from './route';
 import { refreshApps } from './car/operations';
 import { loadCars, selectCar, type CarRecord } from './store/cars';
 import { followAppUpdates } from './store/appUpdate';
-import { fetchCatalog, loadCachedCatalog, type Catalog } from './store/catalog';
+import { currentCatalog, fetchCatalog, loadCachedCatalog, setLatestCatalog, type Catalog } from './store/catalog';
+import { flushOutbox, followCrashUploads } from './crash/upload';
 import { bindLibrary } from './store/downloads';
 import { loadLibrary, type LibraryEntry } from './store/library';
 import { loadPreferences, preferences, usePreferences } from './store/preferences';
@@ -70,7 +71,11 @@ function App() {
   const [selected, setSelected] = useState<string>();
   const [library, setLibraryState] = useState<LibraryEntry[]>([]);
   const [libraryReady, setLibraryReady] = useState(false);
-  const [catalog, setCatalog] = useState<Catalog>();
+  const [catalog, setCatalogState] = useState<Catalog>();
+  const setCatalog = useCallback((next: Catalog) => {
+    setLatestCatalog(next);
+    setCatalogState(next);
+  }, []);
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [carsReady, setCarsReady] = useState(false);
   const reloadVersion = useRef(0);
@@ -111,7 +116,10 @@ function App() {
     });
     // The cached copy only: the catalog is read online when the user asks in Apps.
     void loadCachedCatalog().then(cached => {
-      if (live && cached) setCatalog(current => current ?? cached);
+      if (live && cached) {
+        setLatestCatalog(cached);
+        setCatalogState(current => current ?? cached);
+      }
     });
     return () => {
       live = false;
@@ -149,7 +157,10 @@ function App() {
   const opened = useEffectEvent(() => {
     const { autoConnect } = preferences();
     if (autoConnect && car) void refreshApps(car).then(() => reloadCars());
-    void fetchCatalog().then(setCatalog, () => undefined);
+    void fetchCatalog().then(next => {
+      setCatalog(next);
+      void flushOutbox(next);
+    }, () => undefined);
   });
   useEffect(() => {
     if (!ready) return;
@@ -158,6 +169,8 @@ function App() {
   }, [ready, markInteractive]);
   // The app's own update: looked for with no switch, downloaded, started the next time.
   useEffect(() => (ready ? followAppUpdates() : undefined), [ready]);
+  // Scrubbed car crash reports: uploaded later on the phone's internet connection.
+  useEffect(() => (ready ? followCrashUploads(currentCatalog) : undefined), [ready]);
 
   const state: AppState = {
     cars, car, library, libraryReady, setLibrary, catalog, setCatalog,

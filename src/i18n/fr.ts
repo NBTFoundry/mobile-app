@@ -315,6 +315,7 @@ export const fr: Messages = {
   'crash.cleared': 'Rapports de plantage effacés.',
   'crash.clearFailed': 'Impossible d’effacer les rapports de plantage. Voir l’activité pour les détails.',
   'crash.refresh': 'Actualiser',
+  'crash.autoSendNote': 'Les nouveaux rapports de NBT Manager et des applications du catalogue sont envoyés automatiquement sans données personnelles. Désactivez-le dans Plus › Réglages.',
   'selfTest.title': 'Autotest',
   'selfTest.reading': 'Lecture de l’autotest…',
   'selfTest.read': 'Autotest lu.',
@@ -525,6 +526,8 @@ export const fr: Messages = {
   'theme.hint': "« Comme la voiture » suit le thème affiché par l’écran de votre voiture.",
   'diag.title': "Statistiques",
   'diag.detail': "Temps de démarrage et plantages",
+  'crashUpload.title': "Envoyer les rapports de plantage de la voiture",
+  'crashUpload.detail': "Sans données personnelles, pour corriger les bugs",
   'about.tagline': "NBTFoundry · open source",
   'about.app': "Cette application",
   'about.update': "Mise à jour de l’application",
@@ -550,4 +553,5 @@ export const fr: Messages = {
   'whatsNew.settings': "Réglages dans Plus : clair ou sombre, thème, langue, et ce que fait l’application à l’ouverture.",
   'whatsNew.updates': "L’application se met à jour seule : elle télécharge la mise à jour à l’ouverture et l’applique au démarrage suivant.",
   'whatsNew.diagnostics': "Les statistiques aident à corriger les problèmes. Désactivez-les dans Plus › Réglages.",
+  'whatsNew.crashReports': "Les rapports de plantage de la voiture peuvent être envoyés automatiquement sans données personnelles. Désactivez-les dans Plus › Réglages.",
 };

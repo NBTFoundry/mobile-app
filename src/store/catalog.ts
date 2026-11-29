@@ -24,7 +24,16 @@ export type CatalogRelease = { version: string; sequence: string; prerelease: bo
   notes: string[]; files: CatalogFile[] };
 export type CatalogApp = { id: string; name: string; summary: string; repo: string; license: string;
   category: string; releases: CatalogRelease[] };
-export type Catalog = { generated: number; fetchedAt: number; apps: CatalogApp[] };
+export type Catalog = { generated: number; fetchedAt: number; crashIntake?: string; apps: CatalogApp[] };
+
+const CRASH_INTAKE = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+functions\.fnc\.fr-par\.scw\.cloud$/;
+
+/** Validates the catalog's crash intake URL: HTTPS under Scaleway fr-par functions only. */
+export function parseCrashIntake(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 256) return undefined;
+  const trimmed = value.replace(/\/$/, '');
+  return CRASH_INTAKE.test(trimmed) ? trimmed : undefined;
+}
 
 export class CatalogError extends Error {
   constructor(readonly code: 'offline' | 'bad-catalog' | 'download' | 'mismatch') {
@@ -115,7 +124,8 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
       // One malformed application leaves the others listed.
     }
   }
-  return { generated: time(c.generated), fetchedAt, apps };
+  const crashIntake = parseCrashIntake(c.crashIntake);
+  return { generated: time(c.generated), fetchedAt, ...(crashIntake ? { crashIntake } : {}), apps };
 }
 
 /** The release to offer: the newest, or the newest stable one without betas. */
@@ -141,6 +151,13 @@ export function listsNewest(catalog: Catalog | undefined, id: string, now: numbe
     && catalog.apps.some(a => a.id === id && a.releases.length > 0);
 }
 
+let latest: Catalog | undefined;
+
+export const currentCatalog = (): Catalog | undefined => latest;
+export function setLatestCatalog(catalog: Catalog | undefined): void {
+  latest = catalog;
+}
+
 const cacheFile = () => new File(Paths.document, 'catalog.json');
 
 /** The catalog read last time, if any. */
@@ -149,7 +166,9 @@ export async function loadCachedCatalog(): Promise<Catalog | undefined> {
     const file = cacheFile();
     if (!file.exists) return undefined;
     const stored = JSON.parse(await file.text()) as { fetchedAt?: unknown; catalog?: unknown };
-    return parseCatalog(stored.catalog, typeof stored.fetchedAt === 'number' ? stored.fetchedAt : 0);
+    const catalog = parseCatalog(stored.catalog, typeof stored.fetchedAt === 'number' ? stored.fetchedAt : 0);
+    latest = catalog;
+    return catalog;
   } catch {
     return undefined;
   }
@@ -181,6 +200,7 @@ export async function fetchCatalog(now = Date.now()): Promise<Catalog> {
     throw new CatalogError('bad-catalog');
   }
   const catalog = parseCatalog(raw, now);
+  latest = catalog;
   try {
     await cacheFile().write(JSON.stringify({ fetchedAt: now, catalog: raw }));
   } catch {

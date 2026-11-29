@@ -3,6 +3,7 @@
 import { ScrollView, StyleSheet } from 'react-native';
 import type { AppState } from '../App';
 import { useActivities } from '../store/activity';
+import { chooseCrashReports } from '../crash/upload';
 import { chooseDiagnostics } from '../store/diagnostics';
 import { APPEARANCES, THEME_CHOICES, chooseAppearance, chooseAutoConnect, chooseBetas, chooseTheme, usePreferences,
   type Appearance, type ThemeChoice } from '../store/preferences';
@@ -17,9 +18,10 @@ const APPEARANCE_KEYS: Record<Appearance, Key> = { auto: 'appearance.auto', ligh
 const THEME_NAMES: Record<Exclude<ThemeChoice, 'car'>, string> = { bmw: 'BMW', mini: 'MINI', supra: 'Supra' };
 
 export function MoreScreen({ state }: { state: AppState }) {
-  const { appearance, theme, betas, diagnostics, autoConnect } = usePreferences();
+  const { appearance, theme, betas, diagnostics, crashReports, autoConnect } = usePreferences();
   // On unless the user turned them off.
   const sharing = diagnostics !== false;
+  const sendingCrashes = crashReports !== false;
   const latest = useActivities()[0];
   const stored = state.library.reduce((sum, entry) => sum + entry.size, 0);
   return (
@@ -38,6 +40,9 @@ export function MoreScreen({ state }: { state: AppState }) {
         <Row compact icon={<IconTile small name="chart" />} title={t('diag.title')} detail={t('diag.detail')}
           onPress={() => void chooseDiagnostics(!sharing)}
           right={<Toggle on={sharing} label={t('diag.title')} onChange={on => void chooseDiagnostics(on)} />} />
+        <Row compact icon={<IconTile small name="alert" />} title={t('crashUpload.title')} detail={t('crashUpload.detail')}
+          onPress={() => void chooseCrashReports(!sendingCrashes)}
+          right={<Toggle on={sendingCrashes} label={t('crashUpload.title')} onChange={on => void chooseCrashReports(on)} />} />
       </Section>
       <Section title={t('start.title')}>
         <Row compact icon={<IconTile small name="car" />} title={t('start.connect')} detail={t('start.connectDetail')}

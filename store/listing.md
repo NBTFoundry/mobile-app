@@ -24,7 +24,7 @@ NBT Manager puts new apps on the iDrive 6 screen of a BMW, a MINI or a Toyota GR
 • First install: put NBT Manager on a car over a Wi-Fi ENET adapter, or the ENET cable on a USB Ethernet adapter.
 • English, French, German, Italian, Spanish, Chinese and Japanese.
 
-Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Start-up times and crashes are shared to fix problems; one switch turns that off.
+Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Start-up times, crashes and scrubbed car crash reports are shared to fix problems; switches in More › Settings turn them off.
 
 Warning: installing or modifying head-unit software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided as is; use at your own risk. Use applications only while parked.
 
@@ -42,16 +42,18 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
 
 - **Ads:** no.
 - **App access:** "All functionality requires a car with a BMW NBT Evo head unit running NBT Manager; pairing needs the code shown on the car's screen. Without a car, Apps, More › Downloads and the settings can be opened: Apps downloads signed packages into Downloads. The packages are programs for the car's head unit (QNX); the phone stores and forwards them and never executes them."
-- **Data safety** (changed with 0.2.0: app updates and optional diagnostics through Expo):
+- **Data safety** (changed with 0.2.0 and car crash report upload):
   collects data: yes. Encrypted in transit: yes. Deletion request: no.
-  - App info and performance → Crash logs: collected, not shared, optional (Analytics,
-    on by default, a switch in More › Settings), purpose Analytics.
+  - App info and performance → Crash logs: collected, not shared, optional (Analytics and
+    Send crash reports from the car, both on by default with separate switches in More › Settings),
+    purpose Analytics / App functionality. Car crash reports are scrubbed on the phone before upload
+    and carry no user or installation identifier.
   - App info and performance → Diagnostics: collected, not shared, purpose Analytics. Required
     for Google's ML Kit (the QR scanner sends device information); the app's own start-up
-    times are optional.
+    times and car crash diagnostics are optional.
   - Device or other IDs: collected, not shared, purpose Analytics and App functionality: a
     random id of the installation, sent to Expo with an app update check (when the app opens or comes back to the front,
-    always) and with analytics.
+    always) and with analytics. (Car crash report uploads send no installation id.)
 - **Advertising ID:** no.
 - **Target audience:** 18 and over.
 - **Content rating:** utility; no user-generated content, no sharing of location, no purchases.

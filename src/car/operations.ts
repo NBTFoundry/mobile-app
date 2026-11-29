@@ -15,6 +15,7 @@ import { forgetCar, loadCars, newCarId, saveCar, rememberApps, type CarRecord } 
 import { appLabel, packageFile, type LibraryEntry } from '../store/library';
 import { t, tn } from '../i18n';
 import { setConnection } from './connection';
+import { detectNewCrashes } from './crashes';
 import { describeError, describeManagerAccepted, describeOpening, describeStatus, managerRestarts } from './messages';
 import { createKey, deviceSigner, linkCode, nativeLink, removeKey } from './nativeLink';
 import { busy, serialized } from './queue';
@@ -223,6 +224,7 @@ async function remember(car: CarRecord, session: CarSession): Promise<CarRecord>
   const theme = await readTheme(session).catch(() => undefined);
   const updated = await rememberApps(car.id, apps, manager, theme ?? undefined);
   if (!updated) throw new LinkError('cancelled');
+  await detectNewCrashes(updated, session).catch(() => undefined);
   return updated;
 }
 

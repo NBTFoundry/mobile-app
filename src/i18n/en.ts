@@ -317,6 +317,7 @@ export const en = {
   'crash.cleared': 'Crash reports cleared.',
   'crash.clearFailed': 'Couldn’t clear the crash reports. See Activity for details.',
   'crash.refresh': 'Refresh',
+  'crash.autoSendNote': 'New reports from NBT Manager and catalog apps are sent automatically without personal data. Turn off in More › Settings.',
   'selfTest.title': 'Self test',
   'selfTest.reading': 'Reading the self test…',
   'selfTest.read': 'Self test read.',
@@ -527,6 +528,8 @@ export const en = {
   'theme.hint': "Like the car follows the theme your car’s screen shows.",
   'diag.title': "Analytics",
   'diag.detail': "Start-up times and crashes",
+  'crashUpload.title': "Send crash reports from the car",
+  'crashUpload.detail': "Without personal data, to fix bugs",
   'about.tagline': "NBTFoundry · open source",
   'about.app': "This app",
   'about.update': "App update",
@@ -552,4 +555,5 @@ export const en = {
   'whatsNew.settings': "Settings in More: light or dark, theme, language, and what the app does when it opens.",
   'whatsNew.updates': "The app updates itself: it downloads an update when it opens and starts it the next time.",
   'whatsNew.diagnostics': "Analytics help fix problems. Turn them off in More › Settings.",
+  'whatsNew.crashReports': "Crash reports from the car can be sent automatically without personal data. Turn them off in More › Settings.",
 } as const;

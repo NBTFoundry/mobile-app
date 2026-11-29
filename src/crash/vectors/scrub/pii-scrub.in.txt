@@ -1,0 +1,29 @@
+NBT Manager crash report
+Application: snes9x
+Version: 1.63.5
+Sequence: 1063005
+Report: 7
+Time: 2026-11-29 10:20:30
+Started: autostart
+Process: 9912
+Ran: 4.2 s
+Ended: stopped: no heartbeat ('R' on fd 3) for 3 s
+NBT Manager: 0.5.5 (sequence 5005)
+ExtraSecret: drop-me
+
+Its output and its host's notes, the end of this run:
+bt addr 00:11:22:33:44:55 and alt aa-bb-cc-dd-ee-ff
+v4=192.168.178.42 v6=2001:0db8:85a3:0000:0000:8a2e:0370:7334 link=fe80::1%eth0 lo=::1 mapped=::ffff:10.0.0.1
+vin_full=WBA3A5C51DF123456 vin_label VIN DF12345 vin: WBA3A5C51DF123456 VIN unknown
+ssid="My Home WiFi" psk='secret123' passphrase=hunter2 password mypass123
+token=tok_abc key=mysecret name="Fabien's BMW" device=Pixel_6 phone: Pixel serial: SN9876 owner=Alice user=bob
+mail=user.name+tag@example.com
+usb1=/fs/usb0/Super Mario World (USA).sfc usb2=/fs/usb1/roms/Chrono Trigger.smc
+app1=/var/opt/nbt/files/snes9x/Secret Game.sfc save1=/var/opt/nbt/data/snes9x/saves/Secret Game.srm
+usb_noext=/fs/usb0/readme_file
+hex=0123456789abcdef0123456789abcdef addr=0x0123456789abcdef0123456789abcdef
+b64=QWxhZGRpbjpvcGVuIHNlc2FtZSBhYmNkZWZnaA==
+cpp=nbt::app::log_info std::vector _ZN3nbt3app4initEv
+badctrl=abcdef
+[snes9x] FATAL sig=6 code=0 addr=0x0 pc=0x08011220 stage=run
+[snes9x] pc in /lib/libc.so.3+0x1234 (abort+0x10)

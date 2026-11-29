@@ -315,6 +315,7 @@ export const de: Messages = {
   'crash.cleared': 'Absturzberichte gelöscht.',
   'crash.clearFailed': 'Absturzberichte konnten nicht gelöscht werden. Details unter Aktivität.',
   'crash.refresh': 'Aktualisieren',
+  'crash.autoSendNote': 'Neue Berichte von NBT Manager und Katalog-Apps werden automatisch ohne personenbezogene Daten gesendet. Ausschalten unter Mehr › Einstellungen.',
   'selfTest.title': 'Selbsttest',
   'selfTest.reading': 'Selbsttest wird gelesen…',
   'selfTest.read': 'Selbsttest gelesen.',
@@ -525,6 +526,8 @@ export const de: Messages = {
   'theme.hint': "„Wie das Fahrzeug“ folgt dem Design, das der Bildschirm Ihres Fahrzeugs zeigt.",
   'diag.title': "Analysedaten",
   'diag.detail': "Startzeiten und Abstürze",
+  'crashUpload.title': "Absturzberichte vom Fahrzeug senden",
+  'crashUpload.detail': "Ohne personenbezogene Daten, zur Fehlerbehebung",
   'about.tagline': "NBTFoundry · Open Source",
   'about.app': "Diese App",
   'about.update': "App-Update",
@@ -550,4 +553,5 @@ export const de: Messages = {
   'whatsNew.settings': "Einstellungen unter Mehr: hell oder dunkel, Design, Sprache und was die App beim Öffnen tut.",
   'whatsNew.updates': "Die App aktualisiert sich selbst: Sie lädt ein Update beim Öffnen und startet es beim nächsten Mal.",
   'whatsNew.diagnostics': "Analysedaten helfen, Probleme zu beheben. Ausschalten unter Mehr › Einstellungen.",
+  'whatsNew.crashReports': "Absturzberichte vom Fahrzeug können automatisch ohne personenbezogene Daten gesendet werden. Ausschalten unter Mehr › Einstellungen.",
 };

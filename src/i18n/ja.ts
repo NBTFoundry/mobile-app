@@ -315,6 +315,7 @@ export const ja: Messages = {
   'crash.cleared': 'クラッシュレポートを消去しました。',
   'crash.clearFailed': 'クラッシュレポートを消去できませんでした。詳細はアクティビティで確認できます。',
   'crash.refresh': '再読み込み',
+  'crash.autoSendNote': 'NBT Manager とカタログアプリの新しいレポートは個人情報なしで自動送信されます。「その他 › 設定」でオフにできます。',
   'selfTest.title': 'セルフテスト',
   'selfTest.reading': 'セルフテストを読み込み中…',
   'selfTest.read': 'セルフテストを読み込みました。',
@@ -525,6 +526,8 @@ export const ja: Messages = {
   'theme.hint': "「車両に合わせる」は、車両の画面に表示されているテーマに従います。",
   'diag.title': "アナリティクス",
   'diag.detail': "起動時間とクラッシュ",
+  'crashUpload.title': "車両のクラッシュレポートを送信",
+  'crashUpload.detail': "個人情報なしで不具合修正に使用",
   'about.tagline': "NBTFoundry · オープンソース",
   'about.app': "このアプリ",
   'about.update': "アプリのアップデート",
@@ -550,4 +553,5 @@ export const ja: Messages = {
   'whatsNew.settings': "「その他」に設定を追加：ライト／ダーク、テーマ、言語、アプリを開いたときの動作。",
   'whatsNew.updates': "アプリは自動で更新されます。開いたときにアップデートをダウンロードし、次回の起動時に適用します。",
   'whatsNew.diagnostics': "アナリティクスは問題の修正に役立ちます。「その他 › 設定」でオフにできます。",
+  'whatsNew.crashReports': "車両からのクラッシュレポートは個人情報なしで自動送信できます。「その他 › 設定」でオフにできます。",
 };
