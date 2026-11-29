@@ -20,7 +20,7 @@ flowchart TD
   CAR --> PAIR["Pair a car<br/>scan the car's code · confirm digits"]
   MORE["More<br/>settings · this phone · About"] --> ACT["Activity<br/>every action and its result"]
   MORE --> DL["Downloads<br/>packages on this phone"]
-  MORE --> INST["Install NBT Manager on a car<br/>SSH over a Wi-Fi ENET adapter"]
+  MORE --> INST["Install NBT Manager on a car<br/>SSH over a Wi-Fi ENET adapter or the cable"]
 ```
 
 ## The screens

@@ -21,7 +21,7 @@ NBT Manager puts new apps on the iDrive 6 screen of a BMW, a MINI or a Toyota GR
 • Install, update and remove them over the car's Wi-Fi. The car checks every package's signature and you confirm each install on iDrive. A bad update rolls back by itself.
 • Change an application's settings while it runs, send it files such as games you own, read logs and crash reports.
 • Your car's look: the app takes the BMW, MINI or Supra theme of the car you select, in light or dark, or the one you choose.
-• First install: put NBT Manager on a car over a Wi-Fi ENET adapter.
+• First install: put NBT Manager on a car over a Wi-Fi ENET adapter, or the ENET cable on a USB Ethernet adapter.
 • English, French, German, Italian, Spanish, Chinese and Japanese.
 
 Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Not tested on a Supra yet. No account, no ads. Start-up times and crashes are shared to fix problems; one switch turns that off.

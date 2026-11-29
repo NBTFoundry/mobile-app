@@ -15,9 +15,10 @@ class InstallException(val code: String) : Exception(code)
 /**
  * The two networks the installer needs, held while it runs.
  *
- * The car: the Wi-Fi the phone is on, which the user joined in Android's Wi-Fi
- * settings (the Wi-Fi ENET adapter's). Requested without the internet
- * capability, since the adapter has none, and held so Android keeps it.
+ * The car: the ENET cable on a USB Ethernet adapter when one is up, else the
+ * Wi-Fi the phone is on, which the user joined in Android's Wi-Fi settings
+ * (the Wi-Fi ENET adapter's). Requested without the internet capability,
+ * since the car offers none, and held so Android keeps it.
  * The internet: mobile data, for the SSH activation service. Requesting it
  * keeps mobile data up while the Wi-Fi is connected; without it, enabling SSH
  * fails and everything else still works.
@@ -26,15 +27,21 @@ class InstallNetworks(context: Context) {
   private val connectivity = context.getSystemService(ConnectivityManager::class.java)
   private val callbacks = mutableListOf<ConnectivityManager.NetworkCallback>()
 
-  class Held(val car: Network, val addresses: List<Pair<String, Int>>, val internet: Network?)
+  class Held(
+    val car: Network,
+    val addresses: List<Pair<String, Int>>,
+    val internet: Network?,
+    val cable: Boolean,
+  )
 
   suspend fun acquire(): Held {
     release()
-    val wifi = NetworkRequest.Builder()
-      .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+    val cable = ethernetUp()
+    val carRequest = NetworkRequest.Builder()
+      .addTransportType(if (cable) NetworkCapabilities.TRANSPORT_ETHERNET else NetworkCapabilities.TRANSPORT_WIFI)
       .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
       .build()
-    val car = request(wifi, WIFI_MS) ?: throw InstallException("no-wifi")
+    val car = request(carRequest, WIFI_MS) ?: throw InstallException("no-wifi")
     val addresses = connectivity.getLinkProperties(car)?.linkAddresses.orEmpty()
       .mapNotNull { link -> (link.address as? Inet4Address)?.hostAddress?.let { it to link.prefixLength } }
     if (addresses.isEmpty()) {
@@ -45,7 +52,13 @@ class InstallNetworks(context: Context) {
       .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
       .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
       .build()
-    return Held(car, addresses, request(mobile, MOBILE_MS))
+    return Held(car, addresses, request(mobile, MOBILE_MS), cable)
+  }
+
+  /** Whether a wired network is up now: a USB Ethernet adapter with an address. */
+  @Suppress("DEPRECATION") // allNetworks: a snapshot is all that is needed here.
+  private fun ethernetUp(): Boolean = connectivity.allNetworks.any { network ->
+    connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
   }
 
   private suspend fun request(request: NetworkRequest, timeoutMs: Int): Network? =

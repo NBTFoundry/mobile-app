@@ -79,7 +79,8 @@ export async function connect(settings: ConnectSettings): Promise<void> {
   await activateKeepAwakeAsync(KEEP_AWAKE);
   try {
     const result = await CarInstall.connect(settings);
-    set(addLine(current(), t('installer.addresses', { addresses: result.addresses.join(', ') }), now(), true));
+    const where = result.cable ? 'installer.addressesCable' : 'installer.addresses';
+    set(addLine(current(), t(where, { addresses: result.addresses.join(', ') }), now(), true));
     if (!result.mobileData) {
       set(outcome(current(), t('installer.mobileDataOff'), now()));
     }

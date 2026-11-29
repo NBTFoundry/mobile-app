@@ -112,6 +112,7 @@ class CarInstallModule : Module() {
       mapOf(
         "addresses" to held.addresses.map { (ip, prefix) -> "$ip/$prefix" },
         "mobileData" to (held.internet != null),
+        "cable" to held.cable,
       )
     }
 

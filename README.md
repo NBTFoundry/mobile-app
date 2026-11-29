@@ -31,7 +31,7 @@ the phone never approves anything; files are data and go without a prompt, and
 the phone asks before it deletes one. **Apps** lists every application once, with its
 next step: download a signed release from the [NBTFoundry catalog](https://nbtfoundry.github.io),
 install it, update it; picking a local file still works (More › Downloads). On a car
-without NBT Manager, **Install NBT Manager on a car** installs it over a Wi-Fi ENET adapter.
+without NBT Manager, **Install NBT Manager on a car** installs it over a Wi-Fi ENET adapter, or the ENET cable on a USB Ethernet adapter.
 
 Expo SDK 58, React Native 0.88, Android 10 and later, application id
 `org.nbtfoundry.manager`. In English, French, German, Italian, Spanish, Chinese and
@@ -106,7 +106,7 @@ sequenceDiagram
 ```
 
 The **manager installer** is the exception to car-side approval: it installs,
-updates and removes NBT Manager itself over SSH through a Wi-Fi ENET adapter,
+updates and removes NBT Manager itself over SSH through a Wi-Fi ENET adapter or the cable,
 using the Rust installer core from `NBTFoundry/installer` (`mobile/`, through
 UniFFI). It enables SSH on the head unit only after the user agrees, and asks
 before removing. The store app carries no NBT Manager release: the installer

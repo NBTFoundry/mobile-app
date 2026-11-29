@@ -99,7 +99,7 @@ describe('installer state', () => {
   });
 
   it('turns native codes into sentences, never raw errors', () => {
-    expect(connectError('no-wifi')).toBe('Join the adapter’s Wi-Fi first.');
+    expect(connectError('no-wifi')).toBe('Join the adapter’s Wi-Fi or plug in the cable first.');
     expect(connectError('java.lang.IllegalStateException: x')).toBe('Could not start.');
   });
 });
