@@ -15,7 +15,7 @@ import { fetchLog, type LogResult } from './logs';
 import { describeError } from './messages';
 import { act, anyListener, onCarNetwork } from './operations';
 
-/** Silently reads unseen crash reports for catalog apps / NBT Manager into the upload outbox. */
+/** Silently reads unseen crash reports for every valid application into the upload outbox. */
 export async function detectNewCrashes(car: CarRecord, session: CarSession, crashes?: CarCrash[]): Promise<void> {
   const catalog = currentCatalog();
   const queued = await collectFromCar(car, session, catalog, crashes ? { crashes } : {});

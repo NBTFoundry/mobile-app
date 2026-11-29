@@ -18,16 +18,20 @@ import {
 } from '../src/crash/outbox';
 import { validateReport } from '../src/crash/report';
 import { scrubReport } from '../src/crash/scrub';
-import { chooseCrashReports, collectFromCar, flushOutbox, followCrashUploads } from '../src/crash/upload';
+import { acknowledgeCrashNotice, chooseCrashReports, collectFromCar, flushOutbox, followCrashUploads } from '../src/crash/upload';
 import { CarError, type CarSession } from '../src/protocol/session';
 import type { CarRecord } from '../src/store/cars';
 import type { Catalog } from '../src/store/catalog';
-import { keepCrashReports, markWhatsNewSeen } from '../src/store/preferences';
+import { keepCrashReports, markWhatsNewSeen, markCrashNoticeSeen } from '../src/store/preferences';
+import { reserveUpload } from '../src/crash/budget';
+import { noticeShown } from '../src/crash/policy';
 import { WHATS_NEW_ID } from '../src/whatsNew';
 
 const mockState = {
   files: new Map<string, string>(),
   updatesEnabled: true,
+  fileReadHook: undefined as ((uri: string) => Promise<void>) | undefined,
+  failWrites: false,
   appStateListener: undefined as ((state: string) => void) | undefined,
 };
 
@@ -56,9 +60,11 @@ jest.mock('expo-file-system', () => {
       this.name = this.uri.split('/').pop() ?? '';
     }
     get exists() { return mockState.files.has(this.uri); }
+    get size() { return Buffer.byteLength(mockState.files.get(this.uri) ?? ''); }
+    async move(destination: File) { mockState.files.set(destination.uri, mockState.files.get(this.uri) ?? ''); mockState.files.delete(this.uri); this.uri = destination.uri; }
     delete() { mockState.files.delete(this.uri); }
-    async text() { return mockState.files.get(this.uri) ?? ''; }
-    async write(text: string) { mockState.files.set(this.uri, text); }
+    async text() { const text = mockState.files.get(this.uri) ?? ''; await mockState.fileReadHook?.(this.uri); return text; }
+    async write(text: string) { if (mockState.failWrites) throw new Error('disk'); mockState.files.set(this.uri, text); }
   }
   return { Directory, File, Paths: { document: 'doc:', cache: 'cache:' } };
 });
@@ -134,11 +140,14 @@ const savedDev = (globalThis as { __DEV__?: boolean }).__DEV__;
 
 beforeEach(async () => {
   mockState.files.clear();
+  mockState.fileReadHook = undefined;
+  mockState.failWrites = false;
   mockState.updatesEnabled = true;
   (globalThis as { __DEV__?: boolean }).__DEV__ = false;
   setConnection({ state: 'none' });
   await keepCrashReports(true);
   await markWhatsNewSeen(WHATS_NEW_ID);
+  await markCrashNoticeSeen(1);
   await clearOutbox();
 });
 
@@ -247,7 +256,7 @@ describe('car collection and upload pacing', () => {
     },
   }) as unknown as CarSession;
 
-  it('reads max 8 unseen reports, skips sideloaded apps and seen reports, handles old managers', async () => {
+  it('reads max 8 unseen reports, accepts noncatalog apps and skips seen reports, handles old managers', async () => {
     const reports = new Map<string, string>();
     const entries: { app: string; slot: number; version: string }[] = [
       { app: 'sideloaded', slot: 0, version: '1.0.0' },
@@ -274,13 +283,13 @@ describe('car collection and upload pacing', () => {
     const oldSession = makeSession(reports, null);
     expect(await collectFromCar(car, oldSession, catalog, { phoneVersion: '0.4.0' })).toBe(0);
 
-    // First session picks up 8 allowed unseen reports (skips sideloaded, stops at 8).
+    // First session picks up 8 unseen reports, including the noncatalog app.
     const queued = await collectFromCar(car, session, catalog, { now: 1_700_000_000_000, phoneVersion: '0.4.0' });
     expect(queued).toBe(8);
 
-    // Second session picks up only the 1 remaining report.
+    // Second session picks up the 2 remaining reports.
     const queued2 = await collectFromCar(car, session, catalog, { now: 1_700_000_000_100, phoneVersion: '0.4.0' });
-    expect(queued2).toBe(1);
+    expect(queued2).toBe(2);
     expect([...mockState.files.keys()].filter(k => k.startsWith('cache:'))).toEqual([]);
   });
 
@@ -297,7 +306,7 @@ describe('car collection and upload pacing', () => {
 
     try {
       // 1. Notice not shown yet -> neither collects nor uploads.
-      await markWhatsNewSeen(WHATS_NEW_ID - 1);
+      await markCrashNoticeSeen(0);
       const r1 = scrubReport(sampleReport('doom', '1'), '0.4.0')!;
       const q1 = await enqueueReport(r1, 'doom', { now });
       expect(await flushOutbox(catalog, now)).toBe(0);
@@ -305,6 +314,7 @@ describe('car collection and upload pacing', () => {
 
       // 2. Kit build (!updates.isEnabled in non-dev) -> does not upload.
       await markWhatsNewSeen(WHATS_NEW_ID);
+      await markCrashNoticeSeen(1);
       mockState.updatesEnabled = false;
       expect(await flushOutbox(catalog, now)).toBe(0);
       expect(seenRequests).toHaveLength(0);
@@ -356,6 +366,7 @@ describe('car collection and upload pacing', () => {
       // 9. 10/day cap.
       await clearOutbox();
       mockState.files.delete('doc:/crash-outbox/state.json');
+      mockState.files.delete('doc:/crash-upload-budget.json');
       nextStatus = 201;
       for (let i = 10; i < 22; i++) {
         await enqueueReport(scrubReport(sampleReport('doom', String(i)), '0.4.0')!, 'doom', { now });
@@ -392,5 +403,126 @@ describe('car collection and upload pacing', () => {
     } finally {
       global.fetch = savedFetch;
     }
+  });
+
+  it('does not treat the general update notice as crash disclosure', async () => {
+    await markCrashNoticeSeen(0);
+    await markWhatsNewSeen(WHATS_NEW_ID);
+    expect(noticeShown()).toBe(false);
+    expect(await flushOutbox(makeCatalog())).toBe(0);
+    expect(await acknowledgeCrashNotice()).toBe(true);
+    expect(noticeShown()).toBe(true);
+  });
+
+  it('revokes delayed car reads even if the user enables sharing again', async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    const began = new Promise<void>(r => { started = r; });
+    const real = makeSession(new Map([['doom/0', sampleReport('doom', '1')]]), []);
+    const session = { download: async (...args: Parameters<CarSession['download']>) => {
+      started(); await gate; return real.download(...args);
+    } } as CarSession;
+    const task = collectFromCar(makeCar(), session, makeCatalog(), { crashes: [
+      { app: 'doom', slot: 0, report: '1', time: '2026-11-29 12:00:00', version: '1.0.24', ended: 'ended by signal 11' },
+    ] });
+    await began;
+    await chooseCrashReports(false);
+    await chooseCrashReports(true);
+    release();
+    expect(await task).toBe(0);
+    expect((await loadOutboxState()).items).toHaveLength(0);
+    expect([...mockState.files.keys()].filter(k => k.startsWith('cache:'))).toEqual([]);
+  });
+
+  it('does not fetch after opt-out during a file read', async () => {
+    await enqueueReport(scrubReport(sampleReport('doom', '1'), '0.4.0')!, 'doom');
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>(r => { release = r; });
+    const began = new Promise<void>(r => { started = r; });
+    let reads = 0;
+    mockState.fileReadHook = async uri => {
+      if (uri.endsWith('.txt') && ++reads === 2) { mockState.fileReadHook = undefined; started(); await gate; }
+    };
+    const saved = global.fetch;
+    const fetch = jest.fn(async () => ({ status: 201 }) as Response);
+    global.fetch = fetch;
+    try {
+      const task = flushOutbox(makeCatalog());
+      await began;
+      await chooseCrashReports(false);
+      release();
+      await task;
+      expect(fetch).not.toHaveBeenCalled();
+      expect((await loadOutboxState()).items).toHaveLength(0);
+    } finally { global.fetch = saved; }
+  });
+
+  it('aborts an active upload without recreating queued data', async () => {
+    await enqueueReport(scrubReport(sampleReport('doom', '1'), '0.4.0')!, 'doom');
+    let started!: () => void;
+    const began = new Promise<void>(r => { started = r; });
+    const saved = global.fetch;
+    let signal: AbortSignal | undefined;
+    global.fetch = jest.fn((_url, init) => new Promise<Response>((_resolve, reject) => {
+      signal = init?.signal ?? undefined;
+      signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      started();
+    }));
+    try {
+      const task = flushOutbox(makeCatalog());
+      await began;
+      await chooseCrashReports(false);
+      await task;
+      expect(signal?.aborted).toBe(true);
+      expect((await loadOutboxState()).items).toHaveLength(0);
+      expect((await loadOutboxState()).sentCount).toBe(1);
+    } finally { global.fetch = saved; }
+  });
+
+  it('reconciles lost/corrupt metadata and preserves the attempt budget', async () => {
+    const now = Date.now();
+    for (let i = 1; i <= 20; i++) await enqueueReport(scrubReport(sampleReport('doom', String(i)), '0.4.0')!, 'doom', { now });
+    expect(await reserveUpload(now, () => true)).toBe(true);
+    mockState.files.delete('doc:/crash-outbox/state.json');
+    await enqueueReport(scrubReport(sampleReport('doom', '21'), '0.4.0')!, 'doom', { now });
+    expect([...mockState.files.keys()].filter(k => k.endsWith('.txt'))).toHaveLength(1);
+    expect((await loadOutboxState(now)).sentCount).toBe(1);
+    mockState.files.set('doc:/crash-outbox/state.json', '{bad');
+    await loadOutboxState(now);
+    expect([...mockState.files.keys()].filter(k => k.endsWith('.txt'))).toHaveLength(0);
+    expect((await loadOutboxState(now)).sentCount).toBe(1);
+  });
+
+  it('counts permanent refusals toward ten daily attempts', async () => {
+    const now = Date.now();
+    for (let i = 1; i <= 20; i++) await enqueueReport(scrubReport(sampleReport('doom', String(i)), '0.4.0')!, 'doom', { now });
+    const saved = global.fetch;
+    const fetch = jest.fn(async () => ({ status: 422 }) as Response);
+    global.fetch = fetch;
+    try {
+      await flushOutbox(makeCatalog(), now);
+      await flushOutbox(makeCatalog(), now);
+      expect(fetch).toHaveBeenCalledTimes(10);
+      expect((await loadOutboxState(now)).sentCount).toBe(10);
+      await clearOutbox();
+      expect((await loadOutboxState(now)).sentCount).toBe(10);
+    } finally { global.fetch = saved; }
+  });
+
+  it('blocks sending and disclosure if persistence fails', async () => {
+    await markCrashNoticeSeen(0);
+    mockState.failWrites = true;
+    expect(await acknowledgeCrashNotice()).toBe(false);
+    expect(noticeShown()).toBe(false);
+    mockState.failWrites = false;
+    await acknowledgeCrashNotice();
+    await enqueueReport(scrubReport(sampleReport('doom', '1'), '0.4.0')!, 'doom');
+    mockState.failWrites = true;
+    const saved = global.fetch;
+    const fetch = jest.fn(); global.fetch = fetch;
+    try { await flushOutbox(makeCatalog()); expect(fetch).not.toHaveBeenCalled(); }
+    finally { global.fetch = saved; mockState.failWrites = false; }
   });
 });

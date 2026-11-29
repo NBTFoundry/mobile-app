@@ -29,6 +29,7 @@ type Values = {
   /** Unset: never changed, which is on. */
   crashReports?: boolean;
   whatsNew?: number;
+  crashNotice?: number;
 };
 
 const DEFAULTS: Values = { betas: false, appearance: 'auto', theme: 'car', autoConnect: false };
@@ -57,6 +58,7 @@ export async function loadPreferences(): Promise<void> {
       autoConnect: raw?.autoConnect === true,
       diagnostics: typeof raw?.diagnostics === 'boolean' ? raw.diagnostics : values.diagnostics,
       crashReports: typeof raw?.crashReports === 'boolean' ? raw.crashReports : values.crashReports,
+      crashNotice: typeof raw?.crashNotice === 'number' && Number.isSafeInteger(raw.crashNotice) ? raw.crashNotice : undefined,
       whatsNew: typeof raw?.whatsNew === 'number' && Number.isSafeInteger(raw.whatsNew) ? raw.whatsNew : values.whatsNew,
     });
   } catch {
@@ -66,9 +68,9 @@ export async function loadPreferences(): Promise<void> {
 
 /** A default is not written: the file says what was chosen. */
 async function save(): Promise<boolean> {
-  const { betas, appearance, theme, autoConnect, diagnostics, crashReports, whatsNew } = values;
+  const { betas, appearance, theme, autoConnect, diagnostics, crashReports, whatsNew, crashNotice } = values;
   try {
-    await file().write(JSON.stringify({ language: currentChoice(), betas, whatsNew, diagnostics, crashReports,
+    await file().write(JSON.stringify({ language: currentChoice(), betas, whatsNew, crashNotice, diagnostics, crashReports,
       appearance: appearance === DEFAULTS.appearance ? undefined : appearance,
       theme: theme === DEFAULTS.theme ? undefined : theme,
       autoConnect: autoConnect || undefined }));
@@ -95,6 +97,7 @@ export const chooseTheme = (theme: ThemeChoice) => keep({ theme });
 export const chooseAutoConnect = (autoConnect: boolean) => keep({ autoConnect });
 export const keepDiagnostics = (diagnostics: boolean) => keep({ diagnostics });
 export const keepCrashReports = (crashReports: boolean) => keep({ crashReports });
+export const markCrashNoticeSeen = (crashNotice: number) => keep({ crashNotice });
 export const markWhatsNewSeen = (whatsNew: number) => keep({ whatsNew });
 /** Shows the list again (About): as if an older one had been seen. */
 export const showWhatsNewAgain = () => keep({ whatsNew: 0 });

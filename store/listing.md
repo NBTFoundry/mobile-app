@@ -46,8 +46,8 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
   collects data: yes. Encrypted in transit: yes. Deletion request: no.
   - App info and performance → Crash logs: collected, not shared, optional (Analytics and
     Send crash reports from the car, both on by default with separate switches in More › Settings),
-    purpose Analytics / App functionality. Car crash reports are scrubbed on the phone before upload
-    and carry no user or installation identifier.
+    purpose Analytics / App functionality. Car crash reports from all valid applications use a diagnostic-only format filtered on the phone before upload,
+    after the crash disclosure. They carry no user or installation identifier; unknown log prose is omitted.
   - App info and performance → Diagnostics: collected, not shared, purpose Analytics. Required
     for Google's ML Kit (the QR scanner sends device information); the app's own start-up
     times and car crash diagnostics are optional.

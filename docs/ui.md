@@ -105,3 +105,5 @@ serialized; late reads merge into the current record and never recreate a forgot
 pairing. Signed requests are queued; the car's network is held for 2 minutes after the app
 goes to the background and 5 minutes without an action. Preferences live in
 `preferences.json`; a default is not written.
+
+Crash reporting has a dedicated disclosure acknowledgment, independent of the general update-list revision. Fresh and existing installations see the explanation before automatic collection starts; More retains its separate opt-out switch and shows a storage error if saving fails.

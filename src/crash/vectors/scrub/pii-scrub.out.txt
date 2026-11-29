@@ -9,21 +9,9 @@ Process: 9912
 Ran: 4.2 s
 Ended: stopped: no heartbeat ('R' on fd 3) for 3 s
 NBT Manager: 0.5.5 (sequence 5005)
-Scrubbed: 1 (phone app 0.4.0)
+Scrubbed: 2 (phone app 0.4.0)
 
 Its output and its host's notes, the end of this run:
-bt addr <mac> and alt <mac>
-v4=<ip> v6=<ip> link=<ip> lo=<ip> mapped=<ip>
-vin_full=<vin> vin_label VIN <vin> vin: <vin> VIN unknown
-ssid=<redacted> psk=<redacted> passphrase=<redacted> password <redacted>
-token=<redacted> key=<redacted> name=<redacted> device=<redacted> phone: <redacted> serial: <redacted> owner=<redacted> user=<redacted>
-mail=<email>
-usb1=/fs/usb0/<file>.sfc usb2=/fs/usb1/<file>.smc
-app1=/var/opt/nbt/files/snes9x/<file>.sfc save1=/var/opt/nbt/data/snes9x/saves/<file>.srm
-usb_noext=/fs/usb0/<file>
-hex=<blob> addr=0x0123456789abcdef0123456789abcdef
-b64=<blob>
-cpp=nbt::app::log_info std::vector _ZN3nbt3app4initEv
-badctrl=abcdef
+[... omitted ...]
 [snes9x] FATAL sig=6 code=0 addr=0x0 pc=0x08011220 stage=run
 [snes9x] pc in /lib/libc.so.3+0x1234 (abort+0x10)

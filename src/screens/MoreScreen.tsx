@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** What is set once, what stays on this phone, and About. */
+import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import type { AppState } from '../App';
 import { useActivities } from '../store/activity';
@@ -8,7 +9,7 @@ import { chooseDiagnostics } from '../store/diagnostics';
 import { APPEARANCES, THEME_CHOICES, chooseAppearance, chooseAutoConnect, chooseBetas, chooseTheme, usePreferences,
   type Appearance, type ThemeChoice } from '../store/preferences';
 import { ChoiceRow } from '../ui/ChoiceRow';
-import { IconTile, Row, Section, Title, Toggle, formatSize } from '../ui/kit';
+import { Body, IconTile, Row, Section, Title, Toggle, formatSize } from '../ui/kit';
 import { LanguageRow } from '../ui/LanguageRow';
 import { t, tn, type Key } from '../i18n';
 import { AboutCard } from './AboutCard';
@@ -22,6 +23,10 @@ export function MoreScreen({ state }: { state: AppState }) {
   // On unless the user turned them off.
   const sharing = diagnostics !== false;
   const sendingCrashes = crashReports !== false;
+  const [saveFailed, setSaveFailed] = useState(false);
+  const chooseSending = (on: boolean) => {
+    void chooseCrashReports(on).then(() => setSaveFailed(false), () => setSaveFailed(true));
+  };
   const latest = useActivities()[0];
   const stored = state.library.reduce((sum, entry) => sum + entry.size, 0);
   return (
@@ -41,8 +46,9 @@ export function MoreScreen({ state }: { state: AppState }) {
           onPress={() => void chooseDiagnostics(!sharing)}
           right={<Toggle on={sharing} label={t('diag.title')} onChange={on => void chooseDiagnostics(on)} />} />
         <Row compact icon={<IconTile small name="alert" />} title={t('crashUpload.title')} detail={t('crashUpload.detail')}
-          onPress={() => void chooseCrashReports(!sendingCrashes)}
-          right={<Toggle on={sendingCrashes} label={t('crashUpload.title')} onChange={on => void chooseCrashReports(on)} />} />
+          onPress={() => chooseSending(!sendingCrashes)}
+          right={<Toggle on={sendingCrashes} label={t('crashUpload.title')} onChange={on => chooseSending(on)} />} />
+        {saveFailed && <Body>{t('error.storage')}</Body>}
       </Section>
       <Section title={t('start.title')}>
         <Row compact icon={<IconTile small name="car" />} title={t('start.connect')} detail={t('start.connectDetail')}

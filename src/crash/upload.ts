@@ -9,8 +9,9 @@ import type { CarSession } from '../protocol/session';
 import { updatesEnabled } from '../store/appUpdate';
 import type { CarRecord } from '../store/cars';
 import { parseCrashIntake, type Catalog } from '../store/catalog';
-import { keepCrashReports, preferences } from '../store/preferences';
-import { WHATS_NEW_ID } from '../whatsNew';
+import { keepCrashReports, markCrashNoticeSeen } from '../store/preferences';
+import { crashReportsEnabled, noticeShown, collectionPermit, revokeCrashWork, trackUpload, CRASH_NOTICE_REVISION, setNoticePending } from './policy';
+import { reserveUpload } from './budget';
 import { CarLink } from '../../modules/car-link';
 import {
   clearOutbox,
@@ -46,19 +47,13 @@ async function readDevTestConfig(): Promise<DevTestConfig | undefined> {
   }
 }
 
-function noticeShown(): boolean {
-  const seen = preferences().whatsNew;
-  return typeof seen === 'number' && seen >= WHATS_NEW_ID;
-}
-
-function crashReportsEnabled(): boolean {
-  return preferences().crashReports !== false;
-}
-
 /** Switches car crash report uploads on or off; turning off deletes the queue at once. */
 export async function chooseCrashReports(on: boolean): Promise<void> {
-  await keepCrashReports(on);
-  if (!on) await clearOutbox();
+  if (!on) revokeCrashWork();
+  const saved = await keepCrashReports(on);
+  if (!saved && on) await keepCrashReports(false);
+  if (!on || !saved) await clearOutbox();
+  if (!saved) throw new Error('crash-preference-save');
 }
 
 export type CollectOptions = {
@@ -74,8 +69,9 @@ export async function collectFromCar(
   catalog: Catalog | undefined,
   opts: CollectOptions = {},
 ): Promise<number> {
+  const permitted = collectionPermit();
   try {
-    if (!crashReportsEnabled() || !noticeShown()) return 0;
+    if (!permitted() || !noticeShown()) return 0;
     const devConfig = await readDevTestConfig();
     const isTestMode = __DEV__ && (!!devConfig || !!car.desk);
     if (!updatesEnabled() && !isTestMode) return 0;
@@ -86,15 +82,12 @@ export async function collectFromCar(
     const state = await loadOutboxState(now);
     if (isPaused(state, now)) return 0;
 
+    if (!permitted()) return 0;
     const crashes = opts.crashes ?? await listCrashes(session);
     if (!crashes || !crashes.length) return 0;
 
-    const allowedApps = new Set<string>(['manager', ...(catalog?.apps.map(a => a.id) ?? [])]);
-    const allowTestApp = isTestMode && (devConfig?.allowTestApp ?? true);
-    if (allowTestApp) allowedApps.add('test');
-
     const fresh = crashes
-      .filter(c => allowedApps.has(c.app))
+      .filter(c => /^[a-z0-9_-]{1,48}$/.test(c.app))
       .map(c => ({ crash: c, key: `${c.app}/${c.report}/${c.time}` }))
       .filter(({ key }) => !isSeen(state, car.id, key))
       .slice(0, MAX_READ_PER_SESSION);
@@ -106,14 +99,17 @@ export async function collectFromCar(
     for (const { crash, key } of fresh) {
       let tempUri: string | undefined;
       try {
+        if (!permitted()) break;
         const reply = await readCrash(session, crash);
         tempUri = reply.uri;
+        if (!permitted()) break;
         const tempFile = new File(reply.uri);
         const raw = await tempFile.text();
+        if (!permitted()) break;
         newlySeen.push(key);
         const scrubbed = scrubReport(raw, phoneVersion, { testMode: isTestMode });
         if (scrubbed) {
-          const added = await enqueueReport(scrubbed, crash.app, { test: isTestMode, now });
+          const added = await enqueueReport(scrubbed, crash.app, { test: isTestMode, now, permitted });
           if (added.queued) queued++;
         }
       } catch {
@@ -129,7 +125,7 @@ export async function collectFromCar(
         }
       }
     }
-    await markSeen(car.id, newlySeen);
+    if (permitted()) await markSeen(car.id, newlySeen, now);
     return queued;
   } catch {
     return 0;
@@ -139,15 +135,17 @@ export async function collectFromCar(
 let flushing: Promise<number> | undefined;
 
 /** Sends due queued reports over the phone's Internet connection with exponential back-off. */
-export function flushOutbox(catalog: Catalog | undefined, now = Date.now()): Promise<number> {
+export function flushOutbox(catalog: Catalog | undefined, now?: number): Promise<number> {
   if (flushing) return flushing;
-  flushing = flushOutboxInner(catalog, now).finally(() => {
+  flushing = flushOutboxInner(catalog, now).catch(() => 0).finally(() => {
     flushing = undefined;
   });
   return flushing;
 }
 
-async function flushOutboxInner(catalog: Catalog | undefined, now: number): Promise<number> {
+async function flushOutboxInner(catalog: Catalog | undefined, fixedNow?: number): Promise<number> {
+  const clock = () => fixedNow ?? Date.now();
+  const permitted = collectionPermit();
   if (!crashReportsEnabled()) {
     await clearOutbox();
     return 0;
@@ -161,30 +159,34 @@ async function flushOutboxInner(catalog: Catalog | undefined, now: number): Prom
   const intakeUrl = devConfig?.url ?? catalog?.crashIntake;
   if (!intakeUrl) return 0;
 
-  const due = await dueReports(now);
+  const due = await dueReports(clock());
   if (!due.length) return 0;
 
   let sent = 0;
   for (const item of due) {
-    if (!crashReportsEnabled()) {
+    if (!permitted()) {
       await clearOutbox();
       break;
     }
     if (!item.test && !updatesEnabled()) {
-      await recordDropped(item.sha256);
+      await recordDropped(item.sha256, clock());
       continue;
     }
     if (item.test && !__DEV__) {
-      await recordDropped(item.sha256);
+      await recordDropped(item.sha256, clock());
       continue;
     }
     const body = await readQueuedReport(item.sha256);
     if (!body) {
-      await recordDropped(item.sha256);
+      await recordDropped(item.sha256, clock());
       continue;
     }
+    if (!permitted() || currentConnection().state !== 'none') break;
+    if (!await reserveUpload(clock(), permitted)) break;
+    if (!permitted() || currentConnection().state !== 'none') break;
     const url = `${intakeUrl}/v1/report${item.test ? '?test=1' : ''}`;
     const abort = new AbortController();
+    const untrack = trackUpload(abort);
     const timer = setTimeout(() => abort.abort(), UPLOAD_TIMEOUT_MS);
     try {
       const response = await fetch(url, {
@@ -194,26 +196,28 @@ async function flushOutboxInner(catalog: Catalog | undefined, now: number): Prom
         credentials: 'omit',
         signal: abort.signal,
       });
+      if (!permitted()) break;
       if (response.status === 200 || response.status === 201) {
-        await recordSent(item.sha256, now);
+        await recordSent(item.sha256, clock());
         sent++;
       } else if (response.status === 410) {
-        await recordGone(now);
+        await recordGone(clock());
         break;
       } else if (response.status === 429 || response.status >= 500) {
-        await recordRetry(item.sha256, now);
+        await recordRetry(item.sha256, clock());
         break;
       } else if (response.status >= 400 && response.status < 500) {
-        await recordDropped(item.sha256);
+        await recordDropped(item.sha256, clock());
       } else {
-        await recordRetry(item.sha256, now);
+        await recordRetry(item.sha256, clock());
         break;
       }
     } catch {
-      await recordRetry(item.sha256, now);
+      await recordRetry(item.sha256, clock());
       break;
     } finally {
       clearTimeout(timer);
+      untrack();
     }
   }
   return sent;
@@ -222,7 +226,8 @@ async function flushOutboxInner(catalog: Catalog | undefined, now: number): Prom
 /** Flushes the outbox on start-up, returning to foreground, and leaving the car's Wi-Fi. */
 export function followCrashUploads(getCatalog: () => Catalog | undefined): () => void {
   const trigger = () => void flushOutbox(getCatalog());
-  trigger();
+  // Privacy migration/recovery also runs while disclosure is pending.
+  void loadOutboxState().then(trigger, () => undefined);
   let wasOnCar = currentConnection().state !== 'none';
   const unsubApp = AppState.addEventListener('change', state => {
     if (state === 'active') trigger();
@@ -236,4 +241,14 @@ export function followCrashUploads(getCatalog: () => Catalog | undefined): () =>
     unsubApp.remove();
     unsubConn();
   };
+}
+
+/** Called only by the displayed disclosure's close action. */
+export async function acknowledgeCrashNotice(): Promise<boolean> {
+  setNoticePending(true);
+  try {
+    const saved = await markCrashNoticeSeen(CRASH_NOTICE_REVISION);
+    if (!saved) await markCrashNoticeSeen(0);
+    return saved;
+  } finally { setNoticePending(false); }
 }

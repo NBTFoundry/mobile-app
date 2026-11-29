@@ -8,6 +8,7 @@ import {
   utf8ByteLength,
   validateReport,
 } from './report';
+import { filterDiagnostics, scrubIPs } from './privacy';
 
 const SYSTEM_LOG_SECTION = "\nThe system log's newest fault lines (sloginfo, any process):\n";
 const TRUNCATION_MARKER = '\n[... truncated ...]\n';
@@ -112,11 +113,12 @@ export function scrubReport(raw: string, phoneVersion: string, opts: ScrubOption
   keptHeaders.push(`Scrubbed: ${CRASH_RULES.version} (phone app ${phoneVersion})`);
   const headerBlock = `${keptHeaders.join('\n')}\n`;
 
-  let body = parsed.body;
+  let body = scrubIPs(parsed.body);
   for (const rule of SCRUB_REGEXES) {
     body = body.replace(rule.re, rule.replace);
   }
 
+  body = filterDiagnostics(body);
   const candidate = fitToLimit(headerBlock, body);
   if (!candidate) return null;
   const check = validateReport(candidate, { requireScrubbed: true, testMode: opts.testMode });

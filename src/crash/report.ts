@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Crash report rules, UTF-8 helpers, and strict structural/privacy validation. */
 import rulesData from './rules.json';
+import { containsIP, diagnosticLine } from './privacy';
 
 export type HeaderRule = {
   required: boolean;
@@ -31,6 +32,8 @@ export type CrashRules = {
   sections: string[];
   scrub: ScrubRule[];
   reject: RejectRule[];
+  ipTokenPattern: string;
+  diagnosticPatterns: string[];
 };
 
 export const CRASH_RULES: CrashRules = rulesData;
@@ -196,6 +199,9 @@ export function validateReport(text: string, opts: ValidateOptions = {}): Valida
   }
   if (opts.requireScrubbed && !parsed.headers.has('Scrubbed')) return { ok: false, reason: 'not-scrubbed' };
 
+  const revision = parsed.headers.get('Scrubbed');
+  if (revision && !revision.startsWith(`${CRASH_RULES.version} (`)) return { ok: false, reason: 'scrub-version' };
+
   const app = parsed.headers.get('Application')!;
   const version = parsed.headers.get('Version')!;
   const report = parsed.headers.get('Report')!;
@@ -211,6 +217,9 @@ export function validateReport(text: string, opts: ValidateOptions = {}): Valida
   const firstBodyNl = parsed.body.indexOf('\n');
   const firstBodyLine = firstBodyNl >= 0 ? parsed.body.slice(0, firstBodyNl) : parsed.body;
   if (!KNOWN_SECTIONS.has(firstBodyLine)) return { ok: false, reason: 'bad-section' };
+
+  if (containsIP(text)) return { ok: false, reason: 'residual-ip' };
+  if (parsed.body.split('\n').some(line => !diagnosticLine(line))) return { ok: false, reason: 'unsafe-line' };
 
   for (const rule of REJECT_REGEXES) {
     if (rule.re.test(text)) return { ok: false, reason: `residual-${rule.id}` };

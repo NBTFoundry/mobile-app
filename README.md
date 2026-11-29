@@ -265,7 +265,7 @@ iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.
 | --- | --- |
 | `src/protocol/` | Signing text, pairing code, reply and package parsers, session, action flows |
 | `src/car/` | Native link and signer, the action runner, user-facing messages |
-| `src/crash/` | Shared scrubbing rules, car crash report outbox, automatic upload ([docs/crash-upload.md](docs/crash-upload.md)) |
+| `src/crash/` | Shared diagnostic rules, revocable crash-upload policy, recoverable outbox and persistent request budget ([docs/crash-upload.md](docs/crash-upload.md)) |
 | `src/route.ts` | Where the app is: tab, page, application, section |
 | `src/store/` | Cars (SecureStore), downloaded packages (app storage), online catalog, the merged application list, preferences, activity, the app's own update, diagnostics |
 | `src/screens/`, `src/ui/` | Screens and shared components, icons, animations ([docs/ui.md](docs/ui.md)) |
