@@ -14,6 +14,7 @@ import {
   OUTBOX_MAX_FILES,
   PAUSE_410_MS,
   readQueuedReport,
+  recordGone,
   retryDelayMs,
 } from '../src/crash/outbox';
 import { validateReport } from '../src/crash/report';
@@ -493,6 +494,16 @@ describe('car collection and upload pacing', () => {
     await loadOutboxState(now);
     expect([...mockState.files.keys()].filter(k => k.endsWith('.txt'))).toHaveLength(0);
     expect((await loadOutboxState(now)).sentCount).toBe(1);
+  });
+
+  it('keeps a 410 pause when the pacing file is corrupt', async () => {
+    const now = Date.now();
+    await recordGone(now);
+    mockState.files.set('doc:/crash-upload-budget.json', '{bad');
+    const state = await loadOutboxState(now + 1000);
+    expect(isPaused(state, now + 1000)).toBe(true);
+    expect(isPaused(state, now + PAUSE_410_MS + 1)).toBe(false);
+    expect(state.sentCount).toBe(10);
   });
 
   it('counts permanent refusals toward ten daily attempts', async () => {

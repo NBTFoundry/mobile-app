@@ -11,14 +11,15 @@ Ended: ended by signal 11 (SIGSEGV, invalid memory access)
 NBT Manager: 0.5.5 (sequence 5005)
 
 Its output and its host's notes, the end of this run:
-[doom] stage: startup
-[doom] stage: load
-[doom] stage: render
-[doom] FATAL sig=11 code=1 addr=0x10 pc=0x0804b120 lr=0x08049004 sp=0x07fff2c0 stage=render
-[doom] pc in /lib/libc.so.3+0x3e8dc (memcpy+0x1c)
-[doom] lr in /opt/nbt/apps/doom+0x4200
-[host] ended by signal 11 (SIGSEGV, invalid memory access)
+--- 2026-11-22 14:01:58 started 1.0.24 (pid 4182)
+[doom] stage: init
+[doom] stage: I_Init done
+[doom] loading /fs/usb0/Alice Smith/doom2.wad for player Alice
+[doom] FATAL sig=11 code=2 addr=0x0 pc=0x0803e8dc lr=0x080410f4 sp=0xc8001230 stage=I_Init done
+[doom] pc in /fs/sda1/opt/nbt-manager/apps/doom/bin/app+0x3e8dc (R_DrawColumn+0x1c)
+[doom] lr in /usr/lib/libc.so.3+0x410f4 (memcpy+0x14)
+--- 2026-11-22 14:03:11 ended by signal 11 (SIGSEGV, invalid memory access)
 
 The system log's newest fault lines (sloginfo, any process):
-Nov 22 14:03:11    1    10     0 run fault pid 4182 tid 1 signal 11 code 1 ip 0x0804b120 doom
-Nov 22 14:03:11    1    10     0 Process 4182 (doom) terminated SIGSEGV code=1 fltno=11 ip=0804b120
+Nov 22 14:03:11    2    14     0 run fault pid 4182 tid 1 why 11 what 1 ip 0x803e8dc var/opt/nbt-manager/apps/doom/bin/app
+Nov 22 14:03:11    3    10     0 Process 4182 (app) terminated SIGSEGV code=1 fltno=11 ip=0803e8dc(/fs/sda1/opt/nbt-manager/apps/doom/bin/app@R_DrawColumn+0x1c) mapaddr=0003e8dc. ref=00000000

@@ -24,6 +24,7 @@ export type RejectRule = {
 
 export type CrashRules = {
   version: number;
+  acceptedRevisions: number[];
   maxBytes: number;
   title: string;
   headers: Record<string, HeaderRule>;
@@ -200,7 +201,7 @@ export function validateReport(text: string, opts: ValidateOptions = {}): Valida
   if (opts.requireScrubbed && !parsed.headers.has('Scrubbed')) return { ok: false, reason: 'not-scrubbed' };
 
   const revision = parsed.headers.get('Scrubbed');
-  if (revision && !revision.startsWith(`${CRASH_RULES.version} (`)) return { ok: false, reason: 'scrub-version' };
+  if (revision && !CRASH_RULES.acceptedRevisions.some(r => revision.startsWith(`${r} (`))) return { ok: false, reason: 'scrub-version' };
 
   const app = parsed.headers.get('Application')!;
   const version = parsed.headers.get('Version')!;

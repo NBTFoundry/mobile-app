@@ -27,7 +27,9 @@ export async function readBudget(now: number, legacy?: Record<string, unknown>):
     if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw.sentDay) || !plainInt(raw.sentCount) || !plainInt(raw.pausedUntil)) throw new Error('budget-format');
     return raw;
   } catch {
-    const closed = { sentDay: utcDay(now), sentCount: DAILY_UPLOAD_CAP, pausedUntil: 0 };
+    // The queue index mirrors the pause: a corrupt pacing file must not end a 410 pause early.
+    const mirrored = legacy && plainInt(legacy.pausedUntil) ? legacy.pausedUntil : 0;
+    const closed = { sentDay: utcDay(now), sentCount: DAILY_UPLOAD_CAP, pausedUntil: mirrored };
     await writeJSON(stored, closed);
     return closed;
   }

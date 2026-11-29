@@ -14,8 +14,14 @@ When the phone connects to a paired car for an action (opening the app with *Con
 Before anything is written to disk (`src/crash/scrub.ts`, `src/crash/rules.json`):
 
 - Header keys are allowlisted (`Application`, `Version`, `Sequence`, `Report`, `Time`, `Started`, `Process`, `Ran`, `Ended`, `NBT Manager`) and `Scrubbed: <version> (phone app <appVersion>)` is appended.
-- Revision 2 recognizes full and compressed IPv4/IPv6 addresses, including mapped forms and zone IDs. Known identifiers, secrets, names, and user paths are removed.
-- Only known diagnostic lines are retained: section headings, normalized stages, signal/register records and validated fault frames. Unknown or ambiguous text is replaced with a fixed omission marker, including multiword phone/device names. The server independently enforces this same body format and revision.
+- Revision 3 (`rules.json` `version`; the phone and the intake accept revisions 2 and 3, never 1). IPv4/IPv6 addresses in full, compressed, mapped and zoned forms are recognized; known identifiers, secrets, names and user paths are removed.
+- Only lines in the car's own diagnostic formats are kept (`diagnosticPatterns`, written from real car output):
+  - `[app] stage: <stage>` and `[app] FATAL sig=… code=… addr=… pc=… lr=… sp=… stage=<stage>` (also `[app:service]`);
+  - `[app] pc|lr in <object>+0x… (<symbol>+0x…)`, where the object is a system library or NBT Manager's install (`…/opt/nbt-manager/apps/<app>/…`, a guest's `data/<app>/.nbt-payload-N`), never USB or user files;
+  - the host's `--- <date> <time>` notes from a fixed list (started, ended, stopped, install check, service restart, pause);
+  - the system log's `run fault pid …` (dumper) and `Process … terminated SIG…` (process manager) lines, programs only under system or NBT Manager roots;
+  - the GUI crash record.
+- Stage names are fixed strings in the applications' code (letters, digits, `_.()-`, up to four words). Everything else, including apps' free-form output, becomes one fixed omission marker. The server enforces the same body formats.
 - Reports over 48 KiB lose the middle of their output while preserving the start, fault frames at the end, and trailing supported fault lines. Reports still failing validation are discarded.
 - Existing revision-1 queued payloads are deleted on migration. They are never sent by the fixed uploader.
 
@@ -38,4 +44,4 @@ Before anything is written to disk (`src/crash/scrub.ts`, `src/crash/rules.json`
 
 ## Recovery
 
-Queue metadata is replaced through a temporary file. Recovery reconciles actual files and sizes, removes orphan/expired/unsupported payloads, and refuses work if bounds cannot be restored. The attempt budget and 410 pause are kept outside the queue, so cleanup, index corruption and privacy migration cannot reset pacing. Corrupt pacing metadata exhausts the current day's budget conservatively.
+Queue metadata is replaced through a temporary file. Recovery reconciles actual files and sizes, removes orphan/expired/unsupported payloads, and refuses work if bounds cannot be restored. The attempt budget and 410 pause are kept outside the queue, so cleanup, index corruption and privacy migration cannot reset pacing. Corrupt pacing metadata exhausts the current day's budget conservatively and keeps a 410 pause from the queue index's copy.

@@ -15,7 +15,8 @@ it.each(["phone 'Alice Smith Phone' 02:11:22:33:44:55 is CONNECTED over Bluetoot
   expect(report).not.toContain('Alice');
   expect(report).not.toContain('Smith');
   expect(report).not.toContain('peer ');
-  expect(report).toContain('pc=0x0804b120');
+  expect(report).toContain('pc=0x0803e8dc');
+  expect(report).toContain('(R_DrawColumn+0x1c)');
 });
 
 it('refuses the old privacy revision', () => {

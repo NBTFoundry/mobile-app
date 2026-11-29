@@ -380,5 +380,140 @@
     "name": "reject-old-scrub-revision",
     "accept": false,
     "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 1 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n[doom] FATAL sig=11\n"
+  },
+  {
+    "name": "valid-rev3-real-lines",
+    "accept": true,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n--- 2026-11-29 11:59:58 started 1.0.24 (pid 123)\n[doom] stage: I_Init done\n[doom] FATAL sig=11 code=2 addr=0x0 pc=0x0803e8dc lr=0x080410f4 sp=0xc8001230 stage=I_Init done\n[doom] pc in /fs/sda1/opt/nbt-manager/apps/doom/bin/app+0x3e8dc (R_DrawColumn+0x1c)\n[doom] lr in /usr/lib/libc.so.3+0x410f4 (memcpy+0x14)\n--- 2026-11-29 12:00:00 ended by signal 11 (SIGSEGV, invalid memory access)\n\nThe system log's newest fault lines (sloginfo, any process):\nNov 29 12:00:00    2    14     0 run fault pid 123 tid 1 why 11 what 1 ip 0x803e8dc var/opt/nbt-manager/apps/doom/bin/app\nProcess 123 (app) terminated SIGSEGV code=1 fltno=11 ip=0803e8dc(/fs/sda1/opt/nbt-manager/apps/doom/bin/app@R_DrawColumn+0x1c) mapaddr=0003e8dc. ref=00000000\n"
+  },
+  {
+    "name": "valid-rev3-runner-guest",
+    "accept": true,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[nbt-runner] stage: app\n[snes9x:service] stage: run\n[nbt-runner] pc in /fs/sda1/opt/nbt-manager/data/snes9x/.nbt-payload-5100+0x80e0 (+0x80e0)\n[nbt-runner] pc in no loaded object\n--- 2026-11-29 12:00:01 service ended; starting it again in 5 s\n\n\nThe system log's newest fault lines (sloginfo, any process):\nProcess 5100 (.nbt-payload-5100) terminated SIGBUS code=1 fltno=5 ip=008a2de0 ref=0671b85e\n"
+  },
+  {
+    "name": "reject-unknown-revision",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 4 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n--- 2026-11-29 11:59:58 started 1.0.24 (pid 123)\n[doom] stage: I_Init done\n[doom] FATAL sig=11 code=2 addr=0x0 pc=0x0803e8dc lr=0x080410f4 sp=0xc8001230 stage=I_Init done\n[doom] pc in /fs/sda1/opt/nbt-manager/apps/doom/bin/app+0x3e8dc (R_DrawColumn+0x1c)\n[doom] lr in /usr/lib/libc.so.3+0x410f4 (memcpy+0x14)\n--- 2026-11-29 12:00:00 ended by signal 11 (SIGSEGV, invalid memory access)\n\nThe system log's newest fault lines (sloginfo, any process):\nNov 29 12:00:00    2    14     0 run fault pid 123 tid 1 why 11 what 1 ip 0x803e8dc var/opt/nbt-manager/apps/doom/bin/app\nProcess 123 (app) terminated SIGSEGV code=1 fltno=11 ip=0803e8dc(/fs/sda1/opt/nbt-manager/apps/doom/bin/app@R_DrawColumn+0x1c) mapaddr=0003e8dc. ref=00000000\n"
+  },
+  {
+    "name": "reject-usb-frame",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] pc in /fs/usb0/Alice/libx.so+0x10 (x+0x10)\n"
+  },
+  {
+    "name": "reject-app-data-file-frame",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] pc in /fs/sda1/opt/nbt-manager/data/doom/saves/Bob.sav+0x10\n"
+  },
+  {
+    "name": "reject-usb-program",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n\nThe system log's newest fault lines (sloginfo, any process):\nrun fault pid 5 tid 1 why 0 what 0 ip 0x10 fs/usb0/Alice/app\n"
+  },
+  {
+    "name": "reject-free-stage",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: Alice's phone\n"
+  },
+  {
+    "name": "reject-free-host-note",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n--- 2026-11-29 12:00:00 Alice was here\n"
+  },
+  {
+    "name": "reject-process-path-name",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n\nThe system log's newest fault lines (sloginfo, any process):\nProcess 5 (/fs/usb0/Alice/app) terminated SIGSEGV code=1 fltno=11 ip=0804b120\n"
   }
 ]
