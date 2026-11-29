@@ -24,7 +24,7 @@ NBT Manager puts new apps on the iDrive 6 screen of a BMW, a MINI or a Toyota GR
 • First install: put NBT Manager on a car over a Wi-Fi ENET adapter, or the ENET cable on a USB Ethernet adapter.
 • English, French, German, Italian, Spanish, Chinese and Japanese.
 
-Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Not tested on a Supra yet. No account, no ads. Start-up times and crashes are shared to fix problems; one switch turns that off.
+Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Start-up times and crashes are shared to fix problems; one switch turns that off.
 
 Warning: installing or modifying head-unit software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided as is; use at your own risk. Use applications only while parked.
 

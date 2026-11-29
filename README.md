@@ -199,6 +199,8 @@ yarn test:contract
   socket binding need a phone.
 - The installer's state is tested in Jest (`tests/installer.test.ts`); its Rust
   core in `NBTFoundry/installer` (`cargo test --workspace`).
+- In-car check (pairing, installs, updates, and first install from the phone):
+  [docs/car-test.md](docs/car-test.md).
 
 ## Release signing
 
