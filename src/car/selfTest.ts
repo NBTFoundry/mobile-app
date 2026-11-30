@@ -10,7 +10,7 @@ import type { CarRecord } from '../store/cars';
 import { formatDateTime, t, type Key } from '../i18n';
 import { readManager, refreshCompanion, sendTap, tapCompanion } from './companion';
 import { describeError } from './messages';
-import { act, anyListener, onCarNetwork } from './operations';
+import { act, anyListener, onCarNetwork, openManager } from './operations';
 
 export type SelfTestRead = { report: SelfTestReport } | { unsupported: true } | { problem: string };
 
@@ -47,16 +47,22 @@ export function readSelfTestState(car: CarRecord): Promise<SelfTestWatch> {
   }, error => ({ problem: describeError(error) }));
 }
 
-/** Asks the car's open App Manager to start the self test; its problem, or undefined once
- * the car has taken it. */
-export function startSelfTest(car: CarRecord): Promise<string | undefined> {
-  return sendTap(car, MANAGER_PAGE, SELF_TEST_START, '')
-    .then(() => undefined, error => {
-      if (error instanceof CarError && error.status === 409) {
-        return t(error.code === 'manager-closed' ? 'selfTest.openManager' : 'selfTest.busy');
-      }
-      return describeError(error);
-    });
+/** Asks App Manager to start the self test, first asking the car to open it when it is
+ * closed; its problem, or undefined once the car has taken it. */
+export async function startSelfTest(car: CarRecord): Promise<string | undefined> {
+  const tap = () => sendTap(car, MANAGER_PAGE, SELF_TEST_START, '').then(() => undefined, (error: unknown) => {
+    if (error instanceof CarError && error.status === 409) return error.code === 'manager-closed' ? 'closed' : t('selfTest.busy');
+    return describeError(error);
+  });
+  const first = await tap();
+  if (first !== 'closed') return first;
+  try {
+    if (!(await onCarNetwork(car, () => openManager(car)))) return t('selfTest.openManager');
+  } catch (error) {
+    return describeError(error);
+  }
+  const again = await tap();
+  return again === 'closed' ? t('selfTest.openManager') : again;
 }
 
 /** Taking part: how often the pages are read, and for how long at most. */

@@ -135,17 +135,35 @@ describe('opening the manager', () => {
   });
 
   it('wakes through the door and waits for the worker', async () => {
-    const car = new FakeCar(key, () => [202, 'WAKE\topening\n']);
+    let wakes = 0;
+    const car = new FakeCar(key, () => (++wakes < 3 ? [wakes === 1 ? 202 : 200, 'WAKE\topening\n'] : [200, 'WAKE\topen\n']));
     car.down.add(hosts.worker);
     const events: OpeningEvent[] = [];
-    let polls = 0;
     const wait = async () => {
-      if (++polls === 2) car.down.delete(hosts.worker);
+      if (wakes >= 3) car.down.delete(hosts.worker);
     };
     const session = await reachManager(new CarSession(car, key, hosts.worker), new CarSession(car, key, hosts.door),
       e => events.push(e), { cancelled: false }, wait);
     expect(session.host).toBe(hosts.worker);
+    expect(wakes).toBe(3);
     expect(events.map(e => e.kind)).toEqual(['waking', 'opening']);
+  });
+
+  it('follows the wake to the reason it did not open', async () => {
+    // busy: iDrive did not take the manager's screen; off: a manager before 0.14.0.
+    for (const reason of ['busy', 'off'] as const) {
+      let wakes = 0;
+      const car = new FakeCar(key, () => [++wakes === 1 ? 202 : 200, wakes === 1 ? 'WAKE\topening\n' : `WAKE\t${reason}\n`]);
+      car.down.add(hosts.worker);
+      const events: OpeningEvent[] = [];
+      const wait = async () => {
+        if (events.at(-1)?.kind === 'by-hand') car.down.delete(hosts.worker);
+      };
+      await reachManager(new CarSession(car, key, hosts.worker), new CarSession(car, key, hosts.door),
+        e => events.push(e), { cancelled: false }, wait);
+      expect(events).toEqual([{ kind: 'waking' }, { kind: 'opening' }, { kind: 'by-hand', reason }]);
+      expect(wakes).toBe(2);
+    }
   });
 
   it('asks the driver to open it when the car refuses or the door is absent', async () => {

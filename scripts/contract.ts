@@ -243,6 +243,7 @@ async function main() {
     }));
     check(keyRemoved.state === 'key-removed' && (await listKeys(worker))?.length === 0, 'a removed key is no longer listed');
 
+    check(await driver('SET manager phone_open off') === 'OK', 'Open from phone is switched off at the car');
     check(await wake(door) === 'off', 'the door answers off while Open from phone is off');
     check(await driver('SET manager phone_open on') === 'OK', 'Open from phone is switched on at the car');
     check(await wake(door) === 'opening', 'the door accepts a wake request');

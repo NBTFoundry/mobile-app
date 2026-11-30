@@ -331,6 +331,18 @@ export function reachWorker(car: CarRecord, id: number, cancel: Cancel): Promise
     stage: e.kind === 'by-hand' ? 'confirm' : 'connect' }), cancel, realWait);
 }
 
+/** Asks the car to open App Manager, without waiting for the driver to do it; whether it is open. */
+export async function openManager(car: CarRecord): Promise<boolean> {
+  const { worker, door } = sessions(car);
+  try {
+    await reachManager(worker, door, () => undefined, { cancelled: false }, realWait, 0);
+    return true;
+  } catch (error) {
+    if (error instanceof LinkError) return false;
+    throw error;
+  }
+}
+
 export async function managerAction(car: CarRecord, id: number, cancel: Cancel,
   run: (worker: CarSession) => Promise<Status>) {
   const session = await reachWorker(car, id, cancel);
