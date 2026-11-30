@@ -3,9 +3,11 @@
  * shared as a text file. */
 import { File, Paths } from 'expo-file-system';
 import { readSelfTest } from '../protocol/actions';
-import { sortedRows, type SelfTestReport, type SelfTestRow } from '../protocol/selfTest';
+import { SELF_TEST_APPS, SELF_TEST_BUTTON, sortedRows, wantsAnswer, type SelfTestReport,
+  type SelfTestRow } from '../protocol/selfTest';
 import type { CarRecord } from '../store/cars';
 import { formatDateTime, t, type Key } from '../i18n';
+import { refreshCompanion, tapCompanion } from './companion';
 import { describeError } from './messages';
 import { act, anyListener, onCarNetwork } from './operations';
 
@@ -22,7 +24,28 @@ const CHECKS: Record<string, Key> = {
   screen: 'selfTest.check.screen', sound: 'selfTest.check.sound', status: 'selfTest.check.status',
   cardata: 'selfTest.check.cardata', diag: 'selfTest.check.diag', phone: 'selfTest.check.phone',
   controller: 'selfTest.check.controller', touch: 'selfTest.check.touch',
+  plugin: 'selfTest.check.plugin', crash: 'selfTest.check.crash', denied: 'selfTest.check.denied',
+  policy: 'selfTest.check.policy', obd: 'selfTest.check.obd', codes: 'selfTest.check.codes',
+  units: 'selfTest.check.units', swipe: 'selfTest.check.swipe',
 };
+
+/** Taking part: how often the pages are read, and for how long at most. */
+export const SELF_TEST_WATCH_MS = 1000;
+export const SELF_TEST_WATCH_MAX_MS = 5 * 60 * 1000;
+
+/** One round of taking part in a self test the driver started: reads the page of each test
+ * application not answered yet and presses its button when it shows one. The applications
+ * answered in this round. */
+export async function answerSelfTestPages(car: CarRecord, answered: ReadonlySet<string>): Promise<string[]> {
+  const now: string[] = [];
+  for (const app of SELF_TEST_APPS) {
+    if (answered.has(app)) continue;
+    const result = await refreshCompanion(car, app);
+    if ('page' in result && wantsAnswer(result.page) &&
+      (await tapCompanion(car, app, SELF_TEST_BUTTON, '')) === undefined) now.push(app);
+  }
+  return now;
+}
 
 /** "Module: controller"; a group or check this app does not know keeps the car's name. */
 export function rowTitle(row: SelfTestRow): string {

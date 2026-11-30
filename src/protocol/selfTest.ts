@@ -2,6 +2,7 @@
 /** The last self test's report, as the car keeps it (GET /v1/selftest; NBT Manager's
  * docs/self-test.md). Untrusted: bounded, and refused whole when malformed. */
 import { ProtocolError, isU64 } from './bytes';
+import type { CompanionPage } from './companion';
 import { MAX_REPLY } from './replies';
 
 export type SelfTestResult = 'pass' | 'fail' | 'skip';
@@ -44,3 +45,11 @@ export function sortedRows(rows: readonly SelfTestRow[]): SelfTestRow[] {
   return rows.map((row, i) => ({ row, i })).sort((a, b) => rank[a.row.result] - rank[b.row.result] || a.i - b.i)
     .map(({ row }) => row);
 }
+
+/** The manager's test applications, in the order a self test runs them, and the button each
+ * one's phone page carries for the phone to press (the manager's docs/self-test.md, `phone`). */
+export const SELF_TEST_APPS = ['manager-selftest-native', 'manager-selftest-guest', 'manager-selftest'] as const;
+export const SELF_TEST_BUTTON = 'selftest-answer';
+
+export const wantsAnswer = (page: CompanionPage): boolean =>
+  page.on && page.widgets.some(widget => widget.kind === 'button' && widget.id === SELF_TEST_BUTTON);

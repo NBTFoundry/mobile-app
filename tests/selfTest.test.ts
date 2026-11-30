@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-import { parseSelfTest, sortedRows } from '../src/protocol/selfTest';
+import { parseCompanion } from '../src/protocol/companion';
+import { parseSelfTest, SELF_TEST_APPS, sortedRows, wantsAnswer } from '../src/protocol/selfTest';
 
 describe('self test report', () => {
   const report = 'SELFTEST1\t1795680000\tdev145\nmanager.release\tp\tdev145\nmodule.controller\tf\tno turn in 15 s\n'
@@ -30,4 +31,13 @@ describe('self test report', () => {
     `SELFTEST1\t1\tv1\nmanager.release\tp\t${'x'.repeat(41)}\n`, 'SELFTEST1\t1\tv1\nmanager.release\tp\t\x01\n',
     `SELFTEST1\t1\tv1\n${'manager.release\tp\tx\n'.repeat(65)}`, `SELFTEST1\t1\tv1\n${'a'.repeat(4100)}\n`,
   ])('refuses a malformed reply %#', text => expect(() => parseSelfTest(text)).toThrow());
+
+  it('finds the button a test page wants pressed', () => {
+    const page = (widgets: string) => parseCompanion(`COMPANION\tready\n7\ntitle\tNBT Manager self test\n${widgets}`);
+    expect(wantsAnswer(page('progress\tSelf test\t20\nbutton\tselftest-answer\tAnswer from the phone\n'))).toBe(true);
+    expect(wantsAnswer(page('text\tThe phone answered.\n'))).toBe(false);
+    expect(wantsAnswer(page('button\tother\tAnswer from the phone\n'))).toBe(false);
+    expect(wantsAnswer(parseCompanion('COMPANION\toff\n'))).toBe(false);
+    expect(SELF_TEST_APPS).toEqual(['manager-selftest-native', 'manager-selftest-guest', 'manager-selftest']);
+  });
 });

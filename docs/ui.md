@@ -34,8 +34,10 @@ flowchart TD
   are read when their page opens.
 - **Car** (`CarScreen`, `CarToolScreen`): the link (a drawing that moves while it is made),
   when the applications were read, NBT Manager's version and update, then Health and Tools.
-  Self test and Crash reports show what was read last (`CarRecord.health`). The car's name
-  opens Your cars.
+  Self test and Crash reports show what was read last (`CarRecord.health`). Self test's
+  "Take part in the test" reads the car's three test pages every second, for five minutes at
+  most, and presses the button each shows (`car/selfTest.ts`): the driver then runs the test
+  on the car. The car's name opens Your cars.
 - **More** (`MoreScreen`, `AboutCard`): Settings (language, appearance, theme, betas,
   analytics, car crash reports), When the app opens (connect to the car, off),
   This phone (Activity, Downloads, Your cars, the installer), About (versions, the app's own
