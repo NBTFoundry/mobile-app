@@ -1,0 +1,20 @@
+NBT Manager crash report
+Application: gauges
+Version: 0.6.1
+Sequence: 6001
+Report: 2
+Time: 2000-01-01 00:06:03
+Started: autostart
+Process: 4907118
+Ran: 40.6 s
+Ended: ended by signal 11 (SIGSEGV, invalid memory access)
+NBT Manager: 0.14.0 (sequence 14000)
+Car tag: car-ef943271b766c4ac
+Scrubbed: 3 (phone app 0.4.0)
+
+Its output and its host's notes, the end of this run:
+--- 2000-01-01 00:05:23 started 0.6.1 (pid 4907118)
+[gauges] stage: run
+[gauges] FATAL sig=11 code=1 addr=0x0 pc=0x0803e8dc lr=0x080410f4 sp=0xc8001230 stage=run
+[... omitted ...]
+--- 2000-01-01 00:06:03 ended by signal 11 (SIGSEGV, invalid memory access)

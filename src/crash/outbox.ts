@@ -18,6 +18,8 @@ export type OutboxItem = {
 export type OutboxState = {
   items: OutboxItem[]; seen: Record<string, string[]>;
   sentDay: string; sentCount: number; pausedUntil: number;
+  /** Random key behind the phone's car tags (`phoneCarTag`); cleared with the outbox when reports are turned off. */
+  tagKey?: string;
 };
 
 const outboxDir = () => new Directory(Paths.document, 'crash-outbox');
@@ -84,9 +86,23 @@ async function readState(now: number): Promise<OutboxState> {
     if (entry instanceof File && (entry.name === 'state.json' || keep.has(entry.name))) continue;
     entry.delete();
   }
-  const state = { items, seen: seenKeys(raw.seen), ...budget };
+  const tagKey = typeof raw.tagKey === 'string' && isHex(raw.tagKey, 16) ? raw.tagKey : undefined;
+  const state: OutboxState = { items, seen: seenKeys(raw.seen), ...budget, ...(tagKey ? { tagKey } : {}) };
   await writeState(state);
   return state;
+}
+
+/** The key behind this phone's car tags, made with `make` (16 random bytes, hex) the first time. */
+export function phoneTagKey(make: () => string, now = Date.now()): Promise<string> {
+  return serialized(async () => {
+    const state = await readState(now);
+    if (state.tagKey) return state.tagKey;
+    const key = make();
+    if (!isHex(key, 16)) throw new Error('crash-tag-key');
+    state.tagKey = key;
+    await writeState(state);
+    return key;
+  });
 }
 
 export function loadOutboxState(now = Date.now()): Promise<OutboxState> { return serialized(() => readState(now)); }

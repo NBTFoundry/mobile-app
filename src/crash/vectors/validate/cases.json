@@ -515,5 +515,80 @@
       "picodrive"
     ],
     "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n\nThe system log's newest fault lines (sloginfo, any process):\nProcess 5 (/fs/usb0/Alice/app) terminated SIGSEGV code=1 fltno=11 ip=0804b120\n"
+  },
+  {
+    "name": "valid-car-tag",
+    "accept": true,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nCar tag: car-ef943271b766c4ac\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n[doom] FATAL sig=11\n"
+  },
+  {
+    "name": "valid-phone-tag",
+    "accept": true,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nCar tag: phone-0123456789abcdef\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n[doom] FATAL sig=11\n"
+  },
+  {
+    "name": "reject-raw-car-id",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nCar ID: 5f0c9a3e71d24b86a0e1f3c27d9b4e58\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n[doom] FATAL sig=11\n"
+  },
+  {
+    "name": "reject-bad-car-tag",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nCar tag: WBA8E9C50GK123456\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n[doom] FATAL sig=11\n"
+  },
+  {
+    "name": "reject-long-car-tag",
+    "accept": false,
+    "allowedApps": [
+      "manager",
+      "gauges",
+      "diagnostics",
+      "doom",
+      "snes9x",
+      "fbneo",
+      "pcsx",
+      "picodrive"
+    ],
+    "text": "NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nSequence: 1000024\nReport: 1\nTime: 2026-11-29 12:00:00\nStarted: by hand\nProcess: 123\nRan: 1.5 s\nEnded: ended by signal 11 (SIGSEGV, invalid memory access)\nNBT Manager: 0.5.5 (sequence 5005)\nCar tag: car-ef943271b766c4ac00\nScrubbed: 3 (phone app 0.4.0)\n\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n[doom] FATAL sig=11\n"
   }
 ]

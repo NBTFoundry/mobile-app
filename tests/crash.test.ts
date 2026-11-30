@@ -13,12 +13,13 @@ import {
   OUTBOX_MAX_BYTES,
   OUTBOX_MAX_FILES,
   PAUSE_410_MS,
+  phoneTagKey,
   readQueuedReport,
   recordGone,
   retryDelayMs,
 } from '../src/crash/outbox';
 import { validateReport } from '../src/crash/report';
-import { scrubReport } from '../src/crash/scrub';
+import { carTag, phoneCarTag, scrubReport } from '../src/crash/scrub';
 import { acknowledgeCrashNotice, chooseCrashReports, collectFromCar, flushOutbox, followCrashUploads } from '../src/crash/upload';
 import { CarError, type CarSession } from '../src/protocol/session';
 import type { CarRecord } from '../src/store/cars';
@@ -86,6 +87,7 @@ jest.mock('react-native', () => ({
 jest.mock('../modules/car-link', () => ({
   CarLink: {
     appVersion: () => ({ name: '0.4.0', code: 41 }),
+    randomHex: (bytes: number) => '5a'.repeat(bytes),
     addListener: (_event: string, listener: (e: { state: 'connected' | 'lost' | 'released' }) => void) => {
       (globalThis as Record<string, unknown>).__crashNetListener = listener;
       return { remove: () => { delete (globalThis as Record<string, unknown>).__crashNetListener; } };
@@ -155,6 +157,44 @@ beforeEach(async () => {
 afterAll(() => {
   (globalThis as { __DEV__?: boolean }).__DEV__ = savedDev;
   delete (globalThis as Record<string, unknown>).__crashNetListener;
+});
+
+describe('car tags', () => {
+  const report = (extra: string) => `NBT Manager crash report\nApplication: doom\nVersion: 1.0.24\nReport: 1\n`
+    + `Time: 2026-11-29 12:00:00\nEnded: ended by signal 11\n${extra}\nIts output and its host's notes, the end of this run:\n[doom] stage: run\n`;
+  const id = '5f0c9a3e71d24b86a0e1f3c27d9b4e58';
+
+  it('sends a hash of the manager\'s car id, never the id', () => {
+    const text = scrubReport(report(`Car ID: ${id}\n`), '0.4.0', { phoneTag: 'phone-0123456789abcdef' })!;
+    expect(text).toContain(`\nCar tag: ${carTag(id)}\n`);
+    expect(carTag(id)).toMatch(/^car-[0-9a-f]{16}$/);
+    expect(text).not.toContain(id);
+    expect(text).not.toContain('Car ID');
+  });
+
+  it('uses the phone\'s tag without a valid car id, and ignores a tag the car wrote', () => {
+    const phone = phoneCarTag('5a'.repeat(16), '0011223344556677');
+    expect(phone).toMatch(/^phone-[0-9a-f]{16}$/);
+    expect(phoneCarTag('5a'.repeat(16), '0011223344556678')).not.toBe(phone);
+    expect(phoneCarTag('6b'.repeat(16), '0011223344556677')).not.toBe(phone);
+    for (const extra of ['', 'Car ID: WBA8E9C50GK123456\n', 'Car tag: car-0000000000000000\n']) {
+      const text = scrubReport(report(extra), '0.4.0', { phoneTag: phone })!;
+      expect(text.match(/^Car tag: .*$/gm)).toEqual([`Car tag: ${phone}`]);
+      expect(text).not.toContain('WBA8E9C50GK123456');
+    }
+    expect(scrubReport(report(''), '0.4.0')).not.toContain('Car tag');
+  });
+
+  it('keeps the phone\'s key until reports are turned off', async () => {
+    const first = await phoneTagKey(() => 'ab'.repeat(16));
+    expect(first).toBe('ab'.repeat(16));
+    expect(await phoneTagKey(() => 'cd'.repeat(16))).toBe(first);
+    await clearOutbox();
+    expect(await phoneTagKey(() => 'cd'.repeat(16))).toBe('cd'.repeat(16));
+    await expect(phoneTagKey(() => 'nothex')).resolves.toBe('cd'.repeat(16));
+    await clearOutbox();
+    await expect(phoneTagKey(() => 'nothex')).rejects.toThrow('crash-tag-key');
+  });
 });
 
 describe('scrub and validation vectors', () => {
@@ -291,6 +331,12 @@ describe('car collection and upload pacing', () => {
     // Second session picks up the 2 remaining reports.
     const queued2 = await collectFromCar(car, session, catalog, { now: 1_700_000_000_100, phoneVersion: '0.4.0' });
     expect(queued2).toBe(2);
+
+    // A manager without a car id: every report carries the phone's tag for this car, nothing else about it.
+    const tag = phoneCarTag('5a'.repeat(16), car.id);
+    const texts = [...mockState.files].filter(([k]) => /crash-outbox\/[0-9a-f]{64}\.txt$/.test(k)).map(([, v]) => String(v));
+    expect(texts.length).toBe(10);
+    for (const text of texts) expect(text).toContain(`\nCar tag: ${tag}\n`);
     expect([...mockState.files.keys()].filter(k => k.startsWith('cache:'))).toEqual([]);
   });
 

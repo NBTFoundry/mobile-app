@@ -3,12 +3,15 @@
 import {
   CRASH_RULES,
   SCRUB_REGEXES,
+  encodeUtf8,
   parseReport,
   stripControlChars,
   utf8ByteLength,
   validateReport,
 } from './report';
 import { filterDiagnostics, scrubIPs } from './privacy';
+import { toHex } from '../protocol/bytes';
+import { sha256 } from '../protocol/sha256';
 
 const SYSTEM_LOG_SECTION = "\nThe system log's newest fault lines (sloginfo, any process):\n";
 const TRUNCATION_MARKER = '\n[... truncated ...]\n';
@@ -97,7 +100,19 @@ function fitToLimit(headerBlock: string, body: string): string | null {
 
 export type ScrubOptions = {
   testMode?: boolean;
+  /** The phone's own tag for this car (`phoneCarTag`), for reports from a manager that names no car id. */
+  phoneTag?: string;
 };
+
+const tagOf = (text: string) => toHex(sha256(encodeUtf8(text))).slice(0, 16);
+
+/** The tag sent for a car whose manager names a `Car ID`: a hash, never the id itself. */
+export const carTag = (carId: string) => `car-${tagOf(`nbt-crash-tag/car\n${carId}`)}`;
+
+/** The phone's tag for one of its cars: random per phone (`key`) and per paired car, nothing about the car. */
+export const phoneCarTag = (key: string, phoneCarId: string) => `phone-${tagOf(`nbt-crash-tag/phone\n${key}\n${phoneCarId}`)}`;
+
+const CAR_ID = /^[0-9a-f]{32}$/;
 
 /** Scrubs `raw` crash report text and verifies it satisfies all upload rules; null if unusable. */
 export function scrubReport(raw: string, phoneVersion: string, opts: ScrubOptions = {}): string | null {
@@ -107,9 +122,13 @@ export function scrubReport(raw: string, phoneVersion: string, opts: ScrubOption
 
   const keptHeaders: string[] = [CRASH_RULES.title];
   for (const { key, value } of parsed.headerLines) {
-    if (key === 'Scrubbed') continue;
+    if (key === 'Scrubbed' || key === 'Car tag') continue;
     if (Object.hasOwn(CRASH_RULES.headers, key)) keptHeaders.push(`${key}: ${value}`);
   }
+  // The car's id never leaves the phone: only its hash, or the phone's own tag for older managers.
+  const carId = parsed.headers.get('Car ID');
+  const tag = carId && CAR_ID.test(carId) ? carTag(carId) : opts.phoneTag;
+  if (tag) keptHeaders.push(`Car tag: ${tag}`);
   keptHeaders.push(`Scrubbed: ${CRASH_RULES.version} (phone app ${phoneVersion})`);
   const headerBlock = `${keptHeaders.join('\n')}\n`;
 

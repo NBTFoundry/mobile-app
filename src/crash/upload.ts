@@ -21,13 +21,14 @@ import {
   isSeen,
   loadOutboxState,
   markSeen,
+  phoneTagKey,
   readQueuedReport,
   recordDropped,
   recordGone,
   recordRetry,
   recordSent,
 } from './outbox';
-import { scrubReport } from './scrub';
+import { phoneCarTag, scrubReport } from './scrub';
 
 const MAX_READ_PER_SESSION = 8;
 const UPLOAD_TIMEOUT_MS = 15_000;
@@ -94,6 +95,7 @@ export async function collectFromCar(
     if (!fresh.length) return 0;
 
     const phoneVersion = opts.phoneVersion ?? CarLink.appVersion().name;
+    const phoneTag = phoneCarTag(await phoneTagKey(() => CarLink.randomHex(16), now), car.id);
     const newlySeen: string[] = [];
     let queued = 0;
     for (const { crash, key } of fresh) {
@@ -107,7 +109,7 @@ export async function collectFromCar(
         const raw = await tempFile.text();
         if (!permitted()) break;
         newlySeen.push(key);
-        const scrubbed = scrubReport(raw, phoneVersion, { testMode: isTestMode });
+        const scrubbed = scrubReport(raw, phoneVersion, { testMode: isTestMode, phoneTag });
         if (scrubbed) {
           const added = await enqueueReport(scrubbed, crash.app, { test: isTestMode, now, permitted });
           if (added.queued) queued++;

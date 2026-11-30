@@ -14,6 +14,7 @@ When the phone connects to a paired car for an action (opening the app with *Con
 Before anything is written to disk (`src/crash/scrub.ts`, `src/crash/rules.json`):
 
 - Header keys are allowlisted (`Application`, `Version`, `Sequence`, `Report`, `Time`, `Started`, `Process`, `Ran`, `Ended`, `NBT Manager`) and `Scrubbed: <version> (phone app <appVersion>)` is appended.
+- `Car tag` tells one car's reports apart from others', with nothing about the car: `car-` and 16 hex digits of a hash of the manager's random `Car ID` (the id itself is never sent), or, from a manager without one, `phone-` and a hash of a random key kept in the outbox and the phone's random id for that paired car (a new key once reports are turned off). A car paired with two phones shows as two cars until its manager names a `Car ID`.
 - Revision 3 (`rules.json` `version`; the phone and the intake accept revisions 2 and 3, never 1). IPv4/IPv6 addresses in full, compressed, mapped and zoned forms are recognized; known identifiers, secrets, names and user paths are removed.
 - Only lines in the car's own diagnostic formats are kept (`diagnosticPatterns`, written from real car output):
   - `[app] stage: <stage>` and `[app] FATAL sig=… code=… addr=… pc=… lr=… sp=… stage=<stage>` (also `[app:service]`);
