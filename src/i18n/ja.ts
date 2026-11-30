@@ -351,6 +351,7 @@ export const ja: Messages = {
   'selfTest.check.controller': 'コントローラー',
   'selfTest.check.touch': 'タッチ画面',
   'selfTest.check.plugin': 'iDrive プラグイン',
+  'selfTest.check.shim': 'iDrive 入力キャプチャ',
   'selfTest.check.crash': 'クラッシュレポート',
   'selfTest.check.denied': '未宣言のアクセス',
   'selfTest.check.policy': '診断ルール',

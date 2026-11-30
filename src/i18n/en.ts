@@ -353,6 +353,7 @@ export const en = {
   'selfTest.check.controller': 'controller',
   'selfTest.check.touch': 'touch screen',
   'selfTest.check.plugin': 'iDrive plugin',
+  'selfTest.check.shim': 'input capture',
   'selfTest.check.crash': 'crash report',
   'selfTest.check.denied': 'undeclared access',
   'selfTest.check.policy': 'diagnostics policy',

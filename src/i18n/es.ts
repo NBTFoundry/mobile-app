@@ -351,6 +351,7 @@ export const es: Messages = {
   'selfTest.check.controller': 'controlador',
   'selfTest.check.touch': 'pantalla táctil',
   'selfTest.check.plugin': 'plugin de iDrive',
+  'selfTest.check.shim': 'captura de mandos',
   'selfTest.check.crash': 'informe de fallo',
   'selfTest.check.denied': 'accesos no declarados',
   'selfTest.check.policy': 'reglas de diagnóstico',

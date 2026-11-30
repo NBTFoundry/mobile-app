@@ -351,6 +351,7 @@ export const zh: Messages = {
   'selfTest.check.controller': '控制器',
   'selfTest.check.touch': '触摸屏',
   'selfTest.check.plugin': 'iDrive 插件',
+  'selfTest.check.shim': 'iDrive 输入接管',
   'selfTest.check.crash': '崩溃报告',
   'selfTest.check.denied': '未声明的权限',
   'selfTest.check.policy': '诊断规则',

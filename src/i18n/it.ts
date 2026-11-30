@@ -351,6 +351,7 @@ export const it: Messages = {
   'selfTest.check.controller': 'controller',
   'selfTest.check.touch': 'touch screen',
   'selfTest.check.plugin': 'plugin iDrive',
+  'selfTest.check.shim': 'cattura dei comandi',
   'selfTest.check.crash': 'rapporto di arresto anomalo',
   'selfTest.check.denied': 'accessi non dichiarati',
   'selfTest.check.policy': 'regole della diagnostica',

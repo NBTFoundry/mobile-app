@@ -24,7 +24,8 @@ const CHECKS: Record<string, Key> = {
   screen: 'selfTest.check.screen', sound: 'selfTest.check.sound', status: 'selfTest.check.status',
   cardata: 'selfTest.check.cardata', diag: 'selfTest.check.diag', phone: 'selfTest.check.phone',
   controller: 'selfTest.check.controller', touch: 'selfTest.check.touch',
-  plugin: 'selfTest.check.plugin', crash: 'selfTest.check.crash', denied: 'selfTest.check.denied',
+  plugin: 'selfTest.check.plugin', shim: 'selfTest.check.shim', crash: 'selfTest.check.crash',
+  denied: 'selfTest.check.denied',
   policy: 'selfTest.check.policy', obd: 'selfTest.check.obd', codes: 'selfTest.check.codes',
   units: 'selfTest.check.units', swipe: 'selfTest.check.swipe',
 };
