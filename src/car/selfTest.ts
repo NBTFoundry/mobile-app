@@ -3,11 +3,12 @@
  * shared as a text file. */
 import { File, Paths } from 'expo-file-system';
 import { readSelfTest } from '../protocol/actions';
-import { SELF_TEST_APPS, SELF_TEST_BUTTON, sortedRows, wantsAnswer, type SelfTestReport,
-  type SelfTestRow } from '../protocol/selfTest';
+import { MANAGER_PAGE, SELF_TEST_APPS, SELF_TEST_BUTTON, SELF_TEST_START, selfTestState, sortedRows,
+  wantsAnswer, type SelfTestReport, type SelfTestRow, type SelfTestState } from '../protocol/selfTest';
+import { CarError } from '../protocol/session';
 import type { CarRecord } from '../store/cars';
 import { formatDateTime, t, type Key } from '../i18n';
-import { refreshCompanion, tapCompanion } from './companion';
+import { readManager, refreshCompanion, sendTap, tapCompanion } from './companion';
 import { describeError } from './messages';
 import { act, anyListener, onCarNetwork } from './operations';
 
@@ -29,6 +30,34 @@ const CHECKS: Record<string, Key> = {
   policy: 'selfTest.check.policy', obd: 'selfTest.check.obd', codes: 'selfTest.check.codes',
   units: 'selfTest.check.units', swipe: 'selfTest.check.swipe',
 };
+
+/** How often the panel asks the car whether a self test runs. */
+export const SELF_TEST_STATE_MS = 3000;
+
+/** `closed`: App Manager is not open on the car; `unsupported`: a manager without the page
+ * (the panel then offers "Take part in the test" as before). */
+export type SelfTestWatch = { state: SelfTestState } | { closed: true } | { unsupported: true } | { problem: string };
+
+/** Whether a self test runs on the car, without an activity entry. */
+export function readSelfTestState(car: CarRecord): Promise<SelfTestWatch> {
+  return readManager(car).then((page): SelfTestWatch => {
+    if (!page) return { unsupported: true };
+    const state = selfTestState(page);
+    return state ? { state } : { closed: true };
+  }, error => ({ problem: describeError(error) }));
+}
+
+/** Asks the car's open App Manager to start the self test; its problem, or undefined once
+ * the car has taken it. */
+export function startSelfTest(car: CarRecord): Promise<string | undefined> {
+  return sendTap(car, MANAGER_PAGE, SELF_TEST_START, '')
+    .then(() => undefined, error => {
+      if (error instanceof CarError && error.status === 409) {
+        return t(error.code === 'manager-closed' ? 'selfTest.openManager' : 'selfTest.busy');
+      }
+      return describeError(error);
+    });
+}
 
 /** Taking part: how often the pages are read, and for how long at most. */
 export const SELF_TEST_WATCH_MS = 1000;

@@ -1,16 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 /** The car's last self test (NBT Manager's Settings › Self test): what failed, what was skipped,
- * what passed, and the report shared as a text file. Read when the panel opens. "Take part in
- * the test" answers the test applications' phone pages while the driver runs the test. */
-import { useEffect, useEffectEvent, useState } from 'react';
+ * what passed, and the report shared as a text file. Read when the panel opens. While it is
+ * open the panel asks the car every few seconds whether a test runs: it then answers the test
+ * applications' phone pages by itself and reads the report again once the test has ended.
+ * "Start the self test" asks the car's open App Manager for one. A manager before 0.12.0 has
+ * neither: there "Take part in the test" answers the pages of a test the driver then starts. */
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { answerSelfTestPages, fetchSelfTest, resultLabel, rowTitle, selfTestFile, SELF_TEST_WATCH_MAX_MS,
-  SELF_TEST_WATCH_MS, type SelfTestRead } from '../car/selfTest';
+import { answerSelfTestPages, fetchSelfTest, readSelfTestState, resultLabel, rowTitle, selfTestFile,
+  startSelfTest, SELF_TEST_STATE_MS, SELF_TEST_WATCH_MAX_MS, SELF_TEST_WATCH_MS, type SelfTestRead,
+  type SelfTestWatch } from '../car/selfTest';
 import { SELF_TEST_APPS, sortedRows } from '../protocol/selfTest';
 import type { CarHealth, CarRecord } from '../store/cars';
 import { Body, Busy, Button, Label, Panel, Row, useColors } from '../ui/kit';
 import { formatDateTime, t } from '../i18n';
 import { share } from './LogView';
+
+/** After a start the car took: how long it may take to show the test running. */
+const STARTED_WITHIN_MS = 8000;
 
 /** `onRead`: a run was read, with its counts. */
 export function SelfTestPanel({ car, onClose, onRead }: {
@@ -58,8 +65,55 @@ export function SelfTestPanel({ car, onClose, onRead }: {
       live = false;
     };
   }, [car, watch]);
+  // The car's own word on whether a test runs: each new one is taken part in once, and its
+  // report read when it has ended. `asked`: when a start was taken, until the test shows.
+  const [onCar, setOnCar] = useState<SelfTestWatch>();
+  const [note, setNote] = useState<string>();
+  const [starting, setStarting] = useState(false);
+  const seen = useRef<{ run?: string; running: boolean; asked: number }>({ running: false, asked: 0 });
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = (): Promise<void> => readSelfTestState(car).then(result => {
+      if (!live) return;
+      setOnCar(result);
+      if ('unsupported' in result) return; // an older manager: nothing to ask again
+      const state = 'state' in result ? result.state : undefined;
+      const last = seen.current;
+      if (state?.running && state.run !== last.run) {
+        last.run = state.run;
+        setAnswered([]);
+        setWatch(n => n + 1);
+      }
+      if (last.running && state && !state.running) setRound(r => r + 1);
+      if (last.asked && state?.running) {
+        last.asked = 0;
+      } else if (last.asked && Date.now() - last.asked > STARTED_WITHIN_MS) {
+        last.asked = 0;
+        setNote(t('selfTest.notStarted'));
+      }
+      last.running = !!state?.running;
+      timer = setTimeout(() => void ask(), SELF_TEST_STATE_MS);
+    });
+    void ask();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [car]);
+  const start = () => {
+    setStarting(true);
+    setNote(undefined);
+    void startSelfTest(car).then(problem => {
+      setStarting(false);
+      setNote(problem);
+      if (!problem) seen.current.asked = Date.now();
+    });
+  };
   const report = read && 'report' in read && !('none' in read.report) ? read.report : undefined;
   const count = (result: string) => report?.rows.filter(row => row.result === result).length ?? 0;
+  const byHand = !!onCar && 'unsupported' in onCar; // "Take part in the test", as before 0.12.0
+  const running = !!onCar && 'state' in onCar && onCar.state.running;
   return (
     <Panel>
       <Label>{t('selfTest.title')}</Label>
@@ -76,11 +130,15 @@ export function SelfTestPanel({ car, onClose, onRead }: {
             tagColor={row.result === 'fail' ? colors.bad : row.result === 'skip' ? colors.warn : colors.ok} />
         ))}</View>
       </> : null}
-      {watch ? <Busy text={t('selfTest.takingPart', { count: answered?.length ?? 0 })} /> : null}
-      {!watch && answered ? <Body muted>{t('selfTest.tookPart', { count: answered.length })}</Body> : null}
+      {running ? <Busy text={t('selfTest.running', { count: answered?.length ?? 0 })} /> : null}
+      {!running && watch ? <Busy text={t('selfTest.takingPart', { count: answered?.length ?? 0 })} /> : null}
+      {!running && !watch && answered ? <Body muted>{t('selfTest.tookPart', { count: answered.length })}</Body> : null}
+      {note ? <Body>{note}</Body> : null}
       <View style={styles.buttons}>
-        {read && !('unsupported' in read) ? <Button label={t('selfTest.takePart')} kind="plain" disabled={!!watch}
-          onPress={() => { setAnswered([]); setWatch(n => n + 1); }} /> : null}
+        {read && !('unsupported' in read) && onCar && !byHand ? <Button label={t('selfTest.start')} kind="plain"
+          disabled={starting || running} onPress={start} /> : null}
+        {read && !('unsupported' in read) && byHand ? <Button label={t('selfTest.takePart')} kind="plain"
+          disabled={!!watch} onPress={() => { setAnswered([]); setWatch(n => n + 1); }} /> : null}
         {report ? <Button label={t('selfTest.share')} kind="plain"
           onPress={() => void share(selfTestFile(car, report))} /> : null}
         <Button label={t('crash.refresh')} kind="plain" disabled={!read}

@@ -13,12 +13,13 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { addKey, changeAutostart, changeSetting, clearAppLog, clearCrashes, installPackage, listApps, listCrashes, listKeys, pairPhone,
-  readAppLog, readAutostart, readCompanion, readCrash, readManager, readSelfTest, readTheme, readSettings, readSystemLog, removeApp, removeKey,
+  readAppLog, readAutostart, readCompanion, readCrash, readManager, readManagerPage, readSelfTest, readTheme, readSettings, readSystemLog, removeApp, removeKey,
   sendCompanionEvent, wake,
   type Follow } from '../src/protocol/actions';
 import { readDeveloperKey } from '../src/protocol/developerKey';
 import { listFiles, removeFile, sendFile } from '../src/protocol/files';
 import { reachManager } from '../src/protocol/opening';
+import { selfTestState } from '../src/protocol/selfTest';
 import { CarError, CarSession } from '../src/protocol/session';
 import { SoftwareKey } from '../tests/support/softwareKey';
 import { nodeLink } from './nodeLink';
@@ -40,8 +41,10 @@ async function main() {
   // Stands in for the car's sloginfo.
   const sloginfo = path.join(tmpdir(), `nbt-contract-sloginfo-${process.pid}`);
   writeFileSync(sloginfo, '#!/bin/sh\necho "slog: iDrive started"\n', { mode: 0o700 });
+  // Where the manager leaves a phone's wish for a self test, for its screen.
+  const selfTestMark = path.join(tmpdir(), `nbt-contract-selftest-${process.pid}`);
   const car = spawn('python3', [path.join(__dirname, 'host_car.py'), '--port', String(port), '--door-port', String(doorPort), ...(process.env.CONTRACT_VERBOSE ? ['--verbose'] : [])],
-    { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, NBT_TEST_SLOGINFO: sloginfo } });
+    { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, NBT_TEST_SLOGINFO: sloginfo, NBT_TEST_SELFTEST_START: selfTestMark } });
   const lines = createInterface({ input: car.stdout! })[Symbol.asyncIterator]();
   const next = async () => String((await lines.next()).value ?? '');
   let queue = Promise.resolve('');
@@ -129,6 +132,20 @@ async function main() {
       const selfTest = await readSelfTest(session);
       check(selfTest !== null && 'none' in selfTest, 'the car says no self test has run yet');
     }
+    // NBT Manager's own page: the open manager says no test runs and offers its start; the
+    // door has no page, and refuses a start. The open manager takes one: it leaves the mark its
+    // screen starts the test by.
+    const managerPage = await readManagerPage(worker);
+    const testState = managerPage && selfTestState(managerPage);
+    check(!!testState && !testState.running && testState.canStart, 'the open manager says no self test runs');
+    const doorPage = await readManagerPage(door);
+    check(doorPage !== null && !doorPage.on, 'the door has no page for the manager');
+    const closed = await sendCompanionEvent(door, 'manager', 'selftest-start', '').catch(e => e);
+    check(closed instanceof CarError && closed.status === 409 && closed.code === 'manager-closed',
+      'the door starts no self test: App Manager is closed');
+    await sendCompanionEvent(worker, 'manager', 'selftest-start', '');
+    check(readFileSync(selfTestMark, 'ascii') === '1', 'the open manager takes a self test start for its screen');
+    rmSync(selfTestMark);
     await clearAppLog(door, 'test');
     check((await readAppLog(worker, 'test')).size === 0, 'an application log is cleared');
     const unknown = await readAppLog(worker, 'missing').catch(e => e);

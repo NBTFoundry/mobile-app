@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { parseCompanion } from '../src/protocol/companion';
-import { parseSelfTest, SELF_TEST_APPS, sortedRows, wantsAnswer } from '../src/protocol/selfTest';
+import { parseSelfTest, SELF_TEST_APPS, selfTestState, sortedRows, wantsAnswer } from '../src/protocol/selfTest';
 
 describe('self test report', () => {
   const report = 'SELFTEST1\t1795680000\tdev145\nmanager.release\tp\tdev145\nmodule.controller\tf\tno turn in 15 s\n'
@@ -39,5 +39,17 @@ describe('self test report', () => {
     expect(wantsAnswer(page('button\tother\tAnswer from the phone\n'))).toBe(false);
     expect(wantsAnswer(parseCompanion('COMPANION\toff\n'))).toBe(false);
     expect(SELF_TEST_APPS).toEqual(['manager-selftest-native', 'manager-selftest-guest', 'manager-selftest']);
+  });
+
+  it('reads whether a test runs from NBT Manager\'s own page', () => {
+    const page = (sequence: number, on: number) => parseCompanion(`COMPANION\tready\n${sequence}\ntitle\tNBT Manager\n`
+      + `toggle\tselftest\tSelf test running\t${on}\nbutton\tselftest-start\tStart the self test\n`);
+    expect(selfTestState(page(0, 0))).toEqual({ running: false, run: '0', canStart: true });
+    expect(selfTestState(page(3, 1))).toEqual({ running: true, run: '3', canStart: true });
+    // App Manager closed (the door answers), or a page without the toggle: no state.
+    expect(selfTestState(parseCompanion('COMPANION\toff\n'))).toBeUndefined();
+    expect(selfTestState(parseCompanion('COMPANION\tready\n1\ntitle\tNBT Manager\n'))).toBeUndefined();
+    expect(selfTestState(parseCompanion('COMPANION\tready\n1\ntoggle\tselftest\tSelf test running\t1\n')))
+      .toEqual({ running: true, run: '1', canStart: false });
   });
 });
