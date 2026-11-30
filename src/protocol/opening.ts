@@ -61,7 +61,7 @@ const OPENING_MS = 25_000;
 /**
  * Follows a wake: the door answers the same request's outcome for 30 s, `opening`
  * until App Manager is on the car's screen (then `open`), or why it did not open.
- * Managers before 0.14.0 answer `off` at the second ask.
+ * Managers before 0.15.0 answer `off` at the second ask.
  */
 async function followWake(door: CarSession, cancel: Cancel, wait: Wait): Promise<Exclude<WakeState, 'opening'>> {
   const started = Date.now();

@@ -150,7 +150,7 @@ describe('opening the manager', () => {
   });
 
   it('follows the wake to the reason it did not open', async () => {
-    // busy: iDrive did not take the manager's screen; off: a manager before 0.14.0.
+    // busy: iDrive did not take the manager's screen; off: a manager before 0.15.0.
     for (const reason of ['busy', 'off'] as const) {
       let wakes = 0;
       const car = new FakeCar(key, () => [++wakes === 1 ? 202 : 200, wakes === 1 ? 'WAKE\topening\n' : `WAKE\t${reason}\n`]);
