@@ -63,9 +63,10 @@ If NBT Manager is already installed on the test car and you want to test a true 
 
 1. Turn off Wi-Fi (or disconnect from the adapter's Wi-Fi) so only the wired interface and mobile data are active.
 2. Plug the ENET cable into the OBD port and connect it to the phone via the USB-C Ethernet adapter (ignition on).
-3. Open **Install NBT Manager on a car** and tap **Connect**.
-4. **Expected:** The log reports the phone's address on the cable (`This phone is … on the cable`), finds the head unit without manual IP settings, enables SSH if needed over mobile data, and ends with `QNX and host processor responded`.
-5. Run **More tools › Collect everything** (read-only) or **Install** / **Update** and verify transfers complete cleanly over the USB Ethernet link. Share the log.
+3. Turn on **Ethernet tethering** (Android settings › Hotspot & tethering): the car has no DHCP server, so the phone gives the car's modules their addresses.
+4. Open **Install NBT Manager on a car** and tap **Connect**.
+5. **Expected:** The log reports the phone's address on the cable (`This phone is … on the cable`), finds the head unit without manual IP settings, enables SSH if needed over mobile data, and ends with `QNX and host processor responded`.
+6. Run **More tools › Collect everything** (read-only) or **Install** / **Update** and verify transfers complete cleanly over the USB Ethernet link. Share the log.
 
 ## Result
 

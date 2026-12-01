@@ -8,6 +8,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.net.Inet4Address
+import java.net.NetworkInterface
 import kotlin.coroutines.resume
 
 class InstallException(val code: String) : Exception(code)
@@ -15,10 +16,18 @@ class InstallException(val code: String) : Exception(code)
 /**
  * The two networks the installer needs, held while it runs.
  *
- * The car: the ENET cable on a USB Ethernet adapter when one is up, else the
- * Wi-Fi the phone is on, which the user joined in Android's Wi-Fi settings
- * (the Wi-Fi ENET adapter's). Requested without the internet capability,
- * since the car offers none, and held so Android keeps it.
+ * The car, in this order:
+ * - the ENET cable on a USB Ethernet adapter, as a wired network of Android's
+ *   (only if something on the cable gives addresses);
+ * - the same cable with the phone's Ethernet sharing (tethering) on: the car
+ *   has no DHCP server and Android takes no link-local address, so the phone
+ *   serves the addresses and the car's modules take theirs from it. Android
+ *   holds no network for it: `car` is null and the core's sockets follow the
+ *   routing table, which reaches the shared subnet;
+ * - else the Wi-Fi the phone is on, which the user joined in Android's Wi-Fi
+ *   settings (the Wi-Fi ENET adapter's).
+ * Requested without the internet capability, since the car offers none, and
+ * held so Android keeps it.
  * The internet: mobile data, for the SSH activation service. Requesting it
  * keeps mobile data up while the Wi-Fi is connected; without it, enabling SSH
  * fails and everything else still works.
@@ -28,7 +37,8 @@ class InstallNetworks(context: Context) {
   private val callbacks = mutableListOf<ConnectivityManager.NetworkCallback>()
 
   class Held(
-    val car: Network,
+    /** Null: the phone's Ethernet sharing, which is no network of Android's. */
+    val car: Network?,
     val addresses: List<Pair<String, Int>>,
     val internet: Network?,
     val cable: Boolean,
@@ -37,6 +47,10 @@ class InstallNetworks(context: Context) {
   suspend fun acquire(): Held {
     release()
     val cable = ethernetUp()
+    if (!cable) {
+      val shared = sharedEthernet()
+      if (shared.isNotEmpty()) return Held(null, shared, mobileData(), cable = true)
+    }
     val carRequest = NetworkRequest.Builder()
       .addTransportType(if (cable) NetworkCapabilities.TRANSPORT_ETHERNET else NetworkCapabilities.TRANSPORT_WIFI)
       .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -48,12 +62,51 @@ class InstallNetworks(context: Context) {
       release()
       throw InstallException("no-address")
     }
+    return Held(car, addresses, mobileData(), cable)
+  }
+
+  private suspend fun mobileData(): Network? {
     val mobile = NetworkRequest.Builder()
       .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
       .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
       .build()
-    return Held(car, addresses, request(mobile, MOBILE_MS), cable)
+    return request(mobile, MOBILE_MS)
   }
+
+  /**
+   * The IPv4 addresses of an Ethernet interface the phone shares (tethering):
+   * up, named `eth*` as USB Ethernet adapters are, and carrying none of
+   * Android's networks (a wired network of Android's is `ethernetUp`).
+   */
+  @Suppress("DEPRECATION") // allNetworks: a snapshot is all that is needed here.
+  private fun sharedEthernet(): List<Pair<String, Int>> {
+    val owned = connectivity.allNetworks
+      .mapNotNull { connectivity.getLinkProperties(it)?.interfaceName }
+      .toSet()
+    val interfaces = try {
+      NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+    } catch (e: Exception) {
+      emptyList()
+    }
+    return interfaces
+      .filter { it.name.startsWith("eth") && it.name !in owned && isUp(it) }
+      .flatMap { sharedAddresses(it) }
+  }
+
+  private fun isUp(iface: NetworkInterface): Boolean =
+    try {
+      iface.isUp && !iface.isLoopback
+    } catch (e: Exception) {
+      false
+    }
+
+  private fun sharedAddresses(iface: NetworkInterface): List<Pair<String, Int>> =
+    iface.interfaceAddresses.mapNotNull { link ->
+      val ip = link.address as? Inet4Address ?: return@mapNotNull null
+      val prefix = link.networkPrefixLength.toInt()
+      if (prefix !in 8..30) return@mapNotNull null
+      ip.hostAddress?.let { it to prefix }
+    }
 
   /** Whether a wired network is up now: a USB Ethernet adapter with an address. */
   @Suppress("DEPRECATION") // allNetworks: a snapshot is all that is needed here.

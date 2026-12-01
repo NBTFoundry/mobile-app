@@ -204,7 +204,7 @@ export const zh: Messages = {
   'activity.empty': '您的操作将显示在这里。',
   'activity.stopFollowing': '停止跟踪',
 
-  'installer.step1': '1. 将 Wi-Fi 适配器插入车辆，或通过 USB 以太网适配器将 ENET 线连接到手机。打开点火开关。',
+  'installer.step1': '1. 将 Wi-Fi 适配器插入车辆，或通过 USB 以太网适配器将 ENET 线连接到手机并开启以太网网络共享（Android 设置 › 热点和网络共享）。打开点火开关。',
   'installer.step2': '2. 使用 Wi-Fi 适配器时，连接其 Wi-Fi。',
   'installer.step3': '3. 保持移动数据开启。',
   'installer.title': '安装 NBT Manager',
@@ -253,7 +253,7 @@ export const zh: Messages = {
   'installer.logCollection': '收集的日志',
   'installer.logSystem': 'iDrive 日志',
   'installer.logDebug': '管理器日志',
-  'installer.noWifi': '请先连接适配器的 Wi-Fi 或插入线缆。',
+  'installer.noWifi': '请先连接适配器的 Wi-Fi，或插入线缆并开启以太网网络共享。',
   'installer.noAddress': '与车辆的连接尚未就绪。请稍后重试。',
   'installer.invalid': '请检查设置。',
   'installer.busy': '已连接。',

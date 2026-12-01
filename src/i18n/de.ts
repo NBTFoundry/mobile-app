@@ -204,7 +204,7 @@ export const de: Messages = {
   'activity.empty': 'Ihre Aktionen erscheinen hier.',
   'activity.stopFollowing': 'Nicht mehr verfolgen',
 
-  'installer.step1': '1. Stecken Sie den WLAN-Adapter ins Fahrzeug oder das ENET-Kabel über einen USB-Ethernet-Adapter ins Telefon. Zündung an.',
+  'installer.step1': '1. Stecken Sie den WLAN-Adapter ins Fahrzeug oder das ENET-Kabel über einen USB-Ethernet-Adapter ins Telefon und schalten Sie Ethernet-Tethering ein (Android-Einstellungen › Hotspot und Tethering). Zündung an.',
   'installer.step2': '2. Mit dem WLAN-Adapter: Verbinden Sie sich mit seinem WLAN.',
   'installer.step3': '3. Mobile Daten eingeschaltet lassen.',
   'installer.title': 'NBT Manager installieren',
@@ -253,7 +253,7 @@ export const de: Messages = {
   'installer.logCollection': 'gesammelte Protokolle',
   'installer.logSystem': 'iDrive-Protokoll',
   'installer.logDebug': 'Manager-Protokoll',
-  'installer.noWifi': 'Verbinden Sie sich zuerst mit dem WLAN des Adapters oder stecken Sie das Kabel ein.',
+  'installer.noWifi': 'Verbinden Sie sich zuerst mit dem WLAN des Adapters, oder stecken Sie das Kabel ein und schalten Sie Ethernet-Tethering ein.',
   'installer.noAddress': 'Die Verbindung zum Fahrzeug ist noch nicht bereit. Versuchen Sie es gleich noch einmal.',
   'installer.invalid': 'Prüfen Sie die Einstellungen.',
   'installer.busy': 'Bereits verbunden.',

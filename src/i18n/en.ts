@@ -206,7 +206,7 @@ export const en = {
   'activity.empty': 'Your actions will appear here.',
   'activity.stopFollowing': 'Stop following',
 
-  'installer.step1': '1. Plug the Wi-Fi adapter into the car, or the ENET cable into the phone through a USB Ethernet adapter. Ignition on.',
+  'installer.step1': '1. Plug the Wi-Fi adapter into the car, or the ENET cable into the phone through a USB Ethernet adapter and turn on Ethernet tethering (Android settings › Hotspot & tethering). Ignition on.',
   'installer.step2': '2. With the Wi-Fi adapter, join its Wi-Fi.',
   'installer.step3': '3. Keep mobile data on.',
   'installer.title': 'Install NBT Manager',
@@ -255,7 +255,7 @@ export const en = {
   'installer.logCollection': 'collected logs',
   'installer.logSystem': 'iDrive log',
   'installer.logDebug': 'manager log',
-  'installer.noWifi': 'Join the adapter’s Wi-Fi or plug in the cable first.',
+  'installer.noWifi': 'Join the adapter’s Wi-Fi, or plug in the cable and turn on Ethernet tethering.',
   'installer.noAddress': 'The connection to the car is not ready yet. Try again in a moment.',
   'installer.invalid': 'Check the settings.',
   'installer.busy': 'Already connected.',

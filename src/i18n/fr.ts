@@ -204,7 +204,7 @@ export const fr: Messages = {
   'activity.empty': 'Vos actions apparaîtront ici.',
   'activity.stopFollowing': 'Arrêter le suivi',
 
-  'installer.step1': '1. Branchez l’adaptateur Wi-Fi sur la voiture, ou le câble ENET sur le téléphone avec un adaptateur Ethernet USB. Contact mis.',
+  'installer.step1': '1. Branchez l’adaptateur Wi-Fi sur la voiture, ou le câble ENET sur le téléphone avec un adaptateur Ethernet USB et activez le partage de connexion via Ethernet (paramètres Android › Point d’accès et partage de connexion). Contact mis.',
   'installer.step2': '2. Avec l’adaptateur Wi-Fi, connectez-vous à son Wi-Fi.',
   'installer.step3': '3. Gardez les données mobiles activées.',
   'installer.title': 'Installer NBT Manager',
@@ -253,7 +253,7 @@ export const fr: Messages = {
   'installer.logCollection': 'journaux collectés',
   'installer.logSystem': 'journal iDrive',
   'installer.logDebug': 'journal du gestionnaire',
-  'installer.noWifi': 'Connectez-vous d’abord au Wi-Fi de l’adaptateur ou branchez le câble.',
+  'installer.noWifi': 'Connectez-vous d’abord au Wi-Fi de l’adaptateur, ou branchez le câble et activez le partage de connexion via Ethernet.',
   'installer.noAddress': 'La connexion à la voiture n’est pas encore prête. Réessayez dans un instant.',
   'installer.invalid': 'Vérifiez les paramètres.',
   'installer.busy': 'Déjà connecté.',

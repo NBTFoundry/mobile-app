@@ -103,7 +103,7 @@ describe('languages', () => {
     // An older manager has no files routes.
     expect(describeError(new CarError(404, 'route'))).toBe('Mettez à jour NBT Manager sur la voiture.');
     setChoice('zh');
-    expect(connectError('no-wifi')).toBe('请先连接适配器的 Wi-Fi 或插入线缆。');
+    expect(connectError('no-wifi')).toBe('请先连接适配器的 Wi-Fi，或插入线缆并开启以太网网络共享。');
     expect(reduce(initialState(), { type: 'log', kind: 'system', uri: null, size: 0 }, 0).result).toBe('无法保存iDrive 日志。');
   });
 

@@ -204,7 +204,7 @@ export const it: Messages = {
   'activity.empty': 'Le tue azioni appariranno qui.',
   'activity.stopFollowing': 'Smetti di seguire',
 
-  'installer.step1': '1. Collega l’adattatore Wi-Fi all’auto, oppure il cavo ENET al telefono con un adattatore Ethernet USB. Quadro acceso.',
+  'installer.step1': '1. Collega l’adattatore Wi-Fi all’auto, oppure il cavo ENET al telefono con un adattatore Ethernet USB e attiva il tethering Ethernet (impostazioni Android › Hotspot e tethering). Quadro acceso.',
   'installer.step2': '2. Con l’adattatore Wi-Fi, connettiti al suo Wi-Fi.',
   'installer.step3': '3. Tieni attivi i dati mobili.',
   'installer.title': 'Installa NBT Manager',
@@ -253,7 +253,7 @@ export const it: Messages = {
   'installer.logCollection': 'log raccolti',
   'installer.logSystem': 'log di iDrive',
   'installer.logDebug': 'log del gestore',
-  'installer.noWifi': 'Connettiti prima al Wi-Fi dell’adattatore o collega il cavo.',
+  'installer.noWifi': 'Connettiti prima al Wi-Fi dell’adattatore, oppure collega il cavo e attiva il tethering Ethernet.',
   'installer.noAddress': 'La connessione all’auto non è ancora pronta. Riprova tra un momento.',
   'installer.invalid': 'Controlla le impostazioni.',
   'installer.busy': 'Già connesso.',

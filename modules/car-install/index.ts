@@ -35,8 +35,9 @@ type CarInstallNative = {
    * it and it is not older than a built-in one. */
   release(uri: string): { available: boolean; version: string; sequence: number };
   defaults(): Omit<ConnectSettings, 'gateway'>;
-  /** Holds the car's network (a USB Ethernet adapter's cable when one is up, else the Wi-Fi the
-   * phone is on) and mobile data, then connects in the background. */
+  /** Holds the car's network (a USB Ethernet adapter's cable when one is up, the phone's Ethernet
+   * sharing on that cable, else the Wi-Fi the phone is on) and mobile data, then connects in the
+   * background. `cable`: either wired case. */
   connect(settings: ConnectSettings): Promise<{ addresses: string[]; mobileData: boolean; cable: boolean }>;
   confirmActivation(approve: boolean): void;
   /** `uri`: the file `release` accepted, or null for the built-in release. */

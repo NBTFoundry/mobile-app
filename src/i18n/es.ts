@@ -204,7 +204,7 @@ export const es: Messages = {
   'activity.empty': 'Tus acciones aparecerán aquí.',
   'activity.stopFollowing': 'Dejar de seguir',
 
-  'installer.step1': '1. Conecta el adaptador Wi-Fi al coche, o el cable ENET al teléfono con un adaptador Ethernet USB. Contacto puesto.',
+  'installer.step1': '1. Conecta el adaptador Wi-Fi al coche, o el cable ENET al teléfono con un adaptador Ethernet USB y activa la conexión compartida por Ethernet (ajustes de Android › Compartir conexión). Contacto puesto.',
   'installer.step2': '2. Con el adaptador Wi-Fi, conéctate a su Wi-Fi.',
   'installer.step3': '3. Mantén los datos móviles activados.',
   'installer.title': 'Instalar NBT Manager',
@@ -253,7 +253,7 @@ export const es: Messages = {
   'installer.logCollection': 'registros recopilados',
   'installer.logSystem': 'registro de iDrive',
   'installer.logDebug': 'registro del gestor',
-  'installer.noWifi': 'Conéctate primero al Wi-Fi del adaptador o conecta el cable.',
+  'installer.noWifi': 'Conéctate primero al Wi-Fi del adaptador, o conecta el cable y activa la conexión compartida por Ethernet.',
   'installer.noAddress': 'La conexión con el coche aún no está lista. Inténtalo de nuevo en un momento.',
   'installer.invalid': 'Revisa los ajustes.',
   'installer.busy': 'Ya conectado.',

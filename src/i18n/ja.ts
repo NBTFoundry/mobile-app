@@ -204,7 +204,7 @@ export const ja: Messages = {
   'activity.empty': '操作はここに表示されます。',
   'activity.stopFollowing': '追跡をやめる',
 
-  'installer.step1': '1. Wi-Fi アダプターを車に挿すか、USB イーサネットアダプターで ENET ケーブルをスマートフォンにつなぎます。イグニッションをオン。',
+  'installer.step1': '1. Wi-Fi アダプターを車に挿すか、USB イーサネットアダプターで ENET ケーブルをスマートフォンにつなぎ、イーサネット テザリングをオンにします（Android の設定 › アクセス ポイントとテザリング）。イグニッションをオン。',
   'installer.step2': '2. Wi-Fi アダプターの場合は、その Wi-Fi に接続します。',
   'installer.step3': '3. モバイルデータはオンのままにします。',
   'installer.title': 'NBT Manager をインストール',
@@ -253,7 +253,7 @@ export const ja: Messages = {
   'installer.logCollection': '収集したログ',
   'installer.logSystem': 'iDrive ログ',
   'installer.logDebug': 'マネージャーのログ',
-  'installer.noWifi': '先にアダプターの Wi-Fi に接続するか、ケーブルをつないでください。',
+  'installer.noWifi': '先にアダプターの Wi-Fi に接続するか、ケーブルをつないでイーサネット テザリングをオンにしてください。',
   'installer.noAddress': '車との接続がまだ準備できていません。しばらくしてから再試行してください。',
   'installer.invalid': '設定を確認してください。',
   'installer.busy': 'すでに接続しています。',

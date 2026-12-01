@@ -97,7 +97,7 @@ class CarInstallModule : Module() {
       }
       val connection = Connection(s.host, s.port.toUShort(), s.user, s.password, s.gateway)
       val chosen = Networks(
-        held.car.networkHandle.toULong(),
+        held.car?.networkHandle?.toULong(),
         held.addresses.map { (ip, prefix) -> Address(ip, prefix.toUByte()) },
         held.internet?.networkHandle?.toULong(),
       )
