@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { isValue, parseCompanion, ROWS_MAX, windowValue, WIDGETS_MAX } from '../src/protocol/companion';
+import { isValue, parseCompanion, ROWS_MAX, searchUrl, windowValue, WIDGETS_MAX } from '../src/protocol/companion';
 
 describe('phone page', () => {
   it('reads every widget', () => {
@@ -50,6 +50,14 @@ describe('phone page', () => {
     expect(page).toEqual({ on: true, sequence: '1', widgets: [{ kind: 'text', text: 'ok' }] });
     expect(parseCompanion(`COMPANION\tready\n1\nlist\tg\tG\t99\t0\t${rows(ROWS_MAX)}\n`))
       .toMatchObject({ widgets: [{ next: ROWS_MAX }] });
+  });
+
+  it('reads a search and builds its address', () => {
+    const page = parseCompanion('COMPANION\tready\n2\nsearch\tSearch the web\tBMW DME 2E8B & P0171?\n'
+      + 'search\tS\nsearch\tS\ta\tb\nsearch\t\tq\n');
+    expect(page).toEqual({ on: true, sequence: '2', widgets: [
+      { kind: 'search', label: 'Search the web', query: 'BMW DME 2E8B & P0171?' }] });
+    expect(searchUrl('BMW DME 2E8B & P0171?')).toBe('https://www.google.com/search?q=BMW%20DME%202E8B%20%26%20P0171%3F');
   });
 
   it('checks event values', () => {

@@ -12,6 +12,8 @@ export type Widget =
   | { kind: 'toggle'; id: string; label: string; on: boolean }
   | { kind: 'choice'; id: string; label: string; value: string; choices: string[] }
   | { kind: 'progress'; label: string; percent: number }
+  /** A button that opens a web search for `query` in the browser; nothing goes to the car. */
+  | { kind: 'search'; label: string; query: string }
   /** Rows `first` to `next - 1` of `total` (bridge 1.11); `rows` leaves out malformed ones. */
   | { kind: 'list'; id: string; label: string; total: number; first: number; next: number; rows: ListRow[] };
 
@@ -42,6 +44,9 @@ export const isValue = (s: string | undefined, empty = false): s is string =>
 export const isWidgetId = (s: string | undefined): s is string => !!s && ID.test(s);
 /** A list's count or row number: canonical decimal, 32 bits. */
 const isCount = (s: string | undefined): s is string => !!s && /^(0|[1-9][0-9]{0,9})$/.test(s) && Number(s) <= 0xffffffff;
+
+/** Where a search widget sends the browser. */
+export const searchUrl = (query: string) => `https://www.google.com/search?q=${encodeURIComponent(query)}`;
 
 /** The event value that asks list for its rows from `first`. */
 export const windowValue = (first: number) => `@${first}`;
@@ -86,6 +91,8 @@ function widget(line: string): Widget | undefined {
     case 'progress':
       return isText(a) && c === undefined && b !== undefined && /^(0|[1-9][0-9]?|100)$/.test(b)
         ? { kind, label: a, percent: Number(b) } : undefined;
+    case 'search':
+      return isText(a) && isText(b) && c === undefined ? { kind, label: a, query: b } : undefined;
     default:
       return undefined;
   }

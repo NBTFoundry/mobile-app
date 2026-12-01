@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 /** An application's page on the phone: its widgets, read every 2 s while shown, and the
- * driver's taps sent back. The application decides what each tap changes. A list shows the
- * rows the application gave and pages through the rest: it asks for another window, then
- * reads the page again at once. */
+ * driver's taps sent back. The application decides what each tap changes: the page is read
+ * again shortly after each tap. A list shows the rows the application gave and pages through
+ * the rest by asking for another window. A search opens the browser, nothing goes to the car. */
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { COMPANION_POLL_MS, openCompanion, refreshCompanion, tapCompanion, type CompanionResult } from '../car/companion';
-import { windowValue, type Widget } from '../protocol/companion';
+import { searchUrl, windowValue, type Widget } from '../protocol/companion';
 import type { CarRecord } from '../store/cars';
 import { Dialog } from '../ui/Dialog';
 import { Body, Busy, Button, Heading, Label, Panel, Progress, Row } from '../ui/kit';
@@ -15,8 +15,8 @@ import { t } from '../i18n';
 type Choice = Extract<Widget, { kind: 'choice' }>;
 type List = Extract<Widget, { kind: 'list' }>;
 
-/** How long the application gets to publish another window before the page is read again. */
-const WINDOW_READ_MS = 300;
+/** How long the application gets to answer a tap before the page is read again. */
+const TAP_READ_MS = 300;
 
 export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: string; onClose: () => void }) {
   const [result, setResult] = useState<CompanionResult>();
@@ -43,19 +43,17 @@ export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: str
       if (timer) clearTimeout(timer);
     };
   }, [car, app, round]);
+  /** Sends a tap, then reads the page without waiting 2 s. */
   const tap = async (id: string, value: string) => {
     setProblem(undefined);
-    setProblem(await tapCompanion(car, app, id, value));
-  };
-  /** Asks list `id` for its rows from `first`, then reads the page without waiting 2 s. */
-  const showRows = async (id: string, first: number) => {
-    setProblem(undefined);
-    const failed = await tapCompanion(car, app, id, windowValue(first));
+    const failed = await tapCompanion(car, app, id, value);
     if (failed) { setProblem(failed); return; }
-    await new Promise(resolve => setTimeout(resolve, WINDOW_READ_MS));
+    await new Promise(resolve => setTimeout(resolve, TAP_READ_MS));
     const shown = await refreshCompanion(car, app);
     if (mounted.current && 'page' in shown) setResult(shown);
   };
+  /** Asks list `id` for its rows from `first`. */
+  const showRows = (id: string, first: number) => tap(id, windowValue(first));
   const list = (w: List, key: string) => {
     const size = Math.max(w.next - w.first, 1);
     return (
@@ -92,6 +90,8 @@ export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: str
       case 'progress': return <View key={key} style={styles.progress}><Body muted>{w.label}</Body>
         <Progress value={w.percent / 100} /></View>;
       case 'list': return list(w, key);
+      case 'search': return <Button key={key} label={w.label} kind="plain"
+        onPress={() => void Linking.openURL(searchUrl(w.query)).catch(() => undefined)} />;
     }
   };
   return (

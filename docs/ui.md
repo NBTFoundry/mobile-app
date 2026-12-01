@@ -88,7 +88,8 @@ flowchart TD
 - Phone page (an installed application whose package declares `companion`): read every 2 s
   while shown; a malformed widget is left out (`src/protocol/companion.ts`). A list (bridge
   1.11) shows the rows the application gave, "21–40 of 312", Previous and Next: the phone asks
-  for another window and reads the page again after 0.3 s.
+  for another window. After any tap the phone reads the page again after 0.3 s. A search
+  widget is a button that opens a Google search in the browser; nothing goes to the car.
 - A Wi-Fi code another app hands over (`nbtmanager://pair?wifi=…`) opens Pair a car with it;
   nothing starts until the user taps.
 - "What's new" (`src/whatsNew.ts`): once after an update that brings something, and again
