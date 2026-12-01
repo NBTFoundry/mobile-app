@@ -6,11 +6,12 @@ import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
 import { clearLog, fetchAppLog, type CarLog } from '../car/logs';
 import { applyAutostart, applySetting, loadSettings, uninstall, type AppSettings } from '../car/operations';
-import { isSwitch, type Setting } from '../protocol/replies';
+import type { Setting } from '../protocol/replies';
 import type { AppSection } from '../route';
 import type { AppItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
 import { Body, Busy, Button, Label, Row, Title, Toggle, formatSize } from '../ui/kit';
+import { ChoiceField } from '../ui/ChoiceField';
 import { Dialog } from '../ui/Dialog';
 import { Skeleton } from '../ui/motion';
 import { PackageAbout } from '../ui/PackageAbout';
@@ -31,7 +32,6 @@ function Settings({ car, appId }: { car: CarRecord; appId: string }) {
   /** Not read yet; null: the read failed. */
   const [read, setRead] = useState<AppSettings | null>();
   const [round, setRound] = useState(0);
-  const [choosing, setChoosing] = useState<Setting>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
@@ -50,7 +50,6 @@ function Settings({ car, appId }: { car: CarRecord; appId: string }) {
     setBusy(false);
   };
   const choose = (setting: Setting, value: string) => {
-    setChoosing(undefined);
     void save(applySetting(car, appId, setting, value), old => ({ ...old,
       settings: old.settings.map(s => (s.key === setting.key ? { ...s, value } : s)) }));
   };
@@ -63,13 +62,8 @@ function Settings({ car, appId }: { car: CarRecord; appId: string }) {
   </>;
   return <>
     <View>
-      {read.settings.map(setting => (isSwitch(setting)
-        ? <Row key={setting.key} title={setting.label}
-          onPress={!busy ? () => choose(setting, setting.value === 'on' ? 'off' : 'on') : undefined}
-          right={<Toggle on={setting.value === 'on'} disabled={busy} label={setting.label}
-            onChange={on => choose(setting, on ? 'on' : 'off')} />} />
-        : <Row key={setting.key} title={setting.label} value={setting.value}
-          onPress={!busy ? () => setChoosing(setting) : undefined} />))}
+      {read.settings.map(setting => <ChoiceField key={setting.key} label={setting.label} value={setting.value}
+        choices={setting.choices} disabled={busy} onChange={value => choose(setting, value)} />)}
       {read.autostart ? <Row title={t('app.startWithCar')}
         detail={read.autostart.paused ? t('app.autostartPaused') : undefined}
         onPress={!busy ? () => autostart(!read.autostart!.on) : undefined}
@@ -78,10 +72,6 @@ function Settings({ car, appId }: { car: CarRecord; appId: string }) {
     {!read.settings.length && !read.autostart ? <Body muted>{t('app.noSettings')}</Body> : null}
     {busy ? <Busy text={t('app.saving')} /> : null}
     {problem ? <Body>{problem}</Body> : null}
-    {choosing ? <Dialog title={choosing.label} onClose={() => setChoosing(undefined)}>
-      {choosing.choices.map(value => <Row key={value} title={value} tag={value === choosing.value ? t('common.selected') : undefined}
-        onPress={() => choose(choosing, value)} />)}
-    </Dialog> : null}
   </>;
 }
 

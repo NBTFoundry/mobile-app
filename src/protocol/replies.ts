@@ -63,10 +63,6 @@ export function parseSettingLine(line: string): Setting {
   return { key: key!, label: label!, value: value!, choices };
 }
 
-/** A setting whose choices are `on` and `off`, in either order: shown as a switch. */
-export const isSwitch = (setting: Setting): boolean =>
-  setting.choices.length === 2 && setting.choices.includes('on') && setting.choices.includes('off');
-
 export function parseSettings(text: string): Setting[] {
   const settings = counted(text, 'SETTINGS', 12).map(parseSettingLine);
   if (new Set(settings.map(s => s.key)).size !== settings.length) bad();

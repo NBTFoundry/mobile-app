@@ -9,7 +9,7 @@ Without a paired car the app opens on Car, which pairs one.
 ```mermaid
 flowchart TD
   APPS["Apps<br/>updates · on the car · more to get"] --> APP["An application<br/>its next step: download, install, update"]
-  APP --> SET["Settings<br/>values · on/off as switches · Start with the car"]
+  APP --> SET["Settings<br/>values · Start with the car"]
   APP --> FILES["Files<br/>list · add · delete<br/>(an application that takes files)"]
   APP --> PAGE["Phone page<br/>(an application that has one)"]
   APP --> VER["Versions<br/>download · install · go back"]
@@ -34,6 +34,9 @@ flowchart TD
   one panel for the next step. The rest is behind rows. Settings, files and the phone page
   are read when their page opens. Files shows unless the version on the car takes none
   (capability `files`, from its package on the phone or the catalog's `uses`; unknown: shown).
+- **Settings** and a phone page's choices (`ChoiceField`, `fieldKind`): each in the field its
+  declared values call for: on and off a switch, a scale of numbers (after `off` at most) − and
+  +, up to four short values side by side, the others a list in a dialog.
 - **Versions** (`VersionsPanel`, `versionsOf`): the catalog's releases (the newest six, betas
   when chosen, and the one the car runs), the package on the phone and the car's version,
   newest first. A version is downloaded (it replaces the application's package on the phone:
