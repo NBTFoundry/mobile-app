@@ -264,7 +264,7 @@ iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.
 | `src/protocol/` | Signing text, pairing code, reply and package parsers, session, action flows |
 | `src/car/` | Native link and signer, the action runner, user-facing messages |
 | `src/route.ts` | Where the app is: tab, page, application, section |
-| `src/store/` | Cars (SecureStore), downloaded packages (app storage), online catalog, the merged application list, preferences, activity, the app's own update, diagnostics |
+| `src/store/` | Cars (SecureStore), downloaded packages (app storage), online catalog, the merged application list, preferences, activity, the app's own update and its newer store build, diagnostics |
 | `src/screens/`, `src/ui/` | Screens and shared components, icons, animations ([docs/ui.md](docs/ui.md)) |
 | `src/i18n/` | The texts in each language, the language shown and its detection |
 | `src/installer/` | Manager installer session, state, the release it sends, tools and log panels |

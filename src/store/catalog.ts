@@ -24,7 +24,22 @@ export type CatalogRelease = { version: string; sequence: string; prerelease: bo
   notes: string[]; files: CatalogFile[] };
 export type CatalogApp = { id: string; name: string; summary: string; repo: string; license: string;
   category: string; releases: CatalogRelease[] };
-export type Catalog = { generated: number; fetchedAt: number; apps: CatalogApp[] };
+/** This app's newest build on Google Play: its version, version code and runtime (its native side). */
+export type CatalogPhone = { version: string; build: number; runtime: string };
+export type Catalog = { generated: number; fetchedAt: number; phone?: CatalogPhone; apps: CatalogApp[] };
+
+const PHONE_VERSION = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/;
+
+/** The catalog's `phone`, or undefined when absent or malformed (the rest of the catalog stays). */
+export function parsePhone(value: unknown): CatalogPhone | undefined {
+  const p = (value ?? {}) as Record<string, unknown>;
+  const { version, build, runtime } = p;
+  return typeof version === 'string' && PHONE_VERSION.test(version)
+    && typeof build === 'number' && Number.isInteger(build) && build > 0 && build < 2 ** 31
+    && typeof runtime === 'string' && runtime.length <= 40 && runtime.startsWith(`${version}-`)
+    && /^[0-9a-f]{12}$/.test(runtime.slice(version.length + 1))
+    ? { version, build, runtime } : undefined;
+}
 
 export class CatalogError extends Error {
   constructor(readonly code: 'offline' | 'bad-catalog' | 'download' | 'mismatch') {
@@ -115,7 +130,8 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
       // One malformed application leaves the others listed.
     }
   }
-  return { generated: time(c.generated), fetchedAt, apps };
+  const phone = parsePhone(c.phone);
+  return { generated: time(c.generated), fetchedAt, ...(phone ? { phone } : {}), apps };
 }
 
 /** The release to offer: the newest, or the newest stable one without betas. */
