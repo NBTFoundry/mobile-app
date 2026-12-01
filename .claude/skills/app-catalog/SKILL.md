@@ -13,9 +13,11 @@ description: The online application catalog and the phone's Apps tab (what can b
 The workflow runs on push, when a release run starts it (the manager's
 `update-catalog` action, last job of `release.yml` and `app-release.yml`, with
 the catalog application's secrets in the repository's `catalog` environment), every 30
-minutes when GitHub's schedule allows, and by hand. It lists, per app,
-the newest stable release and a newer pre-release (a `0.x` tag is one),
-verifying every file against the manager's `release/*.pem` on its `main`.
+minutes when GitHub's schedule allows, and by hand. It lists, per app, the
+newest six releases: stable ones and the pre-releases newer than the newest
+stable one (a `0.x` tag is one), the older ones for the phone's Versions page,
+each with its capabilities (`uses`), verifying every file against the
+manager's `release/*.pem` on its `main`.
 The phone downloads only `https://github.com/<repo>/releases/download/…`,
 checks size, SHA-256, app id and sequence, then adds it to the library like
 a picked file; the car verifies the signature.

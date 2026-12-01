@@ -10,9 +10,10 @@ Without a paired car the app opens on Car, which pairs one.
 flowchart TD
   APPS["Apps<br/>updates · on the car · more to get"] --> APP["An application<br/>its next step: download, install, update"]
   APP --> SET["Settings<br/>values · Start with the car"]
-  APP --> FILES["Files<br/>list · add · delete"]
+  APP --> FILES["Files<br/>list · add · delete<br/>(an application that takes files)"]
   APP --> PAGE["Phone page<br/>(an application that has one)"]
-  APP --> ABOUT["About<br/>description · permissions · versions"]
+  APP --> VER["Versions<br/>download · install · go back"]
+  APP --> ABOUT["About<br/>description · permissions · source"]
   APP --> HELP["Troubleshoot<br/>log · crash reports · uninstall"]
   CAR["Car<br/>link · NBT Manager · health · tools"] --> TOOL["Self test · Crash reports · Logs"]
   CAR --> KEYS["Developer keys"]
@@ -31,7 +32,14 @@ flowchart TD
   more to get (downloaded ones first). The row opens the application's page.
 - **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
   one panel for the next step. The rest is behind rows. Settings, files and the phone page
-  are read when their page opens.
+  are read when their page opens. Files shows unless the version on the car takes none
+  (capability `files`, from its package on the phone or the catalog's `uses`; unknown: shown).
+- **Versions** (`VersionsPanel`, `versionsOf`): the catalog's releases (the newest six, betas
+  when chosen, and the one the car runs), the package on the phone and the car's version,
+  newest first. A version is downloaded (it replaces the application's package on the phone:
+  Downloads keeps one, the last added), then installed. An older one is approved on the car
+  with "Install, even if older", then "Yes, install"; the application's data and files stay.
+  NBT Manager only goes forward: its older releases are listed, not offered.
 - **Car** (`CarScreen`, `CarToolScreen`): the link (a drawing that moves while it is made),
   when the applications were read, NBT Manager's version and update, then Health and Tools.
   Self test and Crash reports show what was read last (`CarRecord.health`). Self test's

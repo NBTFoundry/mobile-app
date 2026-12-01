@@ -5,6 +5,7 @@ import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { changeAutostart, changeSetting, installPackage, listApps, pairPhone, readAutostart, readManager, readTheme,
   readSettings, realWait, removeApp, type Cancel, type Follow } from '../protocol/actions';
+import { compareU64 } from '../protocol/bytes';
 import { atCarIp, listenerHosts, pairHosts, reachManager } from '../protocol/opening';
 import type { Autostart, Setting, Status } from '../protocol/replies';
 import { CarError, CarSession, LinkError } from '../protocol/session';
@@ -353,9 +354,10 @@ export async function managerAction(car: CarRecord, id: number, cancel: Cancel,
 
 export function install(car: CarRecord, entry: LibraryEntry,
   onStarted?: (id: number) => void): Promise<Status | undefined> {
-  const installed = car.apps?.some(a => a.id === entry.info.app);
+  const installed = car.apps?.find(a => a.id === entry.info.app);
   const manager = entry.info.app === 'manager';
-  const title = t(installed || manager ? 'op.updateTitle' : 'op.installTitle',
+  const older = !!installed && compareU64(entry.info.sequence, installed.sequence) < 0;
+  const title = t(older ? 'op.goBackTitle' : installed || manager ? 'op.updateTitle' : 'op.installTitle',
     { app: appLabel(entry.info.app), version: entry.info.version });
   return act(car.name, title, t('common.joining'), (id, cancel) => onCarNetwork(car, () =>
     managerAction(car, id, cancel, worker => {

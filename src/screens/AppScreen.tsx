@@ -7,7 +7,7 @@ import type { AppState } from '../App';
 import { install } from '../car/operations';
 import { PERM } from '../protocol/permissions';
 import type { AppSection } from '../route';
-import { appItem, type AppItem } from '../store/appList';
+import { appItem, takesFiles, type AppItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
 import { listsNewest } from '../store/catalog';
 import { isDownloading, startDownload, useDownloads } from '../store/downloads';
@@ -43,6 +43,8 @@ export function AppScreen({ state, car, appId, section }: {
   const installedApp = !!car && item.onCar && !manager;
   // A page on the phone, when a package of it on this phone declares one.
   const hasPage = installedApp && state.library.some(e => e.info.app === appId && (e.info.permissions ?? 0) & PERM.companion);
+  // Files, unless what the phone knows of the version on the car says it takes none.
+  const hasFiles = installedApp && takesFiles(item, state.library) !== false;
   const size = item.online?.files.reduce((sum, f) => sum + f.size, 0) ?? 0;
   const lead = leadOf(item);
   const send = () => {
@@ -84,10 +86,13 @@ export function AppScreen({ state, car, appId, section }: {
     <View>
       {installedApp ? <>
         <Row icon={<IconTile name="sliders" />} title={t('app.settings')} detail={t('app.settingsDetail')} onPress={() => open('settings')} />
-        <Row icon={<IconTile name="folder" />} title={t('files.title')} detail={t('app.filesDetail')} onPress={() => open('files')} />
+        {hasFiles ? <Row icon={<IconTile name="folder" />} title={t('files.title')} detail={t('app.filesDetail')}
+          onPress={() => open('files')} /> : null}
       </> : null}
       {hasPage ? <Row icon={<IconTile name="phone" />} title={t('companion.title')} detail={t('companion.openDetail')}
         onPress={() => open('page')} /> : null}
+      {item.held || item.entry ? <Row icon={<IconTile name="refresh" />} title={t('versions.title')}
+        detail={t('versions.detail')} onPress={() => open('versions')} /> : null}
       {item.held || item.entry ? <Row icon={<IconTile name="info" />} title={t('app.about')} detail={t('app.aboutDetail')}
         onPress={() => open('about')} /> : null}
       {installedApp ? <Row icon={<IconTile name="help" />} title={t('app.help')} detail={t('app.helpDetail')}

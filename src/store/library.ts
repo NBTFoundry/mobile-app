@@ -104,22 +104,21 @@ async function save(entries: LibraryEntry[]): Promise<void> {
 
 export type AddOutcome = {
   entries: LibraryEntry[];
-  /** `replaced`: an older version of the application left; `older`: the library keeps a newer one. */
-  outcome: 'added' | 'already' | 'replaced' | 'older';
-  /** The version replaced, or the newer one kept. */
+  /** `replaced`: another version of the application left, newer or older. */
+  outcome: 'added' | 'already' | 'replaced';
+  /** The version replaced. */
   other?: LibraryEntry;
 };
 
 /** Copies a picked file (already in the app's cache) into the library. The library keeps one
- * version per application: a newer or equal sequence replaces the one held, an older is
- * refused. `inspected`: the file's check, already made. */
+ * version per application, the one added last: an older one too, to go back to it
+ * (`inspected`: the file's check, already made). */
 export async function addPackage(entries: LibraryEntry[], cacheUri: string, fileName: string,
   inspected?: Awaited<ReturnType<typeof inspectPackage>>): Promise<AddOutcome> {
   const checked = inspected ?? await inspectPackage(cacheUri);
   if (entries.some(e => e.sha256 === checked.sha256)) return { entries, outcome: 'already' };
   const place = checked.info.app;
   const held = newestFor(entries, place);
-  if (held && compareU64(checked.info.sequence, held.info.sequence) < 0) return { entries, outcome: 'older', other: held };
   try {
     if (!dir().exists) dir().create({ intermediates: true });
     const target = packageFile(checked.sha256);

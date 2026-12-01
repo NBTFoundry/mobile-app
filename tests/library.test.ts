@@ -68,12 +68,12 @@ it('replaces an older version of the same application', async () => {
   expect((await loadLibrary()).map(e => e.info.version)).toEqual(['1.1', '0.1']);
 });
 
-it('refuses an older version and keeps the newer one', async () => {
+it('takes an older version too, to go back to it', async () => {
   const first = await add([], 'snes9x 1.1 6');
   const result = await add(first.entries, 'snes9x 1.0 5');
-  expect(result.outcome).toBe('older');
+  expect(result.outcome).toBe('replaced');
   expect(result.other?.info.version).toBe('1.1');
-  expect(result.entries).toBe(first.entries);
+  expect(result.entries.map(e => e.info.version)).toEqual(['1.0']);
   expect(stored()).toHaveLength(1);
 });
 

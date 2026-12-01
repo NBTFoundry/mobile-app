@@ -20,6 +20,9 @@ export type CatalogFile = { name: string; url: string; size: number; sha256: str
   sequence: string };
 export type CatalogRelease = { version: string; sequence: string; prerelease: boolean; date?: number;
   page?: string; compat: string; bridge?: string; properties: PackageProperty[]; text: string[];
+  /** The package's capabilities (`bridge-uses`, then `bridge-optional`); absent from NBT Manager's
+   * releases and from catalogs before them. */
+  uses?: string[];
   /** What is new, from the release's page: "### Heading", "- item" or a sentence per line. */
   notes: string[]; files: CatalogFile[] };
 export type CatalogApp = { id: string; name: string; summary: string; repo: string; license: string;
@@ -49,6 +52,9 @@ const ID = /^[a-z0-9_-]{1,48}$/;
 const VERSION = /^[A-Za-z0-9._-]{1,48}$/;
 const REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 const FILE_NAME = /^[A-Za-z0-9._-]{1,80}\.nbtr?$/;
+const CAP = /^[a-z][a-z0-9-]{0,23}$/;
+/** Releases of each application: the newest, and older ones to go back to. */
+const RELEASES_MAX = 8;
 
 const bad = (): never => {
   throw new CatalogError('bad-catalog');
@@ -100,6 +106,7 @@ function parseRelease(raw: unknown, repo: string, app: string): CatalogRelease {
       return parsed ? [parsed] : [];
     }),
     text: list(r.text ?? [], 20).filter((l): l is string => typeof l === 'string' && l.length <= 120 && PRINTABLE.test(l)),
+    uses: optional(r.uses, v => list(v, 24).filter((c): c is string => typeof c === 'string' && CAP.test(c))),
     notes: list(r.notes ?? [], 24).filter((l): l is string => typeof l === 'string' && NOTE_LINE.test(l)),
   };
 }
@@ -115,7 +122,7 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
       const id = text(a.id, 48);
       const repo = text(a.repo, 140);
       if (!ID.test(id) || !REPO.test(repo) || seen.has(id)) bad();
-      const releases = list(a.releases, 2).map(r => parseRelease(r, repo, id));
+      const releases = list(a.releases, RELEASES_MAX).map(r => parseRelease(r, repo, id));
       apps.push({ id, repo, releases, name: text(a.name, 40), summary: text(a.summary, 160),
         license: text(a.license, 80), category: text(a.category, 20) });
       seen.add(id);

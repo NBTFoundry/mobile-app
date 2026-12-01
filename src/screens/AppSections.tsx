@@ -6,7 +6,6 @@ import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
 import { clearLog, fetchAppLog, type CarLog } from '../car/logs';
 import { applyAutostart, applySetting, loadSettings, uninstall, type AppSettings } from '../car/operations';
-import { compareU64 } from '../protocol/bytes';
 import type { Setting } from '../protocol/replies';
 import type { AppSection } from '../route';
 import type { AppItem } from '../store/appList';
@@ -20,9 +19,11 @@ import { CompanionPanel } from './CompanionPanel';
 import { CrashesPanel } from './CrashesPanel';
 import { FilesPanel } from './FilesPanel';
 import { LogView } from './LogView';
+import { VersionsPanel } from './VersionsPanel';
 
 const TITLES: Record<AppSection, Key> = {
-  settings: 'app.settings', files: 'files.title', page: 'companion.title', about: 'app.about', help: 'app.help',
+  settings: 'app.settings', files: 'files.title', page: 'companion.title', versions: 'versions.title', about: 'app.about',
+  help: 'app.help',
 };
 
 /** The application's settings, read when the page opens, and Start with the car. */
@@ -79,22 +80,13 @@ function Settings({ car, appId }: { car: CarRecord; appId: string }) {
   </>;
 }
 
-/** What the application says about itself, the packages of it on this phone, where it comes from. */
-function About({ state, item }: { state: AppState; item: AppItem }) {
-  const packages = state.library.filter(e => e.info.app === item.id)
-    .sort((a, b) => compareU64(b.info.sequence, a.info.sequence));
+/** What the application says about itself and where it comes from. */
+function About({ item }: { item: AppItem }) {
   const release = item.online ?? item.entry?.releases.find(r => r.version === (item.held?.info.version ?? item.installed?.version));
   const info = item.held?.info ?? release;
   const size = release?.files.reduce((sum, f) => sum + f.size, 0);
   return <>
     {info ? <PackageAbout info={info} summary={item.entry?.summary} notes={release?.notes} expanded /> : null}
-    {item.installed || packages.length ? <View>
-      <Label>{t('app.versions')}</Label>
-      {item.installed ? <Row title={item.installed.version} detail={t('app.sequence', { sequence: item.installed.sequence })}
-        tag={t('app.tagInstalled')} /> : null}
-      {packages.map(entry => <Row key={entry.sha256} title={entry.info.version}
-        detail={`${t('app.sequence', { sequence: entry.info.sequence })} · ${formatSize(entry.size)}`} tag={t('apps.onPhone')} />)}
-    </View> : null}
     {item.entry ? <View style={styles.block}>
       <Body muted>{t('store.licence', { licence: item.entry.license })}</Body>
       {release && size ? <Body muted>{t('store.details', { size: formatSize(size),
@@ -152,12 +144,13 @@ export function AppSectionScreen({ state, car, item, section }: {
 }) {
   return <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
     <View><Label>{item.name}</Label><Title>{t(TITLES[section])}</Title></View>
-    {section === 'about' ? <About state={state} item={item} />
-      : !car ? null
-        : section === 'settings' ? <Settings car={car} appId={item.id} />
-          : section === 'files' ? <FilesPanel car={car} appId={item.id} />
-            : section === 'page' ? <CompanionPanel car={car} app={item.id} onClose={state.back} />
-              : <Help state={state} car={car} item={item} />}
+    {section === 'about' ? <About item={item} />
+      : section === 'versions' ? <VersionsPanel state={state} car={car} item={item} />
+        : !car ? null
+          : section === 'settings' ? <Settings car={car} appId={item.id} />
+            : section === 'files' ? <FilesPanel car={car} appId={item.id} />
+              : section === 'page' ? <CompanionPanel car={car} app={item.id} onClose={state.back} />
+                : <Help state={state} car={car} item={item} />}
   </ScrollView>;
 }
 
