@@ -30,6 +30,19 @@ yarn ota "What changed" preview
 - Each check sends Expo the runtime, the channel and a random id of the installation
   (`EAS-Client-ID`); the privacy page says so.
 
+## New store builds
+
+An update cannot reach a build on another runtime: such phones need the store. The catalog
+says which Google Play build is newest (`phone` in NBTFoundry.github.io's `apps.json`: its
+version, version code and runtime). A phone from the store on another runtime, and not on a
+newer version, shows a bar: Open store (Google Play's page of the app) or Dismiss (hidden
+until a newer build is listed, `storeDismissed` in the preferences). Debug and kit builds
+never show it. Set `phone` once Play serves the build to its testers or users:
+
+```sh
+node -p "require('./plugins/runtimeVersion').runtimeVersion('.')"   # at the build's commit
+```
+
 ## Analytics (Expo Observe)
 
 Start-up times, unhandled errors and crashes, sent to Expo with the same installation id.

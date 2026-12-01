@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
-/** An update of this app is downloaded: said over the tabs, with a button that starts it now.
- * Not while something runs with the car, which a restart would cut; Later hides it until the
- * app opens again, when the update starts anyway. */
+/** Over the tabs: an update of this app is downloaded, with a button that starts it now (not
+ * while something runs with the car, which a restart would cut; Later hides it until the app
+ * opens again, when the update starts anyway); or a newer build is on Google Play, which only
+ * the store brings (Dismiss hides it until a newer one). */
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
 import { runningCount, useActivities } from '../store/activity';
-import { restartForUpdate, useAppUpdate } from '../store/appUpdate';
+import { restartForUpdate, runningRuntime, useAppUpdate } from '../store/appUpdate';
+import type { Catalog } from '../store/catalog';
+import { dismissStoreBuild, usePreferences } from '../store/preferences';
+import { STORE_URL, STORE_WEB_URL, storeBuildToOffer } from '../store/storeBuild';
 import { Button, useColors, useStyles } from '../ui/kit';
 
 export function UpdateBar() {
@@ -22,6 +26,23 @@ export function UpdateBar() {
       <View style={styles.buttons}>
         <Button label={t('common.later')} kind="plain" onPress={() => setLater(true)} />
         <Button label={t('update.barRestart')} onPress={() => void restartForUpdate()} />
+      </View>
+    </View>
+  );
+}
+
+export function StoreBar({ catalog }: { catalog?: Catalog }) {
+  const styles = useStyles(makeStyles);
+  const offer = storeBuildToOffer(catalog?.phone, runningRuntime(), usePreferences().storeDismissed);
+  if (!offer) return null;
+  const open = () => void Linking.openURL(STORE_URL).catch(() => Linking.openURL(STORE_WEB_URL)).catch(() => undefined);
+  return (
+    <View style={styles.bar} accessibilityLiveRegion="polite">
+      <Text style={styles.title}>{t('storeBuild.title')}</Text>
+      <Text style={styles.detail}>{t('storeBuild.detail')}</Text>
+      <View style={styles.buttons}>
+        <Button label={t('storeBuild.dismiss')} kind="plain" onPress={() => void dismissStoreBuild(offer.build)} />
+        <Button label={t('storeBuild.open')} onPress={open} />
       </View>
     </View>
   );
