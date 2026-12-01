@@ -14,7 +14,7 @@ flowchart TD
   APP --> PAGE["Phone page<br/>(an application that has one)"]
   APP --> VER["Versions<br/>download · install · go back"]
   APP --> ABOUT["About<br/>description · permissions · source"]
-  APP --> HELP["Troubleshoot<br/>log · crash reports · uninstall"]
+  APP --> HELP["Troubleshoot<br/>log · crash reports"]
   CAR["Car<br/>link · NBT Manager · health · tools"] --> TOOL["Self test · Crash reports · Logs"]
   CAR --> KEYS["Developer keys"]
   CAR --> CARS["Your cars<br/>choose · pair another · rename · forget"]
@@ -31,7 +31,7 @@ flowchart TD
   newer release), *Install*, *Update*. Sections: updates (NBT Manager's too), on the car,
   more to get (downloaded ones first). The row opens the application's page.
 - **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
-  one panel for the next step. The rest is behind rows. Settings, files and the phone page
+  one panel for the next step. The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page
   are read when their page opens. Files shows unless the version on the car takes none
   (capability `files`, from its package on the phone or the catalog's `uses`; unknown: shown).
 - **Settings** and a phone page's choices (`ChoiceField`, `fieldKind`): each in the field its

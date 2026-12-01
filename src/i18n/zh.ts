@@ -522,7 +522,7 @@ export const zh: Messages = {
   'versions.replaces': '它将替换此手机上的 {version}。',
   'versions.none': '没有可显示的版本。',
   'app.help': "故障排查",
-  'app.helpDetail': "日志、崩溃报告、卸载",
+  'app.helpDetail': "日志、崩溃报告",
   'car.readAt': "读取于 {time}",
   'car.refresh': "重新读取",
   'car.health': "状态",

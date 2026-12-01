@@ -5,14 +5,13 @@ import { useEffect, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
 import { clearLog, fetchAppLog, type CarLog } from '../car/logs';
-import { applyAutostart, applySetting, loadSettings, uninstall, type AppSettings } from '../car/operations';
+import { applyAutostart, applySetting, loadSettings, type AppSettings } from '../car/operations';
 import type { Setting } from '../protocol/replies';
 import type { AppSection } from '../route';
 import type { AppItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
 import { Body, Busy, Button, Label, Row, Title, Toggle, formatSize } from '../ui/kit';
 import { ChoiceField } from '../ui/ChoiceField';
-import { Dialog } from '../ui/Dialog';
 import { Skeleton } from '../ui/motion';
 import { PackageAbout } from '../ui/PackageAbout';
 import { formatDate, t, type Key } from '../i18n';
@@ -92,11 +91,10 @@ function About({ item }: { item: AppItem }) {
   </>;
 }
 
-/** The application's log, its crash reports, and removing it (confirmed on the car). */
-function Help({ state, car, item }: { state: AppState; car: CarRecord; item: AppItem }) {
+/** The application's log and its crash reports. */
+function Help({ car, item }: { car: CarRecord; item: AppItem }) {
   const [log, setLog] = useState<CarLog>();
   const [crashes, setCrashes] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<string>();
   const [problem, setProblem] = useState<string>();
   const readLog = async () => {
@@ -112,12 +110,6 @@ function Help({ state, car, item }: { state: AppState; car: CarRecord; item: App
     else setProblem(t('app.clearLogFailed'));
     setBusy(undefined);
   };
-  const remove = async () => {
-    setConfirming(false);
-    state.go({ page: 'activity' });
-    await uninstall(car, item.id);
-    await state.reloadCars();
-  };
   return <>
     {log ? <LogView log={log} onClose={() => setLog(undefined)} onClear={!busy ? () => void emptyLog() : undefined} />
       : crashes ? <CrashesPanel car={car} app={item.id} onClose={() => setCrashes(false)} /> : <View>
@@ -126,11 +118,6 @@ function Help({ state, car, item }: { state: AppState; car: CarRecord; item: App
       </View>}
     {busy ? <Busy text={busy} /> : null}
     {problem ? <Body>{problem}</Body> : null}
-    <Button label={t('app.uninstall')} kind="danger" onPress={() => setConfirming(true)} />
-    {confirming ? <Dialog title={t('app.uninstallQuestion')} onClose={() => setConfirming(false)}>
-      <Body>{t('app.uninstallBody', { app: item.name })}</Body>
-      <Button label={t('app.requestUninstall')} kind="danger" onPress={() => void remove()} />
-    </Dialog> : null}
   </>;
 }
 
@@ -145,7 +132,7 @@ export function AppSectionScreen({ state, car, item, section }: {
           : section === 'settings' ? <Settings car={car} appId={item.id} />
             : section === 'files' ? <FilesPanel car={car} appId={item.id} />
               : section === 'page' ? <CompanionPanel car={car} app={item.id} onClose={state.back} />
-                : <Help state={state} car={car} item={item} />}
+                : <Help car={car} item={item} />}
   </ScrollView>;
 }
 

@@ -524,7 +524,7 @@ export const en = {
   'versions.replaces': 'It replaces {version} on this phone.',
   'versions.none': 'No version to show.',
   'app.help': "Troubleshoot",
-  'app.helpDetail': "Log, crash reports, uninstall",
+  'app.helpDetail': "Log, crash reports",
   'car.readAt': "read {time}",
   'car.refresh': "Read again",
   'car.health': "Health",

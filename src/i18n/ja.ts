@@ -522,7 +522,7 @@ export const ja: Messages = {
   'versions.replaces': 'このスマートフォンの {version} と置き換わります。',
   'versions.none': '表示するバージョンはありません。',
   'app.help': "トラブルシューティング",
-  'app.helpDetail': "ログ、クラッシュレポート、アンインストール",
+  'app.helpDetail': "ログ、クラッシュレポート",
   'car.readAt': "読み込み {time}",
   'car.refresh': "再読み込み",
   'car.health': "状態",

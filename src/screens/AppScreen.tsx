@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 /** An application on a car: its one next step on top (download, install, update), and the
- * rest behind a few rows, each a page of its own (AppSections.tsx). */
+ * rest behind a few rows, each a page of its own (AppSections.tsx), then Uninstall. */
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
-import { install } from '../car/operations';
+import { install, uninstall } from '../car/operations';
 import { PERM } from '../protocol/permissions';
 import type { AppSection } from '../route';
 import { appItem, takesFiles, type AppItem } from '../store/appList';
@@ -17,6 +17,7 @@ import { AppIcon } from '../ui/AppIcon';
 import { Body, Button, IconTile, Panel, ProgressButton, Row, Strong, Title, formatSize } from '../ui/kit';
 import { Lottie } from '../ui/Lottie';
 import { t } from '../i18n';
+import { Dialog } from '../ui/Dialog';
 import { ActivityDialog } from './ActivityDialog';
 import { AppSectionScreen } from './AppSections';
 
@@ -35,6 +36,7 @@ export function AppScreen({ state, car, appId, section }: {
   const download = useDownloads()[appId];
   /** An install or update followed in a modal. */
   const [following, setFollowing] = useState<number>();
+  const [confirming, setConfirming] = useState(false);
   const [opened] = useState(() => Date.now());
   const item = appItem(appId, car, state.library, state.catalog, betas);
   if (section) return <AppSectionScreen state={state} car={car} item={item} section={section} />;
@@ -51,6 +53,14 @@ export function AppScreen({ state, car, appId, section }: {
     if (car && item.held) void install(car, item.held, setFollowing).then(() => state.reloadCars());
   };
   const open = (next: AppSection) => state.go({ app: appId, carId: car?.id, section: next });
+  // Confirmed on the car; Activity follows it.
+  const remove = async () => {
+    setConfirming(false);
+    if (!car) return;
+    state.go({ page: 'activity' });
+    await uninstall(car, appId);
+    await state.reloadCars();
+  };
 
   return <ScrollView contentContainerStyle={styles.page}>
     <View style={styles.hero}>
@@ -98,6 +108,11 @@ export function AppScreen({ state, car, appId, section }: {
       {installedApp ? <Row icon={<IconTile name="help" />} title={t('app.help')} detail={t('app.helpDetail')}
         onPress={() => open('help')} /> : null}
     </View>
+    {installedApp ? <Button label={t('app.uninstall')} kind="danger" onPress={() => setConfirming(true)} /> : null}
+    {confirming ? <Dialog title={t('app.uninstallQuestion')} onClose={() => setConfirming(false)}>
+      <Body>{t('app.uninstallBody', { app: item.name })}</Body>
+      <Button label={t('app.requestUninstall')} kind="danger" onPress={() => void remove()} />
+    </Dialog> : null}
     {following !== undefined ? <ActivityDialog id={following} onClose={() => setFollowing(undefined)}
       note={manager ? t('app.managerFinish') : undefined} /> : null}
   </ScrollView>;

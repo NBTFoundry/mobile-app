@@ -522,7 +522,7 @@ export const es: Messages = {
   'versions.replaces': 'Sustituye a {version} en este teléfono.',
   'versions.none': 'No hay versiones que mostrar.',
   'app.help': "Solucionar problemas",
-  'app.helpDetail': "Registro, informes de fallos, desinstalación",
+  'app.helpDetail': "Registro, informes de fallos",
   'car.readAt': "leído {time}",
   'car.refresh': "Leer de nuevo",
   'car.health': "Estado",
