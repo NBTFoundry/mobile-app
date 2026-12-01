@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MPL-2.0
+/** The Google Play bar: offered on another build than the catalog's newest, until dismissed. */
+import { parsePhone } from '../src/store/catalog';
+import { storeBuildToOffer } from '../src/store/storeBuild';
+
+jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
+
+const phone = { version: '0.4.0', build: 1014, runtime: '0.4.0-f0f4e761e3e6' };
+
+it('reads the newest Play build from the catalog, and leaves a malformed one out', () => {
+  expect(parsePhone(phone)).toEqual(phone);
+  for (const bad of [undefined, null, 'x', { ...phone, build: '1014' }, { ...phone, build: 0 }, { ...phone, build: 1.5 },
+    { ...phone, runtime: '0.3.0-f0f4e761e3e6' }, { ...phone, runtime: '0.4.0-F0F4E761E3E6' }, { ...phone, version: '0.4' }]) {
+    expect(parsePhone(bad)).toBeUndefined();
+  }
+});
+
+it('offers a build on another runtime, not an older version, until it is dismissed', () => {
+  // Build 1013 (another runtime of 0.4.0), and 0.3.0: offered.
+  expect(storeBuildToOffer(phone, '0.4.0-6bd4c6d01a0e', undefined)).toEqual(phone);
+  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', undefined)).toEqual(phone);
+  // This build, a newer version than the catalog knows, a debug or kit build: nothing.
+  expect(storeBuildToOffer(phone, phone.runtime, undefined)).toBeUndefined();
+  expect(storeBuildToOffer(phone, '0.5.0-0123456789ab', undefined)).toBeUndefined();
+  expect(storeBuildToOffer(phone, undefined, undefined)).toBeUndefined();
+  expect(storeBuildToOffer(undefined, '0.3.0-0123456789ab', undefined)).toBeUndefined();
+  // Dismissed: hidden until a newer build.
+  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', 1014)).toBeUndefined();
+  expect(storeBuildToOffer({ ...phone, build: 1015 }, '0.3.0-0123456789ab', 1014)).toMatchObject({ build: 1015 });
+});
