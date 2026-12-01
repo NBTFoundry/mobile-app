@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createHash } from 'node:crypto';
-import { parseApps, parseAutostart, parseCrashes, parseManager, parsePair, parseSettings, parseStatus, parseTheme, parseWake, errorCode } from '../src/protocol/replies';
+import { isSwitch, parseApps, parseAutostart, parseCrashes, parseManager, parsePair, parseSettings, parseStatus, parseTheme, parseWake, errorCode } from '../src/protocol/replies';
 import { parseWifiCode } from '../src/protocol/wifiCode';
 import { parsePackageHead } from '../src/protocol/packageHeader';
 
@@ -26,6 +26,12 @@ describe('reply parsers', () => {
     'SETTINGS\t1\nBg|Bg|red|red\n', 'SETTINGS\t1\nbg| Bg|red|red\n',
     'SETTINGS\t1\nbg|Bg|a|a,b,c,d,e,f,g\n', 'SETTINGS\t2\nbg|Bg|a|a\nbg|Bg|a|a\n',
   ])('rejects malformed settings %#', text => expect(() => parseSettings(text)).toThrow());
+
+  it('shows a setting of on and off, in either order, as a switch', () => {
+    const settings = parseSettings('SETTINGS\t4\nsound|Sound|on|on,off\nfps|Show FPS|off|off,on\n'
+      + 'gpu|GPU thread|auto|auto,on,off\nskip|Frame skip|off|off,1\n');
+    expect(settings.map(isSwitch)).toEqual([true, true, false, false]);
+  });
 
   it('parses status, including the paired car identity', () => {
     expect(parseStatus('STATUS\tverified\tReview and confirm on the car\n'))

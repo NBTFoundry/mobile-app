@@ -9,7 +9,7 @@ Without a paired car the app opens on Car, which pairs one.
 ```mermaid
 flowchart TD
   APPS["Apps<br/>updates · on the car · more to get"] --> APP["An application<br/>its next step: download, install, update"]
-  APP --> SET["Settings<br/>values · Start with the car"]
+  APP --> SET["Settings<br/>values · on/off as switches · Start with the car"]
   APP --> FILES["Files<br/>list · add · delete<br/>(an application that takes files)"]
   APP --> PAGE["Phone page<br/>(an application that has one)"]
   APP --> VER["Versions<br/>download · install · go back"]

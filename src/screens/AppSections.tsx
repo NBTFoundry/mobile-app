@@ -6,7 +6,7 @@ import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
 import { clearLog, fetchAppLog, type CarLog } from '../car/logs';
 import { applyAutostart, applySetting, loadSettings, uninstall, type AppSettings } from '../car/operations';
-import type { Setting } from '../protocol/replies';
+import { isSwitch, type Setting } from '../protocol/replies';
 import type { AppSection } from '../route';
 import type { AppItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
@@ -63,8 +63,13 @@ function Settings({ car, appId }: { car: CarRecord; appId: string }) {
   </>;
   return <>
     <View>
-      {read.settings.map(setting => <Row key={setting.key} title={setting.label} value={setting.value}
-        onPress={!busy ? () => setChoosing(setting) : undefined} />)}
+      {read.settings.map(setting => (isSwitch(setting)
+        ? <Row key={setting.key} title={setting.label}
+          onPress={!busy ? () => choose(setting, setting.value === 'on' ? 'off' : 'on') : undefined}
+          right={<Toggle on={setting.value === 'on'} disabled={busy} label={setting.label}
+            onChange={on => choose(setting, on ? 'on' : 'off')} />} />
+        : <Row key={setting.key} title={setting.label} value={setting.value}
+          onPress={!busy ? () => setChoosing(setting) : undefined} />))}
       {read.autostart ? <Row title={t('app.startWithCar')}
         detail={read.autostart.paused ? t('app.autostartPaused') : undefined}
         onPress={!busy ? () => autostart(!read.autostart!.on) : undefined}
