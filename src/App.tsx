@@ -34,7 +34,7 @@ import { LicensesScreen } from './screens/LicensesScreen';
 import { MoreScreen } from './screens/MoreScreen';
 import { PairScreen } from './screens/PairScreen';
 import { TabBar } from './screens/TabBar';
-import { UpdateBar } from './screens/UpdateBar';
+import { StoreBar, UpdateBar } from './screens/UpdateBar';
 import { WhatsNewSheet } from './screens/WhatsNewSheet';
 
 export type { Route, Tab } from './route';
@@ -211,7 +211,7 @@ function App() {
       <Enter key={`${screenKey(route)}:${car?.id ?? ''}`} from={shown.from} style={styles.content}>{screen}</Enter>
       <WhatsNewSheet ready={ready} usedBefore={cars.length > 0 || library.length > 0} />
       {route.page === 'activity' || route.page === 'pairing' ? null
-        : <><UpdateBar /><ActivityBar onOpen={() => state.go({ page: 'activity' })} /></>}
+        : <><UpdateBar /><StoreBar catalog={catalog} /><ActivityBar onOpen={() => state.go({ page: 'activity' })} /></>}
       {paged ? null : <TabBar tab={route.tab} onTab={tab => show({ tab })} />}
     </SafeAreaView>
     </SafeAreaProvider>

@@ -30,6 +30,8 @@ type Values = {
   crashReports?: boolean;
   whatsNew?: number;
   crashNotice?: number;
+  /** The newest Google Play build the user dismissed (its version code). */
+  storeDismissed?: number;
 };
 
 const DEFAULTS: Values = { betas: false, appearance: 'auto', theme: 'car', autoConnect: false };
@@ -60,6 +62,8 @@ export async function loadPreferences(): Promise<void> {
       crashReports: typeof raw?.crashReports === 'boolean' ? raw.crashReports : values.crashReports,
       crashNotice: typeof raw?.crashNotice === 'number' && Number.isSafeInteger(raw.crashNotice) ? raw.crashNotice : undefined,
       whatsNew: typeof raw?.whatsNew === 'number' && Number.isSafeInteger(raw.whatsNew) ? raw.whatsNew : values.whatsNew,
+      storeDismissed: typeof raw?.storeDismissed === 'number' && Number.isSafeInteger(raw.storeDismissed)
+        ? raw.storeDismissed : undefined,
     });
   } catch {
     // Unreadable: the defaults.
@@ -68,9 +72,10 @@ export async function loadPreferences(): Promise<void> {
 
 /** A default is not written: the file says what was chosen. */
 async function save(): Promise<boolean> {
-  const { betas, appearance, theme, autoConnect, diagnostics, crashReports, whatsNew, crashNotice } = values;
+  const { betas, appearance, theme, autoConnect, diagnostics, crashReports, whatsNew, crashNotice, storeDismissed } = values;
   try {
     await file().write(JSON.stringify({ language: currentChoice(), betas, whatsNew, crashNotice, diagnostics, crashReports,
+      storeDismissed,
       appearance: appearance === DEFAULTS.appearance ? undefined : appearance,
       theme: theme === DEFAULTS.theme ? undefined : theme,
       autoConnect: autoConnect || undefined }));
@@ -99,6 +104,8 @@ export const keepDiagnostics = (diagnostics: boolean) => keep({ diagnostics });
 export const keepCrashReports = (crashReports: boolean) => keep({ crashReports });
 export const markCrashNoticeSeen = (crashNotice: number) => keep({ crashNotice });
 export const markWhatsNewSeen = (whatsNew: number) => keep({ whatsNew });
+/** Hides the Google Play bar until a newer build than `storeDismissed`. */
+export const dismissStoreBuild = (storeDismissed: number) => keep({ storeDismissed });
 /** Shows the list again (About): as if an older one had been seen. */
 export const showWhatsNewAgain = () => keep({ whatsNew: 0 });
 

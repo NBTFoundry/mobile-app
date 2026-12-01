@@ -26,6 +26,9 @@ function set(phase: AppUpdate['phase']): void {
 /** False in a development build and in a kit build, which run the code they were built from. */
 export const updatesEnabled = (): boolean => Updates.isEnabled && !__DEV__;
 
+/** This build's runtime (its native side); undefined in a development or kit build. */
+export const runningRuntime = (): string | undefined => (updatesEnabled() ? Updates.runtimeVersion ?? undefined : undefined);
+
 /** The update this app runs: the one it was built with (`embedded`) or a later one. */
 export function runningUpdate(): { embedded: boolean; createdAt?: number; id?: string } {
   return { embedded: !updatesEnabled() || Updates.isEmbeddedLaunch, createdAt: Updates.createdAt?.getTime(),
