@@ -160,6 +160,7 @@ export const es: Messages = {
   'perm.files': "tus archivos",
   'perm.phoneNet': "red del teléfono",
   'perm.companion': "pantalla del teléfono",
+  'perm.microphone': "micrófono",
   'companion.title': "Página en el teléfono",
   'companion.openDetail': "Lo que la aplicación muestra en el teléfono",
   'companion.opening': "Abriendo la página…",

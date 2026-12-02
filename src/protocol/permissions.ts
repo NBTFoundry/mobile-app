@@ -16,6 +16,7 @@ export const PERM = {
   control: 0x200,
   drive: 0x400,
   companion: 0x800,
+  microphone: 0x1000,
 } as const;
 
 const CAPS = /^[a-z][a-z0-9-]{0,23}(,[a-z][a-z0-9-]{0,23})*$/;
@@ -59,6 +60,7 @@ export function permissionsOf(lines: string[]): number {
   if (has('files')) out |= PERM.files;
   if (has('net')) out |= PERM.phoneNet;
   if (has('companion')) out |= PERM.companion;
+  if (has('mic')) out |= PERM.microphone;
   const diag = value('bridge-diag');
   if (has('diag') && diag && diag.length <= 160) out |= diagPermissions(diag);
   const most = value('bridge-most');
@@ -70,7 +72,7 @@ export function permissionsOf(lines: string[]): number {
 export function permissionLabels(bits: number): { uses: string[]; can: string[]; driving?: boolean } {
   const uses = ([['background', PERM.background], ['carData', PERM.carData], ['engine', PERM.engine],
     ['files', PERM.files], ['phoneNet', PERM.phoneNet], ['companion', PERM.companion],
-    ['mostRead', PERM.mostRead]] as const)
+    ['microphone', PERM.microphone], ['mostRead', PERM.mostRead]] as const)
     .filter(([, bit]) => bits & bit).map(([key]) => `perm.${key}`);
   const can = ([['clear', PERM.clear], ['control', PERM.control], ['mostAny', PERM.mostAny],
     ['mostSend', PERM.mostSend]] as const)

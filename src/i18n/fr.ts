@@ -160,6 +160,7 @@ export const fr: Messages = {
   'perm.files': "vos fichiers",
   'perm.phoneNet': "réseau du téléphone",
   'perm.companion': "écran du téléphone",
+  'perm.microphone': "micro",
   'companion.title': "Page sur le téléphone",
   'companion.openDetail': "Ce que l’application affiche sur le téléphone",
   'companion.opening': "Ouverture de la page…",

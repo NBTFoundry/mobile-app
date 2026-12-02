@@ -162,6 +162,7 @@ export const en = {
   'perm.files': "your files",
   'perm.phoneNet': "phone network",
   'perm.companion': "phone screen",
+  'perm.microphone': "microphone",
   'companion.title': "Phone page",
   'companion.openDetail': "What this application shows on the phone",
   'companion.opening': "Opening the page…",

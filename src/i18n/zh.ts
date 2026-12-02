@@ -160,6 +160,7 @@ export const zh: Messages = {
   'perm.files': "您的文件",
   'perm.phoneNet': "手机网络",
   'perm.companion': "手机屏幕",
+  'perm.microphone': "麦克风",
   'companion.title': "手机页面",
   'companion.openDetail': "此应用在手机上显示的内容",
   'companion.opening': "正在打开页面…",

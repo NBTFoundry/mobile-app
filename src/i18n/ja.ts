@@ -160,6 +160,7 @@ export const ja: Messages = {
   'perm.files': "ファイル",
   'perm.phoneNet': "スマホのネットワーク",
   'perm.companion': "スマホの画面",
+  'perm.microphone': "マイク",
   'companion.title': "スマホのページ",
   'companion.openDetail': "このアプリがスマホに表示する内容",
   'companion.opening': "ページを開いています…",
