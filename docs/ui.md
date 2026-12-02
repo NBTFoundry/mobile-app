@@ -19,9 +19,10 @@ flowchart TD
   CAR --> KEYS["Developer keys"]
   CAR --> CARS["Your cars<br/>choose · pair another · rename · forget"]
   CAR --> PAIR["Pair a car<br/>scan the car's code · confirm digits"]
+  CAR --> INST["Install NBT Manager on a car<br/>5-step wizard: Wi-Fi ENET or Ethernet tethering"]
   MORE["More<br/>settings · this phone · About"] --> ACT["Activity<br/>every action and its result"]
   MORE --> DL["Downloads<br/>packages on this phone"]
-  MORE --> INST["Install NBT Manager on a car<br/>SSH over a Wi-Fi ENET adapter or the cable"]
+  MORE --> INST
 ```
 
 ## The screens
@@ -30,7 +31,9 @@ flowchart TD
   catalog. Each application appears once with its next step as a button: *Get* (download the
   newer release), *Install*, *Update*. Sections: updates (NBT Manager's too), on the car,
   more to get (downloaded ones first; with betas off, a row counts the applications that have
-  only betas). The row opens the application's page.
+  only betas). Before a car is paired, a setup card guides to the Car tab, NBT Manager stays
+  active to download for the installer, and catalog applications are greyed out. The row opens
+  the application's page.
 - **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
   one panel for the next step. The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page
   are read when their page opens. Files shows unless the version on the car takes none
@@ -44,9 +47,11 @@ flowchart TD
   Downloads keeps one, the last added), then installed. An older one is approved on the car
   with "Install, even if older", then "Yes, install"; the application's data and files stay.
   NBT Manager only goes forward: its older releases are listed, not offered.
-- **Car** (`CarScreen`, `CarToolScreen`): the link (a drawing that moves while it is made),
-  when the applications were read, NBT Manager's version and update, then Health and Tools.
-  Self test and Crash reports show what was read last (`CarRecord.health`). Self test's
+- **Car** (`CarScreen`, `CarToolScreen`): when no car is paired, presents two setup cards:
+  starting the NBT Manager installer wizard or pairing an already-installed car. Once paired,
+  shows the link (a drawing that moves while it is made), when the applications were read, NBT
+  Manager's version and update, then Health and Tools (including the installer). Self test and
+  Crash reports show what was read last (`CarRecord.health`). Self test's
   "Take part in the test" reads the car's three test pages every second, for five minutes at
   most, and presses the button each shows (`car/selfTest.ts`): the driver then runs the test
   on the car. The car's name opens Your cars.
@@ -54,11 +59,12 @@ flowchart TD
   analytics, car crash reports), When the app opens (connect to the car, off),
   This phone (Activity, Downloads, Your cars, the installer), About (versions, the app's own
   update, links, Share details).
-- **Install NBT Manager on a car** (`InstallerScreen`): names the release it sends, the
-  library's. When the phone holds none, or the catalog lists a newer one, a panel offers to
-  download it; Install and Update wait for a release. Once connected, `CodingPanel` says
-  whether the head unit is coded for apps and offers Code for apps (a value off) or
-  Restore coding (the core's backup exists), each after a question.
+- **Install NBT Manager on a car** (`InstallerScreen`, `installer/wizard.ts`): a 5-step guided
+  wizard with Lottie animations and discreet header access to debug logs and connection
+  settings: Prepare (release status and download), Connection method (Wi-Fi ENET adapter vs
+  ENET cable with Ethernet tethering), Connect (method-specific checklist, system settings
+  shortcuts, SSH confirmation), Install & coding (`CodingPanel`, `ToolsPanel`), and Finish
+  (head-unit restart and pairing handoff).
 - **Activity bar** (`ActivityBar`): over the tabs while an action runs (its picture, a line
   for its progress) and after one failed, until Activity is opened.
 

@@ -25,14 +25,14 @@ export function WaitNote({ state, car, reason, name, version, format, onLeave, o
     : manager ? t('apps.needsManager', { app: name, version, manager }) : t('apps.needsNewer', { app: name, version });
   const press = () => {
     onLeave?.();
-    if (reason === 'pair') state.go({ tab: 'car', page: 'pairing' });
+    if (reason === 'pair') state.go({ tab: 'car' });
     else if (reason === 'manager') state.go({ app: 'manager' });
     else if (onRead) onRead();
     else if (car) void refreshApps(car).then(updated => updated && state.updateCar(updated));
   };
   return <>
     <Body>{text}</Body>
-    <Button label={t(reason === 'pair' ? 'common.pairCar' : reason === 'read' ? 'car.readApps' : 'apps.toManager')}
+    <Button label={t(reason === 'pair' ? 'apps.goToCar' : reason === 'read' ? 'car.readApps' : 'apps.toManager')}
       onPress={press} />
   </>;
 }

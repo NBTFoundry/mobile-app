@@ -153,4 +153,29 @@ describe('installer state', () => {
     ]);
     expect(alreadyShared.cableNeedsTethering).toBe(false);
   });
+
+  it('tracks install, update, tool, and restart outcomes for the wizard', () => {
+    const ready = run(started(initialState()), [{ type: 'connected' }, { type: 'target', ok: true }]);
+    const failed = run(working(ready), [{ type: 'installFinished', ok: false }]);
+    expect(failed.lastOutcome).toEqual({ kind: 'install', ok: false });
+    expect(failed.installedOk).toBeFalsy();
+
+    const updated = run(working(failed), [{ type: 'updateFinished', ok: true }]);
+    expect(updated.lastOutcome).toEqual({ kind: 'update', ok: true });
+    expect(updated.installedOk).toBe(true);
+
+    const toolOk = run(working(updated), [{ type: 'toolFinished', ok: true, text: 'Collected.' }]);
+    expect(toolOk.lastOutcome).toEqual({ kind: 'tool', ok: true });
+    expect(toolOk.restarted).toBeFalsy();
+
+    const restarting = working(toolOk, true);
+    expect(restarting.restarting).toBe(true);
+    const closedOnReboot = run(restarting, [{ type: 'finished', text: 'SSH closed' }]);
+    expect(closedOnReboot.restarting).toBe(false);
+    expect(closedOnReboot.restarted).toBe(true);
+
+    const restartedTool = run(working(ready, true), [{ type: 'toolFinished', ok: true, text: 'Restarted.' }]);
+    expect(restartedTool.restarting).toBe(false);
+    expect(restartedTool.restarted).toBe(true);
+  });
 });

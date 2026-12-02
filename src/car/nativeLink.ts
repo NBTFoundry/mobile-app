@@ -3,6 +3,7 @@
 import { CarLink } from '../../modules/car-link';
 import { DeviceKey } from '../../modules/device-key';
 import { LinkError, type Link, type LinkRequest, type LinkResponse, type Signer } from '../protocol/session';
+import { beginHttpRequest, endHttpRequest } from './connection';
 
 const LINK_CODES = ['not-allowed', 'no-network', 'refused', 'no-route', 'timeout', 'io', 'closed', 'bad-reply',
   'bad-request', 'file', 'join-failed', 'permission', 'cancelled', 'stopped'] as const;
@@ -25,6 +26,7 @@ export const nativeLink: Link = {
         if (e.id === progressId) r.onProgress!(e.sent, e.total);
       })
       : undefined;
+    beginHttpRequest();
     try {
       const response = await CarLink.request({
         host: r.host, method: r.method, route: r.route, headers: r.headers, progressId,
@@ -37,6 +39,7 @@ export const nativeLink: Link = {
     } catch (error) {
       throw new LinkError(linkCode(error));
     } finally {
+      endHttpRequest();
       subscription?.remove();
       unbind?.();
     }

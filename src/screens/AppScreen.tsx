@@ -89,10 +89,14 @@ export function AppScreen({ state, car, appId, section }: {
         {lead ? <Body lines={2} muted>{lead}</Body> : null}</View>
       <WaitNote state={state} car={car} reason={item.wait.reason} name={item.name} version={item.wait.version}
         format={item.wait.format} />
+    </Panel> : !car && manager && item.held ? <Panel>
+      <Strong>{t('app.isReady', { version: item.held.info.version })}</Strong>
+      <Body muted>{t('app.managerInstallerReady')}</Body>
+      <Button label={t('car.startInstall')} onPress={() => state.go({ tab: 'car', page: 'installer' })} />
     </Panel> : !car ? <Panel>
       {lead ? <Body lines={3} muted>{lead}</Body> : null}
       <Body>{t('app.pairToInstall')}</Body>
-      <Button label={t('common.pairCar')} onPress={() => state.go({ tab: 'car', page: 'pairing' })} />
+      <Button label={t('apps.goToCar')} onPress={() => state.go({ tab: 'car' })} />
     </Panel> : item.onCar ? (listsNewest(state.catalog, appId, opened) ? <View style={styles.done}>
       <Lottie name="done" size={32} /><Body muted>{t('common.upToDate')}</Body>
     </View> : null) : <Panel>

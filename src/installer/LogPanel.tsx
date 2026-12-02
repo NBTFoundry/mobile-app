@@ -19,17 +19,18 @@ async function shareLog(text: string): Promise<void> {
   await share(file.uri);
 }
 
-export function LogPanel({ state }: { state: InstallerState }) {
+export function LogPanel({ state, bare }: { state: InstallerState; bare?: boolean }) {
   const [details, setDetails] = useState(false);
-  return (
-    <Panel>
+  const content = (
+    <>
       <LogText text={logText(state, details)} />
       <View style={styles.buttons}>
         <Button label={t(details ? 'log.fewer' : 'log.more')} kind="plain" onPress={() => setDetails(!details)} />
         <Button label={t('common.share')} kind="plain" onPress={() => void shareLog(logText(state, true))} />
       </View>
-    </Panel>
+    </>
   );
+  return bare ? <View style={styles.bare}>{content}</View> : <Panel>{content}</Panel>;
 }
 
 /** A share button for the newest log of each kind fetched from the car. */
@@ -49,5 +50,6 @@ export function FetchedLogs({ state }: { state: InstallerState }) {
 }
 
 const styles = StyleSheet.create({
+  bare: { gap: 12 },
   buttons: { flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
 });

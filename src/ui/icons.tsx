@@ -29,6 +29,9 @@ const ICONS = {
   refresh: ['M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5'],
   chart: ['M4 20V10M10 20V4M16 20v-7M21 20H3'],
   cars: [['r', 3, 9, 18, 8, 2], 'M6 9l2-4h8l2 4M7 17v2M17 17v2'],
+  wifi: ['M5 12.5a10 10 0 0 1 14 0', 'M8.5 16a5.5 5.5 0 0 1 7 0', ['c', 12, 19.5, 1]],
+  cable: [['r', 3, 9, 5, 6, 1], ['r', 16, 9, 5, 6, 1], 'M8 12h8', 'M5.5 9V7', 'M18.5 15v2'],
+  qr: [['r', 4, 4, 6, 6, 1], ['r', 14, 4, 6, 6, 1], ['r', 4, 14, 6, 6, 1], 'M14 14h2v2h-2z', 'M18 18h2v2h-2z', 'M18 14h2', 'M14 18h2'],
 } as const satisfies Record<string, readonly Shape[]>;
 
 export type IconName = keyof typeof ICONS;

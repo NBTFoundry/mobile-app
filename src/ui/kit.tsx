@@ -50,7 +50,9 @@ export function Label({ children, plain }: { children: ReactNode; plain?: boolea
   );
 }
 
-type ButtonProps = { label: string; onPress: () => void; kind?: 'primary' | 'plain' | 'danger'; disabled?: boolean; expanded?: boolean };
+type ButtonProps = {
+  label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'plain' | 'danger'; disabled?: boolean; expanded?: boolean;
+};
 
 export function Button({ label, onPress, kind = 'primary', disabled, expanded }: ButtonProps) {
   const styles = useStyles(makeStyles);
@@ -71,24 +73,26 @@ export function Panel({ children, style }: { children: ReactNode; style?: ViewSt
 
 /** A line of a list. `icon`: what stands before it; `value`: a short muted text at its end;
  * `right`: what replaces the chevron (a pill, a switch); `children`: under the detail. */
-export function Row({ title, detail, detailLines, tag, tagColor, onPress, expanded, icon, value, right, compact, children }: {
+export function Row({ title, detail, detailLines, tag, tagColor, onPress, expanded, icon, value, right, compact, dimmed, children }: {
   title: string; detail?: string; detailLines?: number; tag?: string; tagColor?: string; onPress?: () => void; expanded?: boolean;
-  icon?: ReactNode; value?: string; right?: ReactNode; compact?: boolean; children?: ReactNode;
+  icon?: ReactNode; value?: string; right?: ReactNode; compact?: boolean; dimmed?: boolean; children?: ReactNode;
 }) {
   const colors = useColors();
   const styles = useStyles(makeStyles);
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityState={{ expanded }}
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={{ expanded, disabled: dimmed }}
       style={({ pressed }) => [styles.row, compact && styles.rowCompact, pressed && styles.pressed]}>
-      {icon}
-      <View style={styles.rowText}>
+      {icon ? (dimmed ? <View style={styles.dim}>{icon}</View> : icon) : null}
+      <View style={[styles.rowText, dimmed && styles.dim]}>
         <Text style={styles.rowTitle}>{title}</Text>
         {detail ? <Text numberOfLines={detailLines} style={styles.rowDetail}>{detail}</Text> : null}
         {children}
       </View>
-      {value ? <Text numberOfLines={1} style={styles.rowValue}>{value}</Text> : null}
-      {tag ? <Text style={[styles.tag, { color: tagColor ?? colors.muted, borderColor: tagColor ?? colors.line }]}>{tag}</Text> : null}
-      {right ?? (onPress ? <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.chevron}>›</Text> : null)}
+      {value ? <Text numberOfLines={1} style={[styles.rowValue, dimmed && styles.dim]}>{value}</Text> : null}
+      {tag ? <Text style={[styles.tag, dimmed && styles.dim, { color: tagColor ?? colors.muted, borderColor: tagColor ?? colors.line }]}>{tag}</Text> : null}
+      {right ?? (onPress ? <Text accessibilityElementsHidden importantForAccessibility="no"
+        style={[styles.chevron, dimmed && styles.dim]}>›</Text> : null)}
     </Pressable>
   );
 }
@@ -161,9 +165,11 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   eyebrowText: { flexShrink: 1, fontSize: 12, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase' },
   button: { minHeight: 48, borderRadius: colors.corner, paddingVertical: 12, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center' },
   primary: { backgroundColor: colors.fill },
+  secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.accent },
   plain: { backgroundColor: 'transparent' },
   danger: { backgroundColor: 'transparent' },
   disabled: { opacity: 0.4 },
+  dim: { opacity: 0.42 },
   pressed: { opacity: 0.75 },
   buttonText: { color: colors.accent, fontSize: 15, fontWeight: '600', textAlign: 'center' },
   primaryText: { color: colors.fillText },

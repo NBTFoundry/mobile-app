@@ -9,6 +9,7 @@ import { t, type Key } from '../i18n';
 
 export type LogLine = { at: number; detail: boolean; text: string };
 export type FetchedLog = { kind: LogKind; uri: string; size: number };
+export type InstallerOutcome = { kind: 'install' | 'update' | 'tool'; ok: boolean };
 
 const LOG_KEYS: Record<LogKind, Key> = {
   collection: 'installer.logCollection', system: 'installer.logSystem', debug: 'installer.logDebug',
@@ -44,6 +45,14 @@ export type InstallerState = {
   progress: { sent: number; total: number };
   log: LogLine[];
   fetched: FetchedLog[];
+  /** Outcome of the most recent install, update, or tool run in this session. */
+  lastOutcome?: InstallerOutcome;
+  /** True while the restartIdrive tool is running. */
+  restarting?: boolean;
+  /** True once a head-unit restart completed or dropped SSH as expected. */
+  restarted?: boolean;
+  /** True once an install or update completed successfully in this session. */
+  installedOk?: boolean;
 };
 
 const REPORTED_SHARED_RE = /^Android reports (\d+) shared Ethernet interface\(s\)\.$/;
@@ -75,11 +84,13 @@ export const outcome = (state: InstallerState, text: string, at: number): Instal
 /** A connection was started; its events follow. */
 export const started = (state: InstallerState): InstallerState =>
   ({ ...state, running: true, connected: false, target: false, busy: false, cableNeedsTethering: false,
-    sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false, coding: undefined });
+    sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false, coding: undefined,
+    lastOutcome: undefined, restarting: false, restarted: false, installedOk: false });
 
 /** An install, update or tool was sent. */
-export const working = (state: InstallerState): InstallerState =>
-  ({ ...state, busy: true, phase: undefined, progress: { sent: 0, total: 0 }, result: undefined, restart: false });
+export const working = (state: InstallerState, restarting = false): InstallerState =>
+  ({ ...state, busy: true, phase: undefined, progress: { sent: 0, total: 0 }, result: undefined, restart: false,
+    lastOutcome: undefined, restarting });
 
 export function reduce(state: InstallerState, event: InstallerEvent, at: number): InstallerState {
   const line = (text: string, detail = false) => addLine(state, text, at, detail);
@@ -110,17 +121,20 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
       return { ...state, progress: { sent: event.sent, total: event.total } };
     case 'installFinished':
       return { ...said(t(event.ok ? 'installer.installed' : 'installer.installFailed')),
-        busy: false, phase: undefined };
+        busy: false, phase: undefined, lastOutcome: { kind: 'install', ok: event.ok },
+        installedOk: event.ok ? true : state.installedOk };
     case 'restartNeeded':
       return { ...state, restart: true };
     case 'coding':
       return { ...state, coding: { known: event.known, coded: event.coded, codable: event.codable,
         restorable: event.restorable } };
     case 'updateFinished':
-      return { ...said(t(event.ok ? 'installer.updated' : 'installer.updateFailed')), busy: false, phase: undefined };
+      return { ...said(t(event.ok ? 'installer.updated' : 'installer.updateFailed')), busy: false, phase: undefined,
+        lastOutcome: { kind: 'update', ok: event.ok }, installedOk: event.ok ? true : state.installedOk };
     case 'toolFinished':
       return { ...outcome(line(event.text), t(event.ok ? 'installer.done' : 'installer.failed'), at),
-        busy: false, phase: undefined };
+        busy: false, phase: undefined, lastOutcome: { kind: 'tool', ok: event.ok },
+        restarting: false, restarted: state.restarting && event.ok ? true : state.restarted };
     case 'log': {
       const what = logName(event.kind);
       if (!what) return said(t('installer.saveFileFailed'));
@@ -136,7 +150,7 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
           : t('installer.couldNotConnect');
       return { ...outcome(line(event.text), message, at),
         running: false, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
-        restart: false, coding: undefined };
+        restart: false, coding: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };
     }
   }
 }

@@ -16,7 +16,7 @@ import { startActivity, updateActivity, type ActivityPhase } from '../store/acti
 import { forgetCar, loadCars, newCarId, saveCar, rememberApps, type CarRecord } from '../store/cars';
 import { appLabel, packageFile, type LibraryEntry } from '../store/library';
 import { t, tn } from '../i18n';
-import { setConnection } from './connection';
+import { setActiveRequestCar, setConnection } from './connection';
 import { detectNewCrashes } from './crashes';
 import { describeError, describeManagerAccepted, describeOpening, describeStatus, managerRestarts } from './messages';
 import { createKey, deviceSigner, linkCode, nativeLink, removeKey } from './nativeLink';
@@ -147,9 +147,11 @@ export async function onCarNetwork<T>(car: Network, run: () => Promise<T>, id?: 
       });
     }
     if (id !== undefined) updateActivity(id, { detail: t('common.connected') });
+    setActiveRequestCar(car.id);
     return await run();
   } finally {
     running--;
+    if (running === 0) setActiveRequestCar(undefined);
     deactivateKeepAwake(KEEP_AWAKE);
     // In the background: what is left of BACKGROUND_RELEASE_MS; otherwise the idle delay.
     releaseLater(releaseRequested ? 0 : releaseDelay(backgroundSince, Date.now()));
