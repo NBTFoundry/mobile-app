@@ -18,6 +18,8 @@ import net.cornera.nbtmgr.install.core.Tool
 import net.cornera.nbtmgr.install.core.bundledRelease
 import net.cornera.nbtmgr.install.core.controllerConfigExample
 import net.cornera.nbtmgr.install.core.defaultConnection
+import net.cornera.nbtmgr.install.core.releaseFile
+import net.cornera.nbtmgr.install.core.takesReleaseFiles
 import java.io.File
 
 class ConnectSettings : Record {
@@ -46,6 +48,14 @@ class CarInstallModule : Module() {
 
   private fun current(): Session? = synchronized(lock) { session }
 
+  /** A file of the app's own storage, as a path for the installer core; nothing else is read. */
+  private fun ownFile(uri: String): String {
+    val path = android.net.Uri.parse(uri).takeIf { it.scheme == "file" }?.path ?: throw fail("invalid")
+    val file = File(path).canonicalFile
+    if (!file.path.startsWith(context().filesDir.canonicalPath + File.separator)) throw fail("invalid")
+    return file.path
+  }
+
   override fun definition() = ModuleDefinition {
     Name("CarInstall")
     Events("onEvent")
@@ -59,6 +69,16 @@ class CarInstallModule : Module() {
         "message" to release.message,
         "testApp" to release.testApp,
         "controllerExample" to controllerConfigExample(),
+        "files" to takesReleaseFiles(),
+      )
+    }
+
+    Function("release") { uri: String ->
+      val release = releaseFile(ownFile(uri))
+      mapOf(
+        "available" to release.available,
+        "version" to release.version,
+        "sequence" to release.sequence.toDouble(),
       )
     }
 
@@ -77,7 +97,7 @@ class CarInstallModule : Module() {
       }
       val connection = Connection(s.host, s.port.toUShort(), s.user, s.password, s.gateway)
       val chosen = Networks(
-        held.car.networkHandle.toULong(),
+        held.car?.networkHandle?.toULong(),
         held.addresses.map { (ip, prefix) -> Address(ip, prefix.toUByte()) },
         held.internet?.networkHandle?.toULong(),
       )
@@ -92,12 +112,19 @@ class CarInstallModule : Module() {
       mapOf(
         "addresses" to held.addresses.map { (ip, prefix) -> "$ip/$prefix" },
         "mobileData" to (held.internet != null),
+        "cable" to held.cable,
       )
     }
 
     Function("confirmActivation") { approve: Boolean -> current()?.confirmActivation(approve) }
-    Function("install") { current()?.install() ?: false }
-    Function("update") { current()?.update() ?: false }
+    Function("install") { uri: String? ->
+      val file = uri?.let { ownFile(it) }
+      current()?.let { if (file != null) it.installFile(file) else it.install() } ?: false
+    }
+    Function("update") { uri: String? ->
+      val file = uri?.let { ownFile(it) }
+      current()?.let { if (file != null) it.updateFile(file) else it.update() } ?: false
+    }
 
     Function("tool") { name: String, text: String? ->
       val tool = when (name) {
@@ -113,6 +140,8 @@ class CarInstallModule : Module() {
         "restartIdrive" -> Tool.RestartIdrive
         "shimOn" -> Tool.Shim(true)
         "shimOff" -> Tool.Shim(false)
+        "codeForApps" -> Tool.CodeForApps
+        "restoreCoding" -> Tool.RestoreCoding
         else -> throw fail("invalid")
       }
       current()?.tool(tool) ?: false
@@ -154,6 +183,10 @@ class CarInstallModule : Module() {
     is InstallerEvent.InstallFinished -> mapOf("type" to "installFinished", "ok" to event.ok)
     is InstallerEvent.UpdateFinished -> mapOf("type" to "updateFinished", "ok" to event.ok)
     is InstallerEvent.RestartNeeded -> mapOf("type" to "restartNeeded")
+    is InstallerEvent.Coding -> mapOf(
+      "type" to "coding", "known" to event.known, "coded" to event.coded,
+      "codable" to event.codable, "restorable" to event.restorable,
+    )
     is InstallerEvent.ToolFinished -> mapOf("type" to "toolFinished", "ok" to event.ok, "text" to event.message)
     is InstallerEvent.LogFetched ->
       if (event.system) saveLog("system", "slog", "log", event.data) else saveLog("debug", "debug", "log", event.data)

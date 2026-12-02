@@ -59,8 +59,14 @@ preview --non-interactive --no-wait` gives an APK with an install link. Then
 goes up with `npx eas-cli submit -p android --profile production --id <build>
 --non-interactive`. Commit first: EAS builds the committed tree. A failing
 `eas/build-core.sh` shows in the "Run post-install hook" step. `eas/pins.env`
-moves with a store release (the installer commit, the manager release and its
-SHA-256). Testers and production are the user's, in Play Console.
+moves when the installer core changed (its commit). A new NBT Manager release
+needs nothing here: no pin, build or update, since the app downloads the
+catalog's release and the core checks it against `eas/manager-public.pem`.
+Testers and production are the user's, in Play Console.
+The catalog lists a new Play build by itself (`phone`, from Google Play and
+Expo, 12 hours after Play first shows it: `docs/updates.md`, "New store
+builds"); phones on older builds then offer to open the store. Nothing to do,
+unless its Pages run logs "Google Play not read".
 
 ## Updates between store builds
 

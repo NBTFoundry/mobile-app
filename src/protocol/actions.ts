@@ -140,6 +140,17 @@ export async function readCompanion(session: CarSession, app: string): Promise<C
   }
 }
 
+/** NBT Manager's own page (whether a self test runs, the button that starts one); null from a
+ * manager without it (before 0.12.0: 400 for that id). */
+export async function readManagerPage(session: CarSession): Promise<CompanionPage | null> {
+  try {
+    return parseCompanion((await session.ok('/v1/companion', { kind: 'text', text: 'manager\n' })).body);
+  } catch (error) {
+    if (error instanceof CarError && (error.status === 404 || error.status === 400)) return null;
+    throw error;
+  }
+}
+
 /** A tap on the page: the widget's id and value (empty for a button). */
 export async function sendCompanionEvent(session: CarSession, app: string, id: string, value: string): Promise<void> {
   parseOk((await session.ok('/v1/companion/event', { kind: 'text', text: `${app}\t${id}\t${value}\n` })).body);

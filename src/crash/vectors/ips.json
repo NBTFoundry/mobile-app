@@ -1,0 +1,102 @@
+[
+  {
+    "value": "fdab::cdef",
+    "valid": true
+  },
+  {
+    "value": "::dead",
+    "valid": true
+  },
+  {
+    "value": "fd00::",
+    "valid": true
+  },
+  {
+    "value": "fe80::",
+    "valid": true
+  },
+  {
+    "value": "2001:db8::",
+    "valid": true
+  },
+  {
+    "value": "::",
+    "valid": true
+  },
+  {
+    "value": "::1",
+    "valid": true
+  },
+  {
+    "value": "::ffff:192.0.2.1",
+    "valid": true
+  },
+  {
+    "value": "fe80::1%eth0",
+    "valid": true
+  },
+  {
+    "value": "2001:db8:1:2:3:4:5:6",
+    "valid": true
+  },
+  {
+    "value": "1:2:3:4:5:6:192.0.2.1",
+    "valid": true
+  },
+  {
+    "value": "192.0.2.1",
+    "valid": true
+  },
+  {
+    "value": "nbt::app",
+    "valid": false
+  },
+  {
+    "value": "12:34:56",
+    "valid": false
+  },
+  {
+    "value": "0x0804b120",
+    "valid": false
+  },
+  {
+    "value": ":::",
+    "valid": false
+  },
+  {
+    "value": "1:2:3:4:5:6:7:8:9",
+    "valid": false
+  },
+  {
+    "value": "1:2:3:4:5:6:7",
+    "valid": false
+  },
+  {
+    "value": "1::2::3",
+    "valid": false
+  },
+  {
+    "value": "256.1.1.1",
+    "valid": false
+  },
+  {
+    "value": "::ffff:999.1.1.1",
+    "valid": false
+  },
+  {
+    "value": "1.2.3.01",
+    "valid": false
+  },
+  {
+    "value": "1:2:3:4:5:6:7:8::",
+    "valid": false
+  },
+  {
+    "value": "fe80::1%",
+    "valid": false
+  },
+  {
+    "value": "1.2.3.4%x",
+    "valid": false
+  }
+]

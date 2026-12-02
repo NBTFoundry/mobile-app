@@ -18,7 +18,7 @@ import {
 } from '../src/i18n';
 import { connectError, initialState, reduce } from '../src/installer/state';
 import { CarError, LinkError } from '../src/protocol/session';
-import { chooseAppearance, chooseAutoConnect, chooseBetas, chooseLanguage, chooseTheme, loadPreferences, preferences, showBetas } from '../src/store/preferences';
+import { chooseAppearance, chooseAutoConnect, chooseBetas, chooseLanguage, chooseTheme, keepCrashReports, loadPreferences, preferences, showBetas } from '../src/store/preferences';
 
 /** A count's singular may name {count} or not (French uses it for 0 too); tn always gives it. */
 const placeholders = (text: string, key: string) =>
@@ -103,7 +103,7 @@ describe('languages', () => {
     // An older manager has no files routes.
     expect(describeError(new CarError(404, 'route'))).toBe('Mettez à jour NBT Manager sur la voiture.');
     setChoice('zh');
-    expect(connectError('no-wifi')).toBe('请先连接适配器的 Wi-Fi。');
+    expect(connectError('no-wifi')).toBe('请先连接适配器的 Wi-Fi，或插入线缆并开启以太网网络共享。');
     expect(reduce(initialState(), { type: 'log', kind: 'system', uri: null, size: 0 }, 0).result).toBe('无法保存iDrive 日志。');
   });
 
@@ -143,14 +143,16 @@ describe('languages', () => {
     await chooseAutoConnect(false);
     expect(JSON.parse(files.get('doc/preferences.json')!)).toEqual({ language: 'auto', betas: false });
     // A saved value this app does not know leaves the default; a switch that is gone is ignored.
-    files.set('doc/preferences.json', '{"appearance":"sepia","theme":"rolls","autoConnect":"yes","autoCheck":false,"diagnostics":1}');
+    files.set('doc/preferences.json', '{"appearance":"sepia","theme":"rolls","autoConnect":"yes","autoCheck":false,"diagnostics":1,"crashReports":"no"}');
     await loadPreferences();
     expect(preferences()).toMatchObject({ appearance: 'auto', theme: 'car', autoConnect: false });
     expect(preferences()).not.toHaveProperty('autoCheck');
     expect(preferences().diagnostics).toBeUndefined();
-    files.set('doc/preferences.json', '{"appearance":"light","theme":"mini","autoConnect":true,"diagnostics":false}');
+    expect(preferences().crashReports).toBeUndefined();
+    files.set('doc/preferences.json', '{"appearance":"light","theme":"mini","autoConnect":true,"diagnostics":false,"crashReports":false}');
     await loadPreferences();
-    expect(preferences()).toMatchObject({ appearance: 'light', theme: 'mini', autoConnect: true, diagnostics: false });
+    expect(preferences()).toMatchObject({ appearance: 'light', theme: 'mini', autoConnect: true, diagnostics: false, crashReports: false });
+    await keepCrashReports(true);
     await chooseAutoConnect(false);
     await chooseAppearance('auto');
     await chooseTheme('car');

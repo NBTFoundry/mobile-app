@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** One list from the car, the downloads and the catalog: each application once, with its next step. */
-import { appItem, appList } from '../src/store/appList';
+import { appItem, appList, takesFiles, versionsOf } from '../src/store/appList';
 import type { CarRecord } from '../src/store/cars';
 import type { Catalog, CatalogApp } from '../src/store/catalog';
 import type { LibraryEntry } from '../src/store/library';
@@ -14,14 +14,14 @@ const car = (apps: [string, string, string][] | undefined, manager?: [string, st
   apps: apps?.map(([id, version, sequence]) => ({ id, version, sequence, running: false })),
   manager: manager ? { version: manager[0], sequence: manager[1], formats: [3] } : manager,
 });
-const held = (app: string, version: string, sequence: string): LibraryEntry => ({
+const held = (app: string, version: string, sequence: string, permissions?: number): LibraryEntry => ({
   sha256: `${app}${sequence}`.padEnd(64, '0'), fileName: `${app}.nbt`, size: 10, addedAt: 1,
-  info: { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [] },
+  info: { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [], permissions },
 });
-const online = (id: string, name: string, ...releases: [string, string, boolean?][]): CatalogApp => ({
+const online = (id: string, name: string, ...releases: [string, string, boolean?, string[]?][]): CatalogApp => ({
   id, name, summary: `${name} summary`, repo: `NBTFoundry/nf-${id}`, license: 'MIT', category: 'games',
-  releases: releases.map(([version, sequence, prerelease]) => ({ version, sequence, prerelease: !!prerelease, compat: '',
-    properties: [], text: [], notes: [], files: [] })),
+  releases: releases.map(([version, sequence, prerelease, uses]) => ({ version, sequence, prerelease: !!prerelease, compat: '',
+    properties: [], text: [], notes: [], files: [], uses })),
 });
 const catalog = (...apps: CatalogApp[]): Catalog => ({ generated: 0, fetchedAt: 0, apps });
 
@@ -45,6 +45,16 @@ it('offers betas only when chosen', () => {
   const pcsx = online('pcsx', 'PCSX', ['0.1.1', '5'], ['0.2.0-beta', '6', true]);
   expect(appItem('pcsx', car([]), [], catalog(pcsx), false)).toMatchObject({ step: 'get', target: '0.1.1' });
   expect(appItem('pcsx', car([]), [], catalog(pcsx), true)).toMatchObject({ step: 'get', target: '0.2.0-beta' });
+});
+
+it('counts the applications left out for having only betas while betas are off', () => {
+  const apps = catalog(online('doom', 'Doom', ['1.0.24', '24']), online('pcsx', 'PCSX', ['0.2.0', '6', true]),
+    online('gauges', 'Gauges', ['0.6.2', '62', true]), online('fbneo', 'FBNeo', ['0.2.2', '22', true]));
+  const off = appList(car([['gauges', '0.6.1', '61']]), [held('fbneo', '0.2.1', '21')], apps, false);
+  // Gauges is on the car and FBNeo on the phone: only PCSX is out of sight.
+  expect([off.more.map(i => i.id), off.betaOnly]).toEqual([['fbneo', 'doom'], 1]);
+  const on = appList(car([['gauges', '0.6.1', '61']]), [held('fbneo', '0.2.1', '21')], apps, true);
+  expect([on.more.map(i => i.id), on.betaOnly]).toEqual([['fbneo', 'doom', 'pcsx'], 0]);
 });
 
 it('installs what is downloaded and not on the car; without a car there is only the download', () => {
@@ -82,4 +92,30 @@ it('shows an NBT Manager update with the updates, and nothing of the car before 
   expect(appList(car([], ['0.5.4', '54']), [], apps, false).updates.map(i => i.id)).toEqual(['manager']);
   const none = appList(undefined, [held('doom', '1.0.24', '24')], apps, false);
   expect([none.updates, none.onCar, none.more.map(i => [i.id, i.step])]).toEqual([[], [], [['doom', 'none']]]);
+});
+
+it('says whether the version on the car takes files, from what the phone knows of it', () => {
+  const gauges = online('gauges', 'Gauges', ['0.3.0', '30', false, ['show', 'files']], ['0.2.0', '20', false, ['show']]);
+  const on = (sequence: string) => car([['gauges', 'x', sequence]]);
+  // The catalog's release of the version on the car.
+  expect(takesFiles(appItem('gauges', on('20'), [], catalog(gauges), false), [])).toBe(false);
+  expect(takesFiles(appItem('gauges', on('30'), [], catalog(gauges), false), [])).toBe(true);
+  // A package on this phone says it too (bit 0x008: files).
+  const lib = [held('gauges', '0.1.0', '10', 0x008)];
+  expect(takesFiles(appItem('gauges', on('10'), lib, catalog(gauges), false), lib)).toBe(true);
+  // An unknown version: the newest the phone knows; nothing known: undefined.
+  expect(takesFiles(appItem('gauges', on('5'), [], catalog(gauges), false), [])).toBe(true);
+  expect(takesFiles(appItem('gauges', on('5'), [], catalog(online('gauges', 'Gauges', ['0.3.0', '30'])), false), []))
+    .toBeUndefined();
+});
+
+it('lists every version newest first: the catalog’s, the phone’s and the car’s', () => {
+  const doom = online('doom', 'Doom', ['1.0.26-beta', '26', true], ['1.0.25', '25'], ['1.0.24', '24'], ['1.0.22-beta', '22', true]);
+  const lib = [held('doom', '1.0.23', '23')];
+  const item = appItem('doom', car([['doom', '1.0.22-beta', '22']]), lib, catalog(doom), false);
+  const rows = (betas: boolean) => versionsOf(item, lib, betas).map(v => [v.version, !!v.release, !!v.held, v.installed]);
+  // Without betas, the beta the car runs stays listed.
+  expect(rows(false)).toEqual([['1.0.25', true, false, false], ['1.0.24', true, false, false],
+    ['1.0.23', false, true, false], ['1.0.22-beta', true, false, true]]);
+  expect(rows(true)[0]).toEqual(['1.0.26-beta', true, false, false]);
 });

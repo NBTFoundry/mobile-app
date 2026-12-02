@@ -1,0 +1,35 @@
+NBT Manager crash report
+Application: snes9x
+Version: 1.63.5
+Sequence: 1063005
+Report: 2
+Time: 2026-11-27 18:20:41
+Started: autostart
+Process: 5100
+Ran: 301.2 s
+Ended: ended by signal 10 (SIGBUS, bus error)
+NBT Manager: 0.8.1 (sequence 8001)
+
+Its output and its host's notes, the end of this run:
+--- 2026-11-27 18:15:40 started 1.63.5 (pid 5100)
+[nbt-runner] stage: app
+[snes9x] stage: load game
+[snes9x] rom /fs/usb0/Games/Bob's Mario.smc loaded
+[snes9x:service] stage: run
+[snes9x] stage: Alice's phone 02:11:22:33:44:55
+[nbt-runner] FATAL sig=10 code=1 addr=0x1a2f pc=0x08a2de0 lr=0x080e0 sp=0xff00 stage=app
+[nbt-runner] pc in /fs/sda1/opt/nbt-manager/apps/snes9x/bin/app+0xa2de0 (+0xa2de0)
+[nbt-runner] lr in /fs/sda1/opt/nbt-manager/data/snes9x/.nbt-payload-5100+0x80e0 (+0x80e0)
+[nbt-runner] pc in no loaded object
+[nbt-runner] lr in /fs/usb0/Alice/libevil.so+0x10 (evil+0x10)
+[nbt-runner] pc in /fs/sda1/opt/nbt-manager/data/snes9x/saves/Bob.srm+0x10
+--- 2026-11-27 18:20:41 ended by signal 10 (SIGBUS, bus error)
+--- 2026-11-27 18:20:41 Alice was here
+--- 2026-11-27 18:20:42 service ended; starting it again in 5 s
+
+The system log's newest fault lines (sloginfo, any process):
+Nov 27 18:20:41    5    21     0 run fault pid 5100 tid 1 signal 10 code 1 ip 0x8a2de0 fs/sda1/opt/nbt-manager/apps/snes9x/bin/app
+Nov 27 18:20:41    5    21     0 run fault pid 5101 tid 1 why 0 what 0 ip 0x1185630 opt/tuner/bin/TunerApp
+Nov 27 18:20:41    5    21     0 run fault pid 5102 tid 1 why 0 what 0 ip 0x1185630 fs/usb0/Alice/app
+Process 5100 (.nbt-payload-5100) terminated SIGBUS code=1 fltno=5 ip=008a2de0 ref=0671b85e
+Process 2010 (worker) terminated SIGSEGV code=1 fltno=5 ip=0804f384(/usr/lib/ldqnx.so.2@_list_release+0x1a8) mapaddr=0004f384. ref=0804c0c0 bdslot=1

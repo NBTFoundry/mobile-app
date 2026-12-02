@@ -9,6 +9,8 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { CarInstall, type ConnectSettings, type InstallTool } from '../../modules/car-install';
 import { releaseCarNetwork } from '../car/operations';
 import { t } from '../i18n';
+import { packageFile, type LibraryEntry } from '../store/library';
+import { installRelease, type InstallRelease } from './release';
 import {
   addLine, connectError, initialState, outcome, reduce, started, working, type InstallerState,
 } from './state';
@@ -53,6 +55,17 @@ export function bundled() {
   return CarInstall.bundled();
 }
 
+/** The release Install and Update send: the library's, or a kit build's built-in one. */
+export function chosenRelease(library: LibraryEntry[]): InstallRelease {
+  return installRelease(CarInstall.bundled(), library, file => {
+    try {
+      return CarInstall.release(file);
+    } catch {
+      return { available: false, version: '', sequence: 0 };
+    }
+  }, entry => packageFile(entry.sha256).uri);
+}
+
 export function defaults() {
   return CarInstall.defaults();
 }
@@ -66,7 +79,8 @@ export async function connect(settings: ConnectSettings): Promise<void> {
   await activateKeepAwakeAsync(KEEP_AWAKE);
   try {
     const result = await CarInstall.connect(settings);
-    set(addLine(current(), t('installer.addresses', { addresses: result.addresses.join(', ') }), now(), true));
+    const where = result.cable ? 'installer.addressesCable' : 'installer.addresses';
+    set(addLine(current(), t(where, { addresses: result.addresses.join(', ') }), now(), true));
     if (!result.mobileData) {
       set(outcome(current(), t('installer.mobileDataOff'), now()));
     }
@@ -84,12 +98,23 @@ export function answerActivation(approve: boolean): void {
   set({ ...current(), ask: undefined });
 }
 
-export function install(): void {
-  if (CarInstall.install()) set(working(current()));
+function send(start: () => boolean): void {
+  let begun = false;
+  try {
+    begun = start();
+  } catch {
+    // A file the module refuses to read: nothing was sent.
+  }
+  set(begun ? working(current()) : outcome(current(), t('installer.couldNotStart'), now()));
 }
 
-export function update(): void {
-  if (CarInstall.update()) set(working(current()));
+/** `file`: the chosen release's (`chosenRelease`); a file refused now starts nothing. */
+export function install(file: string | null): void {
+  send(() => CarInstall.install(file));
+}
+
+export function update(file: string | null): void {
+  send(() => CarInstall.update(file));
 }
 
 /** "Later" on the restart question. */

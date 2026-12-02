@@ -3,17 +3,26 @@
  * Installs NBT Manager on a car from the phone, over a Wi-Fi ENET adapter. The
  * phone connects to the head unit over SSH as root, with the NBT-EVO's
  * published password; enabling SSH relays the car's gateway to a third-party
- * service, only after the user confirms here.
+ * service, only after the user confirms here. It sends the NBT Manager release
+ * in the library, and offers to download the catalog's when that is newer or
+ * the phone holds none (installer/release.ts).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { AppState } from '../App';
+import { newerOnline } from '../installer/release';
 import {
-  answerActivation, askRestart, bundled, connect, defaults, disconnect, dismissRestart, install, runTool, update, useInstaller,
+  answerActivation, askRestart, bundled, chosenRelease, connect, defaults, disconnect, dismissRestart, install, runTool, update,
+  useInstaller,
 } from '../installer/session';
 import { overall } from '../installer/state';
+import { fetchCatalog } from '../store/catalog';
+import { isDownloading, startDownload, useDownloads } from '../store/downloads';
+import { useBetas } from '../store/preferences';
+import { CodingPanel } from '../installer/CodingPanel';
 import { FetchedLogs, LogPanel } from '../installer/LogPanel';
 import { ToolsPanel } from '../installer/ToolsPanel';
-import { Body, Busy, Button, Label, Panel, Progress, Title, useColors, useStyles } from '../ui/kit';
+import { Body, Busy, Button, Label, Panel, Progress, ProgressButton, Strong, Title, formatSize, useColors, useStyles } from '../ui/kit';
 import { t, type Key } from '../i18n';
 
 const STEPS: Key[] = ['installer.step1', 'installer.step2', 'installer.step3'];
@@ -34,11 +43,22 @@ function Field({ label, value, onChange, numeric, secret, placeholder }: {
   );
 }
 
-export function InstallerScreen() {
+export function InstallerScreen({ app }: { app: AppState }) {
   const styles = useStyles(makeStyles);
   const colors = useColors();
   const state = useInstaller();
-  const release = useMemo(() => bundled(), []);
+  const betas = useBetas();
+  const built = useMemo(() => bundled(), []);
+  // The library's file is checked by the installer core once per release held.
+  const release = useMemo(() => chosenRelease(app.library), [app.library]);
+  const online = newerOnline(app.catalog, betas, built, release);
+  const download = useDownloads().manager;
+  // Nothing to send yet: the catalog says what to download, read now if the app has not.
+  const { setCatalog } = app;
+  const lacking = built.files && !release.available;
+  useEffect(() => {
+    if (lacking) void fetchCatalog().then(setCatalog, () => undefined);
+  }, [lacking, setCatalog]);
   const initial = useMemo(() => defaults(), []);
   const [advanced, setAdvanced] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -64,7 +84,18 @@ export function InstallerScreen() {
       {state.running ? null : (
         <View style={styles.steps}>{STEPS.map(step => <Body key={step}>{t(step)}</Body>)}</View>
       )}
-      {release.available ? null : <Body>{t('installer.noFiles')}</Body>}
+      {release.available ? <Body muted>{t('installer.sends', { version: release.version })}</Body>
+        : <Body>{t(!built.files ? 'installer.noFiles' : online ? 'installer.getFirst' : 'installer.noRelease')}</Body>}
+      {online && !state.busy ? (
+        <Panel>
+          <Strong>{t('app.online', { version: `NBT Manager ${online.release.version}` })}</Strong>
+          {isDownloading(download)
+            ? <ProgressButton value={download.fraction} label={t('store.downloading', { percent: Math.floor(download.fraction * 100) })} />
+            : <Button label={t('store.download', { size: formatSize(online.release.files.reduce((sum, f) => sum + f.size, 0)) })}
+              kind={release.available ? 'plain' : undefined} onPress={() => startDownload(online.app, online.release)} />}
+          {download && !isDownloading(download) ? <Body>{download.problem}</Body> : null}
+        </Panel>
+      ) : null}
 
       <View>
         {state.running
@@ -101,13 +132,14 @@ export function InstallerScreen() {
 
       {state.connected && state.target ? (
         <View style={styles.buttons}>
-          <Button label={t('installer.install')} disabled={!usable} onPress={install} />
-          <Button label={t('installer.update')} kind="plain" disabled={!usable} onPress={update} />
+          <Button label={t('installer.install')} disabled={!usable} onPress={() => install(release.file)} />
+          <Button label={t('installer.update')} kind="plain" disabled={!usable} onPress={() => update(release.file)} />
           {!state.restart ? <Button label={t('installer.restartAsk')} kind="plain" disabled={!ready} onPress={askRestart} /> : null}
         </View>
       ) : null}
+      {state.connected && state.target && state.coding ? <CodingPanel coding={state.coding} ready={ready} /> : null}
       {state.connected && state.target
-        ? <ToolsPanel ready={ready} testApp={release.testApp} example={release.controllerExample} />
+        ? <ToolsPanel ready={ready} testApp={built.testApp} example={built.controllerExample} />
         : null}
       <FetchedLogs state={state} />
 

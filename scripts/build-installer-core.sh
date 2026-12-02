@@ -8,9 +8,11 @@
 #
 # Source: the NBTFoundry/installer workspace, from $NBT_INSTALLER_SOURCE (the
 # manager's kit build sets it) or the sibling checkout ../installer.
-# --release embeds the signed manager release and needs NBT_MANAGER_RELEASE and
-# NBT_MANAGER_PUBLIC_KEY, plus optionally NBT_TEST_APP_PACKAGE, NBT_TEST_APP_KEY
-# and NBT_TEST_APP_COMPAT, exactly as the Windows installer's build does.
+# --release needs NBT_MANAGER_PUBLIC_KEY, the key the core checks a manager
+# release with. The store build stops there: the app downloads the release. A
+# kit build also embeds one (NBT_MANAGER_RELEASE) and optionally a test
+# application (NBT_TEST_APP_PACKAGE, NBT_TEST_APP_KEY and NBT_TEST_APP_COMPAT),
+# exactly as the Windows installer's build does.
 # NBT_INSTALLER_ABIS adds Android ABIs for an emulator, e.g. "arm64-v8a x86_64"
 # (with `rustup target add x86_64-linux-android` and Gradle's
 # -PreactNativeArchitectures=x86_64); the APK ships arm64-v8a only.
@@ -37,8 +39,8 @@ fi
 
 profile=()
 if [[ "${1:-}" == "--release" ]]; then
-  [[ -n "${NBT_MANAGER_RELEASE:-}" && -n "${NBT_MANAGER_PUBLIC_KEY:-}" ]] \
-    || fail "release builds embed the signed manager release: set NBT_MANAGER_RELEASE and NBT_MANAGER_PUBLIC_KEY"
+  [[ -n "${NBT_MANAGER_PUBLIC_KEY:-}" ]] \
+    || fail "release builds carry the manager's public key: set NBT_MANAGER_PUBLIC_KEY"
   profile=(--release)
 elif [[ -n "${1:-}" ]]; then
   fail "usage: $0 [--release]"

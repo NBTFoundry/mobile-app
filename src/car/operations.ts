@@ -5,6 +5,7 @@ import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { changeAutostart, changeSetting, installPackage, listApps, pairPhone, readAutostart, readManager, readTheme,
   readSettings, realWait, removeApp, type Cancel, type Follow } from '../protocol/actions';
+import { compareU64 } from '../protocol/bytes';
 import { atCarIp, listenerHosts, pairHosts, reachManager } from '../protocol/opening';
 import type { Autostart, Setting, Status } from '../protocol/replies';
 import { CarError, CarSession, LinkError } from '../protocol/session';
@@ -15,6 +16,7 @@ import { forgetCar, loadCars, newCarId, saveCar, rememberApps, type CarRecord } 
 import { appLabel, packageFile, type LibraryEntry } from '../store/library';
 import { t, tn } from '../i18n';
 import { setConnection } from './connection';
+import { detectNewCrashes } from './crashes';
 import { describeError, describeManagerAccepted, describeOpening, describeStatus, managerRestarts } from './messages';
 import { createKey, deviceSigner, linkCode, nativeLink, removeKey } from './nativeLink';
 import { busy, serialized } from './queue';
@@ -223,6 +225,7 @@ async function remember(car: CarRecord, session: CarSession): Promise<CarRecord>
   const theme = await readTheme(session).catch(() => undefined);
   const updated = await rememberApps(car.id, apps, manager, theme ?? undefined);
   if (!updated) throw new LinkError('cancelled');
+  await detectNewCrashes(updated, session).catch(() => undefined);
   return updated;
 }
 
@@ -329,6 +332,18 @@ export function reachWorker(car: CarRecord, id: number, cancel: Cancel): Promise
     stage: e.kind === 'by-hand' ? 'confirm' : 'connect' }), cancel, realWait);
 }
 
+/** Asks the car to open App Manager, without waiting for the driver to do it; whether it is open. */
+export async function openManager(car: CarRecord): Promise<boolean> {
+  const { worker, door } = sessions(car);
+  try {
+    await reachManager(worker, door, () => undefined, { cancelled: false }, realWait, 0);
+    return true;
+  } catch (error) {
+    if (error instanceof LinkError) return false;
+    throw error;
+  }
+}
+
 export async function managerAction(car: CarRecord, id: number, cancel: Cancel,
   run: (worker: CarSession) => Promise<Status>) {
   const session = await reachWorker(car, id, cancel);
@@ -339,9 +354,10 @@ export async function managerAction(car: CarRecord, id: number, cancel: Cancel,
 
 export function install(car: CarRecord, entry: LibraryEntry,
   onStarted?: (id: number) => void): Promise<Status | undefined> {
-  const installed = car.apps?.some(a => a.id === entry.info.app);
+  const installed = car.apps?.find(a => a.id === entry.info.app);
   const manager = entry.info.app === 'manager';
-  const title = t(installed || manager ? 'op.updateTitle' : 'op.installTitle',
+  const older = !!installed && compareU64(entry.info.sequence, installed.sequence) < 0;
+  const title = t(older ? 'op.goBackTitle' : installed || manager ? 'op.updateTitle' : 'op.installTitle',
     { app: appLabel(entry.info.app), version: entry.info.version });
   return act(car.name, title, t('common.joining'), (id, cancel) => onCarNetwork(car, () =>
     managerAction(car, id, cancel, worker => {

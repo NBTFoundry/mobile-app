@@ -8,7 +8,7 @@ texts, logic) without a new store build; it cannot change the native side.
 
 | What | Where |
 | --- | --- |
-| Which builds an update reaches | `plugins/runtimeVersion.js`: the app version and a hash of the native side (native dependencies, `modules/*/android`, `plugins/`, `assets/`, `app.config.ts`, the installer core's pins); iOS has its own, with `modules/*/ios` instead |
+| Which builds an update reaches | `plugins/runtimeVersion.js`: the app version and a hash of the native side (native dependencies, `modules/*/android`, `plugins/`, `assets/`, `app.config.ts`, the installer core's pins, which name no manager release); iOS has its own, with `modules/*/ios` instead |
 | Channels | `eas.json`: `production` (Play builds), `preview` (the preview APK) |
 | When a phone looks | By itself, with no switch: when the app opens, and when it comes back to the front an hour or more after the last look (`followAppUpdates`, from JavaScript: `checkAutomatically` stays `NEVER`). Also More › About › Check for an app update, and with Apps › Check for new versions |
 | What it does | Downloads the update in the background, then says so in a bar over the tabs (`UpdateBar`) and with a dot on More |
@@ -29,6 +29,21 @@ yarn ota "What changed" preview
 - Updates are served by Expo over HTTPS and are not signed with a key of ours.
 - Each check sends Expo the runtime, the channel and a random id of the installation
   (`EAS-Client-ID`); the privacy page says so.
+
+## New store builds
+
+An update cannot reach a build on another runtime: such phones need the store. The catalog
+says which Google Play build is newest (`phone` in NBTFoundry.github.io's `apps.json`: its
+version, version code and runtime). A phone from the store on another runtime, and not on a
+newer version, shows a bar: Open store (Google Play's page of the app) or Dismiss (hidden
+until a newer build is listed, `storeDismissed` in the preferences). Debug and kit builds
+never show it. The catalog's Pages run lists a new build by itself: the newest on the widest
+Play track that serves one, with its runtime from Expo, 12 hours after it first sees it (it may
+still be in review). `phone` in `apps.json` only matters when Play cannot be read; by hand:
+
+```sh
+node -p "require('./plugins/runtimeVersion').runtimeVersion('.')"   # at the build's commit
+```
 
 ## Analytics (Expo Observe)
 

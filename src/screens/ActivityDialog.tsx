@@ -16,10 +16,12 @@ export function pictureOf(activity: Pick<Activity, 'phase' | 'stage'>): LottieNa
   return activity.stage ?? 'connect';
 }
 
-export function ActivityDialog({ id, note, onClose }: {
+export function ActivityDialog({ id, note, hint, onClose }: {
   id: number;
   /** Shown under a finished action's result (what is left to do on the car). */
   note?: string;
+  /** Shown while it runs (what to choose on the car). */
+  hint?: string;
   onClose: () => void;
 }) {
   const colors = useColors();
@@ -43,6 +45,7 @@ export function ActivityDialog({ id, note, onClose }: {
       <Progress value={activity.progress} />
       <Body muted>{`${Math.floor(activity.progress * 100)}%`}</Body>
     </> : null}
+    {running && hint ? <Body muted>{hint}</Body> : null}
     {!running && activity.phase === 'done' && note ? <Body muted>{note}</Body> : null}
   </Dialog>;
 }

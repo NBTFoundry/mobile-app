@@ -4,7 +4,7 @@
  * core's messages go to the log only; the screen shows `result`, a short
  * outcome written here. Pure, so it is tested without a phone.
  */
-import type { InstallerEvent, LogKind } from '../../modules/car-install';
+import type { Coding, InstallerEvent, LogKind } from '../../modules/car-install';
 import { t, type Key } from '../i18n';
 
 export type LogLine = { at: number; detail: boolean; text: string };
@@ -32,8 +32,10 @@ export type InstallerState = {
   ask?: { host: string; hint: string | null };
   /** The last outcome, in plain words, for the screen. */
   result?: string;
-  /** The head unit has to restart to load the new plugin: offer it once nothing runs. */
+  /** The head unit has to restart to load the new plugin or apply coding: offer it once nothing runs. */
   restart: boolean;
+  /** The head unit's coding for apps, once read. */
+  coding?: Coding;
   phase?: { index: number; count: number; label: string };
   progress: { sent: number; total: number };
   log: LogLine[];
@@ -61,7 +63,7 @@ export const outcome = (state: InstallerState, text: string, at: number): Instal
 /** A connection was started; its events follow. */
 export const started = (state: InstallerState): InstallerState =>
   ({ ...state, running: true, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
-    result: undefined, restart: false });
+    result: undefined, restart: false, coding: undefined });
 
 /** An install, update or tool was sent. */
 export const working = (state: InstallerState): InstallerState =>
@@ -91,6 +93,9 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
         busy: false, phase: undefined };
     case 'restartNeeded':
       return { ...state, restart: true };
+    case 'coding':
+      return { ...state, coding: { known: event.known, coded: event.coded, codable: event.codable,
+        restorable: event.restorable } };
     case 'updateFinished':
       return { ...said(t(event.ok ? 'installer.updated' : 'installer.updateFailed')), busy: false, phase: undefined };
     case 'toolFinished':
@@ -106,7 +111,7 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
     case 'finished':
       return { ...outcome(line(event.text), t(state.connected ? 'installer.disconnected' : 'installer.couldNotConnect'), at),
         running: false, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
-        restart: false };
+        restart: false, coding: undefined };
   }
 }
 

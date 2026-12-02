@@ -1,0 +1,16 @@
+NBT Manager crash report
+Application: manager
+Version: 0.5.5
+Sequence: 5005
+Report: 1
+Time: 2026-11-28 09:15:00
+Ended: manager GUI terminated by signal 11
+CarName: My Secret Car
+
+The GUI's crash record:
+crash component=gui pid=2010 signal=11 address=0x00000000 return=0x08052abc
+
+NBT Manager's debug log, its newest 16 KiB:
+[manager] open
+[manager] screen -> apps
+[manager] bt: 00:11:22:33:44:55 paired from 192.168.100.5

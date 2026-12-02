@@ -1,25 +1,36 @@
 // SPDX-License-Identifier: MPL-2.0
 /** What is set once, what stays on this phone, and About. */
+import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import type { AppState } from '../App';
 import { useActivities } from '../store/activity';
+import { chooseCrashReports } from '../crash/upload';
 import { chooseDiagnostics } from '../store/diagnostics';
 import { APPEARANCES, THEME_CHOICES, chooseAppearance, chooseAutoConnect, chooseBetas, chooseTheme, usePreferences,
   type Appearance, type ThemeChoice } from '../store/preferences';
 import { ChoiceRow } from '../ui/ChoiceRow';
-import { IconTile, Row, Section, Title, Toggle, formatSize } from '../ui/kit';
+import { Body, IconTile, Row, Section, Title, Toggle, formatSize } from '../ui/kit';
 import { LanguageRow } from '../ui/LanguageRow';
 import { t, tn, type Key } from '../i18n';
 import { AboutCard } from './AboutCard';
+import { BetaOptIn } from './BetaOptIn';
 
 const APPEARANCE_KEYS: Record<Appearance, Key> = { auto: 'appearance.auto', light: 'appearance.light', dark: 'appearance.dark' };
 /** The makes keep their names in every language. */
 const THEME_NAMES: Record<Exclude<ThemeChoice, 'car'>, string> = { bmw: 'BMW', mini: 'MINI', supra: 'Supra' };
 
 export function MoreScreen({ state }: { state: AppState }) {
-  const { appearance, theme, betas, diagnostics, autoConnect } = usePreferences();
+  const { appearance, theme, betas, diagnostics, crashReports, autoConnect } = usePreferences();
   // On unless the user turned them off.
   const sharing = diagnostics !== false;
+  const sendingCrashes = crashReports !== false;
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [askingBetas, setAskingBetas] = useState(false);
+  /** On asks first; off at once. */
+  const setBetas = (on: boolean) => (on ? setAskingBetas(true) : void chooseBetas(false));
+  const chooseSending = (on: boolean) => {
+    void chooseCrashReports(on).then(() => setSaveFailed(false), () => setSaveFailed(true));
+  };
   const latest = useActivities()[0];
   const stored = state.library.reduce((sum, entry) => sum + entry.size, 0);
   return (
@@ -33,11 +44,15 @@ export function MoreScreen({ state }: { state: AppState }) {
           hint={t('theme.hint')} name={choice => (choice === 'car' ? t('theme.car') : THEME_NAMES[choice])}
           onChoose={choice => void chooseTheme(choice)} />
         <Row compact icon={<IconTile small name="flask" />} title={t('more.betas')} detail={betas ? t('store.betasOn') : undefined}
-          onPress={() => void chooseBetas(!betas)}
-          right={<Toggle on={betas} label={t('more.betas')} onChange={on => void chooseBetas(on)} />} />
+          onPress={() => setBetas(!betas)}
+          right={<Toggle on={betas} label={t('more.betas')} onChange={setBetas} />} />
         <Row compact icon={<IconTile small name="chart" />} title={t('diag.title')} detail={t('diag.detail')}
           onPress={() => void chooseDiagnostics(!sharing)}
           right={<Toggle on={sharing} label={t('diag.title')} onChange={on => void chooseDiagnostics(on)} />} />
+        <Row compact icon={<IconTile small name="alert" />} title={t('crashUpload.title')} detail={t('crashUpload.detail')}
+          onPress={() => chooseSending(!sendingCrashes)}
+          right={<Toggle on={sendingCrashes} label={t('crashUpload.title')} onChange={on => chooseSending(on)} />} />
+        {saveFailed && <Body>{t('error.storage')}</Body>}
       </Section>
       <Section title={t('start.title')}>
         <Row compact icon={<IconTile small name="car" />} title={t('start.connect')} detail={t('start.connectDetail')}
@@ -58,6 +73,7 @@ export function MoreScreen({ state }: { state: AppState }) {
       <Section title={t('more.about')}>
         <AboutCard state={state} />
       </Section>
+      {askingBetas ? <BetaOptIn onClose={() => setAskingBetas(false)} /> : null}
     </ScrollView>
   );
 }

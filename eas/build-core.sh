@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # EAS Build hook (package.json "eas-build-post-install"): builds the installer
 # core for a cloud build, as scripts/build-installer-core.sh --release does on a
-# workstation, from the pins in eas/pins.env: Rust and cargo-ndk, the installer
-# at its pinned commit, and the public NBT Manager release checked against its
-# SHA-256 and the manager's public key. Does nothing outside EAS.
+# workstation, from the pins in eas/pins.env: Rust and cargo-ndk, and the
+# installer at its pinned commit, with the manager's public key built in and no
+# manager release (the app downloads it). Does nothing outside EAS.
 set -euo pipefail
 
 [[ -n "${EAS_BUILD:-}" ]] || { echo "eas/build-core.sh: only for EAS builds"; exit 0; }
@@ -31,12 +31,9 @@ git init -q "$work/installer"
 git -C "$work/installer" fetch -q --depth 1 https://github.com/NBTFoundry/installer.git "$INSTALLER_REF"
 git -C "$work/installer" checkout -q FETCH_HEAD
 
-release="$work/nbt-manager-$MANAGER_VERSION.nbtr"
-curl -fsSL -o "$release" \
-  "https://github.com/NBTFoundry/manager/releases/download/v$MANAGER_VERSION/nbt-manager-$MANAGER_VERSION.nbtr"
-echo "$MANAGER_SHA256  $release" | sha256sum -c --quiet - || fail "the manager release does not match eas/pins.env"
+[[ -s "$root/eas/manager-public.pem" ]] || fail "no manager public key in eas/"
 
-# The core's build script verifies the release against the key before embedding it.
-NBT_INSTALLER_SOURCE="$work/installer" NBT_MANAGER_RELEASE="$release" \
+# The key only: the core checks the release the app downloads against it.
+env -u NBT_MANAGER_RELEASE NBT_INSTALLER_SOURCE="$work/installer" \
   NBT_MANAGER_PUBLIC_KEY="$root/eas/manager-public.pem" \
   "$root/scripts/build-installer-core.sh" --release

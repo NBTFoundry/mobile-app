@@ -31,14 +31,14 @@ the phone never approves anything; files are data and go without a prompt, and
 the phone asks before it deletes one. **Apps** lists every application once, with its
 next step: download a signed release from the [NBTFoundry catalog](https://nbtfoundry.github.io),
 install it, update it; picking a local file still works (More › Downloads). On a car
-without NBT Manager, **Install NBT Manager on a car** installs it over a Wi-Fi ENET adapter.
+without NBT Manager, **Install NBT Manager on a car** installs it over a Wi-Fi ENET adapter, or the ENET cable on a USB Ethernet adapter with Ethernet tethering on.
 
 Expo SDK 58, React Native 0.88, Android 10 and later, application id
 `org.nbtfoundry.manager`. In English, French, German, Italian, Spanish, Chinese and
 Japanese, following the phone's language (English for any other); More › Language
 chooses one ([docs/ui.md](docs/ui.md)). Small updates reach the app between store builds:
-it downloads them by itself and starts them the next time it opens; analytics (start-up times, crashes) can be turned off in More
-([docs/updates.md](docs/updates.md)).
+it downloads them by itself and starts them the next time it opens; analytics (start-up times, crashes) and scrubbed car crash reports can be turned off in More
+([docs/updates.md](docs/updates.md), [docs/crash-upload.md](docs/crash-upload.md)).
 
 **Supported head units:** BMW NBT Evo (iDrive 6). Support for the earlier NBT
 may come later.
@@ -106,10 +106,16 @@ sequenceDiagram
 ```
 
 The **manager installer** is the exception to car-side approval: it installs,
-updates and removes NBT Manager itself over SSH through a Wi-Fi ENET adapter,
+updates and removes NBT Manager itself over SSH through a Wi-Fi ENET adapter or the cable,
 using the Rust installer core from `NBTFoundry/installer` (`mobile/`, through
 UniFFI). It enables SSH on the head unit only after the user agrees, and asks
-before removing.
+before removing. The store app carries no NBT Manager release: the installer
+sends the one in the library (`src/installer/release.ts`), offers to download
+the catalog's when the phone holds none or an older one, and the core checks
+the file against its built-in key and reads it where it lies. A new manager
+release therefore needs no build or update of the app, and the phone keeps one
+copy for the installer and for a paired car. A kit build has its release built
+in.
 
 ### Pairing from another app
 
@@ -138,9 +144,10 @@ yarn prebuild          # generates android/ (not committed)
 `yarn installer-core` (`scripts/build-installer-core.sh`) builds
 `libnbt_installer.so` from `../installer` (or `$NBT_INSTALLER_SOURCE`) and generates
 its UniFFI binding, both into `modules/car-install/android/generated/` (not
-committed). A development build has no manager release inside, so Install and
-Update are unavailable there; `--release` embeds one (`NBT_MANAGER_RELEASE`,
-`NBT_MANAGER_PUBLIC_KEY`, which the manager's kit build sets). For the x86_64
+committed). A development build has no manager key inside, so Install and
+Update are unavailable there unless `NBT_MANAGER_PUBLIC_KEY` is set; `--release`
+needs it, and embeds a release too when `NBT_MANAGER_RELEASE` is set (the
+manager's kit build sets both; the store build only the key). For the x86_64
 emulator: `NBT_INSTALLER_ABIS="arm64-v8a x86_64" yarn installer-core`, and build
 with `-PreactNativeArchitectures=x86_64`.
 
@@ -192,6 +199,8 @@ yarn test:contract
   socket binding need a phone.
 - The installer's state is tested in Jest (`tests/installer.test.ts`); its Rust
   core in `NBTFoundry/installer` (`cargo test --workspace`).
+- In-car check (pairing, installs, updates, and first install from the phone):
+  [docs/car-test.md](docs/car-test.md).
 
 ## Release signing
 
@@ -237,8 +246,8 @@ moves it to another, and to production. Anyone can join closed testing:
 [nbtfoundry.github.io/beta.html](https://nbtfoundry.github.io/beta.html).
 
 The cloud build builds the installer core itself (`eas/build-core.sh`, run as
-`eas-build-post-install`) from the pins in `eas/pins.env`: the installer commit and
-the public NBT Manager release it embeds, checked against `eas/manager-public.pem`.
+`eas-build-post-install`) from the pins in `eas/pins.env`: the installer commit,
+built with the manager's public key (`eas/manager-public.pem`) and no release.
 Play signs the app with its own key; EAS holds only the upload key. Version codes
 are EAS's, from 1000; kit APKs keep their own key and the kit sequence, so a phone
 moves between a store build and a kit APK only by uninstalling (and pairing again).
@@ -256,11 +265,12 @@ iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.
 | --- | --- |
 | `src/protocol/` | Signing text, pairing code, reply and package parsers, session, action flows |
 | `src/car/` | Native link and signer, the action runner, user-facing messages |
+| `src/crash/` | Shared diagnostic rules, revocable crash-upload policy, recoverable outbox and persistent request budget ([docs/crash-upload.md](docs/crash-upload.md)) |
 | `src/route.ts` | Where the app is: tab, page, application, section |
-| `src/store/` | Cars (SecureStore), downloaded packages (app storage), online catalog, the merged application list, preferences, activity, the app's own update, diagnostics |
+| `src/store/` | Cars (SecureStore), downloaded packages (app storage), online catalog, the merged application list, preferences, activity, the app's own update and its newer store build, diagnostics |
 | `src/screens/`, `src/ui/` | Screens and shared components, icons, animations ([docs/ui.md](docs/ui.md)) |
 | `src/i18n/` | The texts in each language, the language shown and its detection |
-| `src/installer/` | Manager installer session, state, tools and log panels |
+| `src/installer/` | Manager installer session, state, the release it sends, tools and log panels |
 | `modules/device-key/` | P-256 keys in the Android Keystore (Kotlin) |
 | `modules/car-link/` | Wi-Fi join, allow-listed HTTP on the car network, file hashing (Kotlin) |
 | `modules/car-install/` | The installer core through UniFFI; holds the adapter's Wi-Fi and mobile data (Kotlin) |

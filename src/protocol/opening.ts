@@ -55,12 +55,36 @@ async function pollWorker(worker: CarSession, cancel: Cancel, wait: Wait, everyM
   return false;
 }
 
+/** How long the car may take to open App Manager: its plugin gives up after 20 s. */
+const OPENING_MS = 25_000;
+
+/**
+ * Follows a wake: the door answers the same request's outcome for 30 s, `opening`
+ * until App Manager is on the car's screen (then `open`), or why it did not open.
+ * Managers before 0.15.0 answer `off` at the second ask.
+ */
+async function followWake(door: CarSession, cancel: Cancel, wait: Wait): Promise<Exclude<WakeState, 'opening'>> {
+  const started = Date.now();
+  while (Date.now() - started < OPENING_MS) {
+    if (cancel.cancelled) throw new StoppedFollowing();
+    await wait(1000);
+    try {
+      const state = await wake(door);
+      if (state !== 'opening') return state;
+    } catch (error) {
+      if (!(error instanceof LinkError)) throw error;
+    }
+  }
+  return 'busy';
+}
+
 /**
  * Returns a session with the worker once App Manager is open on the car.
- * The plugin opens it only when the car allows; otherwise the driver opens it.
+ * The plugin opens it only when the car allows; otherwise the driver opens it, within
+ * `byHandMs` (0: not waited for).
  */
 export async function reachManager(worker: CarSession, door: CarSession, onEvent: (e: OpeningEvent) => void,
-  cancel: Cancel, wait: Wait): Promise<CarSession> {
+  cancel: Cancel, wait: Wait, byHandMs = 5 * 60_000): Promise<CarSession> {
   if (await answers(worker)) return worker;
   onEvent({ kind: 'waking' });
   let state: WakeState | 'no-door';
@@ -70,12 +94,17 @@ export async function reachManager(worker: CarSession, door: CarSession, onEvent
     if (!(error instanceof LinkError)) throw error;
     state = 'no-door';
   }
-  if (state === 'open' || state === 'opening') {
+  if (state === 'opening') {
     onEvent({ kind: 'opening' });
+    state = await followWake(door, cancel, wait);
+  } else if (state === 'open') {
+    onEvent({ kind: 'opening' });
+  }
+  if (state === 'open') {
     if (await pollWorker(worker, cancel, wait, 1000, 20_000)) return worker;
     state = 'busy';
   }
   onEvent({ kind: 'by-hand', reason: state });
-  if (await pollWorker(worker, cancel, wait, 2000, 5 * 60_000)) return worker;
+  if (byHandMs > 0 && await pollWorker(worker, cancel, wait, 2000, byHandMs)) return worker;
   throw new LinkError('manager-closed');
 }

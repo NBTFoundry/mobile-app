@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 /** An application on a car: its one next step on top (download, install, update), and the
- * rest behind a few rows, each a page of its own (AppSections.tsx). */
+ * rest behind a few rows, each a page of its own (AppSections.tsx), then Uninstall. */
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
-import { install } from '../car/operations';
+import { install, uninstall } from '../car/operations';
 import { PERM } from '../protocol/permissions';
 import type { AppSection } from '../route';
-import { appItem, type AppItem } from '../store/appList';
+import { appItem, takesFiles, type AppItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
 import { listsNewest } from '../store/catalog';
 import { isDownloading, startDownload, useDownloads } from '../store/downloads';
@@ -17,6 +17,7 @@ import { AppIcon } from '../ui/AppIcon';
 import { Body, Button, IconTile, Panel, ProgressButton, Row, Strong, Title, formatSize } from '../ui/kit';
 import { Lottie } from '../ui/Lottie';
 import { t } from '../i18n';
+import { Dialog } from '../ui/Dialog';
 import { ActivityDialog } from './ActivityDialog';
 import { AppSectionScreen } from './AppSections';
 
@@ -35,6 +36,7 @@ export function AppScreen({ state, car, appId, section }: {
   const download = useDownloads()[appId];
   /** An install or update followed in a modal. */
   const [following, setFollowing] = useState<number>();
+  const [confirming, setConfirming] = useState(false);
   const [opened] = useState(() => Date.now());
   const item = appItem(appId, car, state.library, state.catalog, betas);
   if (section) return <AppSectionScreen state={state} car={car} item={item} section={section} />;
@@ -43,12 +45,22 @@ export function AppScreen({ state, car, appId, section }: {
   const installedApp = !!car && item.onCar && !manager;
   // A page on the phone, when a package of it on this phone declares one.
   const hasPage = installedApp && state.library.some(e => e.info.app === appId && (e.info.permissions ?? 0) & PERM.companion);
+  // Files, unless what the phone knows of the version on the car says it takes none.
+  const hasFiles = installedApp && takesFiles(item, state.library) !== false;
   const size = item.online?.files.reduce((sum, f) => sum + f.size, 0) ?? 0;
   const lead = leadOf(item);
   const send = () => {
     if (car && item.held) void install(car, item.held, setFollowing).then(() => state.reloadCars());
   };
   const open = (next: AppSection) => state.go({ app: appId, carId: car?.id, section: next });
+  // Confirmed on the car; Activity follows it.
+  const remove = async () => {
+    setConfirming(false);
+    if (!car) return;
+    state.go({ page: 'activity' });
+    await uninstall(car, appId);
+    await state.reloadCars();
+  };
 
   return <ScrollView contentContainerStyle={styles.page}>
     <View style={styles.hero}>
@@ -84,15 +96,23 @@ export function AppScreen({ state, car, appId, section }: {
     <View>
       {installedApp ? <>
         <Row icon={<IconTile name="sliders" />} title={t('app.settings')} detail={t('app.settingsDetail')} onPress={() => open('settings')} />
-        <Row icon={<IconTile name="folder" />} title={t('files.title')} detail={t('app.filesDetail')} onPress={() => open('files')} />
+        {hasFiles ? <Row icon={<IconTile name="folder" />} title={t('files.title')} detail={t('app.filesDetail')}
+          onPress={() => open('files')} /> : null}
       </> : null}
       {hasPage ? <Row icon={<IconTile name="phone" />} title={t('companion.title')} detail={t('companion.openDetail')}
         onPress={() => open('page')} /> : null}
+      {item.held || item.entry ? <Row icon={<IconTile name="refresh" />} title={t('versions.title')}
+        detail={t('versions.detail')} onPress={() => open('versions')} /> : null}
       {item.held || item.entry ? <Row icon={<IconTile name="info" />} title={t('app.about')} detail={t('app.aboutDetail')}
         onPress={() => open('about')} /> : null}
       {installedApp ? <Row icon={<IconTile name="help" />} title={t('app.help')} detail={t('app.helpDetail')}
         onPress={() => open('help')} /> : null}
     </View>
+    {installedApp ? <Button label={t('app.uninstall')} kind="danger" onPress={() => setConfirming(true)} /> : null}
+    {confirming ? <Dialog title={t('app.uninstallQuestion')} onClose={() => setConfirming(false)}>
+      <Body>{t('app.uninstallBody', { app: item.name })}</Body>
+      <Button label={t('app.requestUninstall')} kind="danger" onPress={() => void remove()} />
+    </Dialog> : null}
     {following !== undefined ? <ActivityDialog id={following} onClose={() => setFollowing(undefined)}
       note={manager ? t('app.managerFinish') : undefined} /> : null}
   </ScrollView>;

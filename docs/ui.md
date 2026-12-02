@@ -10,17 +10,18 @@ Without a paired car the app opens on Car, which pairs one.
 flowchart TD
   APPS["Apps<br/>updates · on the car · more to get"] --> APP["An application<br/>its next step: download, install, update"]
   APP --> SET["Settings<br/>values · Start with the car"]
-  APP --> FILES["Files<br/>list · add · delete"]
+  APP --> FILES["Files<br/>list · add · delete<br/>(an application that takes files)"]
   APP --> PAGE["Phone page<br/>(an application that has one)"]
-  APP --> ABOUT["About<br/>description · permissions · versions"]
-  APP --> HELP["Troubleshoot<br/>log · crash reports · uninstall"]
+  APP --> VER["Versions<br/>download · install · go back"]
+  APP --> ABOUT["About<br/>description · permissions · source"]
+  APP --> HELP["Troubleshoot<br/>log · crash reports"]
   CAR["Car<br/>link · NBT Manager · health · tools"] --> TOOL["Self test · Crash reports · Logs"]
   CAR --> KEYS["Developer keys"]
   CAR --> CARS["Your cars<br/>choose · pair another · rename · forget"]
   CAR --> PAIR["Pair a car<br/>scan the car's code · confirm digits"]
   MORE["More<br/>settings · this phone · About"] --> ACT["Activity<br/>every action and its result"]
   MORE --> DL["Downloads<br/>packages on this phone"]
-  MORE --> INST["Install NBT Manager on a car<br/>SSH over a Wi-Fi ENET adapter"]
+  MORE --> INST["Install NBT Manager on a car<br/>SSH over a Wi-Fi ENET adapter or the cable"]
 ```
 
 ## The screens
@@ -28,18 +29,36 @@ flowchart TD
 - **Apps** (`AppsScreen`, `store/appList.ts`): one list from the car, the downloads and the
   catalog. Each application appears once with its next step as a button: *Get* (download the
   newer release), *Install*, *Update*. Sections: updates (NBT Manager's too), on the car,
-  more to get (downloaded ones first). The row opens the application's page.
+  more to get (downloaded ones first; with betas off, a row counts the applications that have
+  only betas). The row opens the application's page.
 - **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
-  one panel for the next step. The rest is behind rows. Settings, files and the phone page
-  are read when their page opens.
+  one panel for the next step. The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page
+  are read when their page opens. Files shows unless the version on the car takes none
+  (capability `files`, from its package on the phone or the catalog's `uses`; unknown: shown).
+- **Settings** and a phone page's choices (`ChoiceField`, `fieldKind`): each in the field its
+  declared values call for: on and off a switch, a scale of numbers (after `off` at most) − and
+  +, up to four short values side by side, the others a list in a dialog.
+- **Versions** (`VersionsPanel`, `versionsOf`): the catalog's releases (the newest six, betas
+  when chosen, and the one the car runs), the package on the phone and the car's version,
+  newest first. A version is downloaded (it replaces the application's package on the phone:
+  Downloads keeps one, the last added), then installed. An older one is approved on the car
+  with "Install, even if older", then "Yes, install"; the application's data and files stay.
+  NBT Manager only goes forward: its older releases are listed, not offered.
 - **Car** (`CarScreen`, `CarToolScreen`): the link (a drawing that moves while it is made),
   when the applications were read, NBT Manager's version and update, then Health and Tools.
-  Self test and Crash reports show what was read last (`CarRecord.health`). The car's name
-  opens Your cars.
+  Self test and Crash reports show what was read last (`CarRecord.health`). Self test's
+  "Take part in the test" reads the car's three test pages every second, for five minutes at
+  most, and presses the button each shows (`car/selfTest.ts`): the driver then runs the test
+  on the car. The car's name opens Your cars.
 - **More** (`MoreScreen`, `AboutCard`): Settings (language, appearance, theme, betas,
-  analytics), When the app opens (connect to the car, off),
+  analytics, car crash reports), When the app opens (connect to the car, off),
   This phone (Activity, Downloads, Your cars, the installer), About (versions, the app's own
   update, links, Share details).
+- **Install NBT Manager on a car** (`InstallerScreen`): names the release it sends, the
+  library's. When the phone holds none, or the catalog lists a newer one, a panel offers to
+  download it; Install and Update wait for a release. Once connected, `CodingPanel` says
+  whether the head unit is coded for apps and offers Code for apps (a value off) or
+  Restore coding (the core's backup exists), each after a question.
 - **Activity bar** (`ActivityBar`): over the tabs while an action runs (its picture, a line
   for its progress) and after one failed, until Activity is opened.
 
@@ -64,23 +83,31 @@ flowchart TD
   the activity bar's line), the installer's steps.
 - Going online: the app's own update is looked for when the app opens or comes back to the
   front, with no switch. So is the catalog when the app opens, and when the user asks
-  (Apps › Check for new versions or a pull on the list). Analytics are on until turned off
-  in More › Settings ([updates.md](updates.md)). Nothing else goes online by itself.
+  (Apps › Check for new versions or a pull on the list). Analytics and scrubbed car crash
+  reports ([crash-upload.md](crash-upload.md)) are on until turned off in More › Settings
+  ([updates.md](updates.md)). Nothing else goes online by itself.
 - An app update that is downloaded shows a bar over the tabs (`UpdateBar`): Later, or Restart,
   which starts it now. Not while something runs with the car.
+- A newer build on Google Play than the one running (the catalog's `phone`, another runtime)
+  shows a bar over the tabs (`StoreBar`): Open store, or Dismiss, which hides it until a newer
+  build (`store/storeBuild.ts`).
 - The car: opening the app makes no connection. Reading its applications, an install, a
   setting or a tool page requests the network; Connect at start-up is the user's choice.
 - A package's details list its permissions as the car's review does: "Uses: …" and
   "Can: …" (`src/protocol/permissions.ts`).
 - The catalog (`https://nbtfoundry.github.io/catalog.json`) is kept; one read within a day
-  can say *Up to date* (`listsNewest`). Betas (pre-releases) show only when chosen. A
+  can say *Up to date* (`listsNewest`). Betas (pre-releases) are opt-in: off by default, and
+  turning them on asks first (`BetaOptIn`, from More or the Apps tab's row). A
   download is checked against the catalog's size and SHA-256 and lands in Downloads like a
   picked file; downloads run one at a time (`store/downloads.ts`).
 - Installs, removals, pairing and developer keys are approved on the car, never on the
   phone. NBT Manager releases use their own update flow; from 0.5.2 the car starts the new
   one at once.
 - Phone page (an installed application whose package declares `companion`): read every 2 s
-  while shown; a malformed widget is left out (`src/protocol/companion.ts`).
+  while shown; a malformed widget is left out (`src/protocol/companion.ts`). A list (bridge
+  1.11) shows the rows the application gave, "21–40 of 312", Previous and Next: the phone asks
+  for another window. After any tap the phone reads the page again after 0.3 s. A search
+  widget is a button that opens a Google search in the browser; nothing goes to the car.
 - A Wi-Fi code another app hands over (`nbtmanager://pair?wifi=…`) opens Pair a car with it;
   nothing starts until the user taps.
 - "What's new" (`src/whatsNew.ts`): once after an update that brings something, and again
@@ -99,3 +126,5 @@ serialized; late reads merge into the current record and never recreate a forgot
 pairing. Signed requests are queued; the car's network is held for 2 minutes after the app
 goes to the background and 5 minutes without an action. Preferences live in
 `preferences.json`; a default is not written.
+
+Crash reporting has a dedicated disclosure acknowledgment, independent of the general update-list revision. Fresh and existing installations see the explanation before automatic collection starts; More retains its separate opt-out switch and shows a storage error if saving fails.

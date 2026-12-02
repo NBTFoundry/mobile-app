@@ -3,11 +3,14 @@
  * shared as a text file. */
 import { File, Paths } from 'expo-file-system';
 import { readSelfTest } from '../protocol/actions';
-import { sortedRows, type SelfTestReport, type SelfTestRow } from '../protocol/selfTest';
+import { MANAGER_PAGE, SELF_TEST_APPS, SELF_TEST_BUTTON, SELF_TEST_START, selfTestState, sortedRows,
+  wantsAnswer, type SelfTestReport, type SelfTestRow, type SelfTestState } from '../protocol/selfTest';
+import { CarError } from '../protocol/session';
 import type { CarRecord } from '../store/cars';
 import { formatDateTime, t, type Key } from '../i18n';
+import { readManager, refreshCompanion, sendTap, tapCompanion } from './companion';
 import { describeError } from './messages';
-import { act, anyListener, onCarNetwork } from './operations';
+import { act, anyListener, onCarNetwork, openManager } from './operations';
 
 export type SelfTestRead = { report: SelfTestReport } | { unsupported: true } | { problem: string };
 
@@ -21,8 +24,64 @@ const CHECKS: Record<string, Key> = {
   bridge: 'selfTest.check.bridge',
   screen: 'selfTest.check.screen', sound: 'selfTest.check.sound', status: 'selfTest.check.status',
   cardata: 'selfTest.check.cardata', diag: 'selfTest.check.diag', phone: 'selfTest.check.phone',
-  controller: 'selfTest.check.controller',
+  controller: 'selfTest.check.controller', touch: 'selfTest.check.touch',
+  plugin: 'selfTest.check.plugin', shim: 'selfTest.check.shim', crash: 'selfTest.check.crash',
+  denied: 'selfTest.check.denied',
+  policy: 'selfTest.check.policy', obd: 'selfTest.check.obd', codes: 'selfTest.check.codes',
+  units: 'selfTest.check.units', swipe: 'selfTest.check.swipe',
 };
+
+/** How often the panel asks the car whether a self test runs. */
+export const SELF_TEST_STATE_MS = 3000;
+
+/** `closed`: App Manager is not open on the car; `unsupported`: a manager without the page
+ * (the panel then offers "Take part in the test" as before). */
+export type SelfTestWatch = { state: SelfTestState } | { closed: true } | { unsupported: true } | { problem: string };
+
+/** Whether a self test runs on the car, without an activity entry. */
+export function readSelfTestState(car: CarRecord): Promise<SelfTestWatch> {
+  return readManager(car).then((page): SelfTestWatch => {
+    if (!page) return { unsupported: true };
+    const state = selfTestState(page);
+    return state ? { state } : { closed: true };
+  }, error => ({ problem: describeError(error) }));
+}
+
+/** Asks App Manager to start the self test, first asking the car to open it when it is
+ * closed; its problem, or undefined once the car has taken it. */
+export async function startSelfTest(car: CarRecord): Promise<string | undefined> {
+  const tap = () => sendTap(car, MANAGER_PAGE, SELF_TEST_START, '').then(() => undefined, (error: unknown) => {
+    if (error instanceof CarError && error.status === 409) return error.code === 'manager-closed' ? 'closed' : t('selfTest.busy');
+    return describeError(error);
+  });
+  const first = await tap();
+  if (first !== 'closed') return first;
+  try {
+    if (!(await onCarNetwork(car, () => openManager(car)))) return t('selfTest.openManager');
+  } catch (error) {
+    return describeError(error);
+  }
+  const again = await tap();
+  return again === 'closed' ? t('selfTest.openManager') : again;
+}
+
+/** Taking part: how often the pages are read, and for how long at most. */
+export const SELF_TEST_WATCH_MS = 1000;
+export const SELF_TEST_WATCH_MAX_MS = 5 * 60 * 1000;
+
+/** One round of taking part in a self test the driver started: reads the page of each test
+ * application not answered yet and presses its button when it shows one. The applications
+ * answered in this round. */
+export async function answerSelfTestPages(car: CarRecord, answered: ReadonlySet<string>): Promise<string[]> {
+  const now: string[] = [];
+  for (const app of SELF_TEST_APPS) {
+    if (answered.has(app)) continue;
+    const result = await refreshCompanion(car, app);
+    if ('page' in result && wantsAnswer(result.page) &&
+      (await tapCompanion(car, app, SELF_TEST_BUTTON, '')) === undefined) now.push(app);
+  }
+  return now;
+}
 
 /** "Module: controller"; a group or check this app does not know keeps the car's name. */
 export function rowTitle(row: SelfTestRow): string {

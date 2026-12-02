@@ -1,0 +1,17 @@
+NBT Manager crash report
+Application: snes9x
+Version: 1.63.5
+Sequence: 1063005
+Report: 7
+Time: 2026-11-29 10:20:30
+Started: autostart
+Process: 9912
+Ran: 4.2 s
+Ended: stopped: no heartbeat ('R' on fd 3) for 3 s
+NBT Manager: 0.5.5 (sequence 5005)
+Scrubbed: 3 (phone app 0.4.0)
+
+Its output and its host's notes, the end of this run:
+[... omitted ...]
+[snes9x] FATAL sig=6 code=0 addr=0x0 pc=0x08011220 stage=run
+[snes9x] pc in /lib/libc.so.3+0x1234 (abort+0x10)

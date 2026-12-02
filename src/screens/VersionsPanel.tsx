@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MPL-2.0
+/** An application's versions: the catalog's, the one on this phone and the car's, newest first.
+ * Any of them can be downloaded and installed; an older one only replaces the car's after the
+ * driver chooses "Install, even if older" on the car (NBT Manager itself only goes forward). */
+import { useState } from 'react';
+import { View } from 'react-native';
+import type { AppState } from '../App';
+import { install } from '../car/operations';
+import { compareU64 } from '../protocol/bytes';
+import { versionsOf, type AppItem, type VersionItem } from '../store/appList';
+import type { CarRecord } from '../store/cars';
+import { isDownloading, startDownload, useDownloads } from '../store/downloads';
+import { useBetas } from '../store/preferences';
+import { Body, Button, ProgressButton, Row, formatSize } from '../ui/kit';
+import { Dialog } from '../ui/Dialog';
+import { PackageAbout } from '../ui/PackageAbout';
+import { formatDate, t } from '../i18n';
+import { ActivityDialog } from './ActivityDialog';
+
+const sizeOf = (v: VersionItem) => v.release?.files.reduce((sum, f) => sum + f.size, 0) ?? v.held?.size;
+
+function detailOf(v: VersionItem): string {
+  const size = sizeOf(v);
+  return [v.release?.prerelease ? t('store.beta') : undefined, v.release?.date ? formatDate(v.release.date) : undefined,
+    size ? formatSize(size) : undefined].filter(Boolean).join(' · ');
+}
+
+/** One version: what it brings, and its next step (download, then install). */
+function VersionDialog({ car, item, v, onInstall, onClose }: {
+  car?: CarRecord; item: AppItem; v: VersionItem; onInstall: (held: NonNullable<VersionItem['held']>) => void;
+  onClose: () => void;
+}) {
+  const download = useDownloads()[item.id];
+  const manager = item.id === 'manager';
+  const older = !!item.installed && compareU64(v.sequence, item.installed.sequence) < 0;
+  const info = v.held?.info ?? v.release;
+  const replaced = item.held && item.held !== v.held ? item.held.info.version : undefined;
+  return <Dialog title={`${item.name} ${v.version}`} onClose={onClose}>
+    {info ? <PackageAbout info={info} summary={item.entry?.summary} notes={v.release?.notes} /> : null}
+    {older ? <Body>{manager ? t('versions.managerOlder') : t('versions.older', { version: item.installed!.version })}</Body> : null}
+    {older && manager ? null : v.held ? (car
+      ? <Button label={t(older ? 'versions.goBack' : item.onCar ? 'app.updateTo' : 'app.installVersion', { version: v.version })}
+        onPress={() => onInstall(v.held!)} />
+      : <Body>{t('app.pairToInstall')}</Body>)
+      : v.release && item.entry ? <>
+        {isDownloading(download)
+          ? <ProgressButton value={download.fraction} label={t('store.downloading', { percent: Math.floor(download.fraction * 100) })} />
+          : <Button label={t('store.download', { size: formatSize(sizeOf(v) ?? 0) })}
+            onPress={() => startDownload(item.entry!, v.release!)} />}
+        {download && !isDownloading(download) ? <Body>{download.problem}</Body> : null}
+        {replaced ? <Body muted>{t('versions.replaces', { version: replaced })}</Body> : null}
+      </> : null}
+  </Dialog>;
+}
+
+export function VersionsPanel({ state, car, item }: { state: AppState; car?: CarRecord; item: AppItem }) {
+  const betas = useBetas();
+  const [chosen, setChosen] = useState<string>();
+  /** An install followed in a modal, and whether it goes back to an older version. */
+  const [following, setFollowing] = useState<{ id: number; older: boolean }>();
+  const versions = versionsOf(item, state.library, betas);
+  const manager = item.id === 'manager';
+  const picked = versions.find(v => v.sequence === chosen);
+  const send = (held: NonNullable<VersionItem['held']>) => {
+    if (!car) return;
+    const older = !!item.installed && compareU64(held.info.sequence, item.installed.sequence) < 0;
+    setChosen(undefined);
+    void install(car, held, id => setFollowing({ id, older })).then(() => state.reloadCars());
+  };
+  return <>
+    <Body muted>{t(manager ? 'versions.introManager' : 'versions.intro')}</Body>
+    {versions.length ? <View>{versions.map(v => <Row key={v.sequence} title={v.version} detail={detailOf(v) || undefined}
+      tag={v.installed ? t('app.tagInstalled') : v.held ? t('apps.onPhone') : undefined}
+      onPress={v.installed ? undefined : () => setChosen(v.sequence)} />)}</View>
+      : <Body muted>{t('versions.none')}</Body>}
+    {picked ? <VersionDialog car={car} item={item} v={picked} onInstall={send}
+      onClose={() => setChosen(undefined)} /> : null}
+    {following ? <ActivityDialog id={following.id} onClose={() => setFollowing(undefined)}
+      hint={following.older ? t('versions.onCar') : undefined}
+      note={manager ? t('app.managerFinish') : undefined} /> : null}
+  </>;
+}

@@ -29,6 +29,15 @@ export function useConnection(): Connection {
   return useSyncExternalStore(subscribe, currentConnection);
 }
 
+/** Notifies `listener` whenever the car's network state changes. */
+export function subscribeConnection(listener: (connection: Connection) => void): () => void {
+  const wrapped = () => listener(current);
+  listeners.add(wrapped);
+  return () => {
+    listeners.delete(wrapped);
+  };
+}
+
 // Android may drop the network without the app asking: say so.
 CarLink.addListener('onNetwork', event => {
   if (event.state === 'connected') {

@@ -7,7 +7,7 @@ export type Tab = 'apps' | 'car' | 'more';
 /** A page over the tabs, with a Back button. */
 export type Page = 'pairing' | 'installer' | 'cars' | 'licenses' | 'keys' | 'activity' | 'downloads';
 /** What an application's page opens. */
-export type AppSection = 'settings' | 'files' | 'page' | 'about' | 'help';
+export type AppSection = 'settings' | 'files' | 'page' | 'versions' | 'about' | 'help';
 /** What the Car tab opens. */
 export type CarTool = 'selfTest' | 'crashes' | 'logs';
 
