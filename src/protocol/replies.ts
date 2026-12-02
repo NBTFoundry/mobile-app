@@ -131,6 +131,12 @@ export function managerReads(manager: CarManager | null | undefined, format: str
   return false;
 }
 
+/** The first NBT Manager release that reads each newer format (see `managerReads`). */
+const FIRST_READER = new Map([['NBTMGR2', '0.20.1'], ['NBTRLS4', '0.20.1']]);
+/** The NBT Manager version a file of `format` needs; undefined when this phone does not know it. */
+export const managerReading = (format: string | undefined): string | undefined =>
+  (format === undefined ? undefined : FIRST_READER.get(format));
+
 /** The theme the car's screen shows: its make, or the one chosen in its Settings
  * (PROTOCOL.md, "Manager settings"). */
 export const CAR_THEMES = ['bmw', 'mini', 'supra'] as const;

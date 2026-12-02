@@ -99,12 +99,16 @@ export function IconTile({ name, small }: { name: IconName; small?: boolean }) {
   return <View style={[styles.tile, small && styles.tileSmall]}><Icon name={name} size={small ? 18 : 20} /></View>;
 }
 
-/** A small button at the end of a row: the row's next step. */
-export function Pill({ label, onPress, filled, disabled }: { label: string; onPress: () => void; filled?: boolean; disabled?: boolean }) {
+/** A small button at the end of a row: the row's next step. `dim`: greyed, but a press still
+ * says why the step cannot be taken yet. */
+export function Pill({ label, onPress, filled, disabled, dim }: {
+  label: string; onPress: () => void; filled?: boolean; disabled?: boolean; dim?: boolean;
+}) {
   const styles = useStyles(makeStyles);
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={10}
-      style={({ pressed }) => [styles.pill, filled && styles.pillFilled, disabled && styles.disabled, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || dim }} disabled={disabled}
+      onPress={onPress} hitSlop={10}
+      style={({ pressed }) => [styles.pill, filled && styles.pillFilled, (disabled || dim) && styles.disabled, pressed && styles.pressed]}>
       <Text style={[styles.pillText, filled && styles.primaryText]}>{label}</Text>
     </Pressable>
   );

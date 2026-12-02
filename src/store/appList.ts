@@ -29,6 +29,9 @@ export type AppItem = {
   step: Step;
   /** The version `step` leads to. */
   target?: string;
+  /** The newest catalog release, newer than all of the above, that the car's NBT Manager cannot
+   * read (a newer package format): shown greyed, waiting for NBT Manager's update. */
+  needs?: CatalogRelease;
 };
 
 /** `betaOnly`: catalog applications left out because they have only betas and betas are off. */
@@ -44,7 +47,8 @@ export function appItem(id: string, car: CarRecord | undefined, library: Library
   const manager = id === 'manager';
   const entry = catalog?.apps.find(a => a.id === id);
   // The newest release the car reads: an older manager is offered its own update first.
-  const offered = entry && releaseFor(entry, betas, carReads(car));
+  const reads = carReads(car);
+  const offered = entry && releaseFor(entry, betas, reads);
   const installed = manager ? car?.manager ?? undefined : car?.apps?.find(a => a.id === id);
   const onCar = !!car && (manager || !!installed);
   const held = newestFor(library, id);
@@ -53,7 +57,11 @@ export function appItem(id: string, car: CarRecord | undefined, library: Library
     ? offered : undefined;
   const send = held && newer(held.info.sequence, installed?.sequence);
   const step: Step = online ? 'get' : !car || !send ? 'none' : onCar ? 'update' : 'install';
-  return { id, entry, installed, onCar, held, online, step, name: entry?.name ?? appLabel(id),
+  // NBT Manager's own newer formats come through its stepping-stone releases instead.
+  const newest = entry && !manager ? releaseFor(entry, betas) : undefined;
+  const needs = newest && !reads(newest.files[0]?.format)
+    && [offered?.sequence, installed?.sequence, held?.info.sequence].every(s => newer(newest.sequence, s)) ? newest : undefined;
+  return { id, entry, installed, onCar, held, online, step, needs, name: entry?.name ?? appLabel(id),
     target: step === 'get' ? online?.version : step === 'none' ? undefined : held?.info.version };
 }
 
@@ -64,12 +72,13 @@ export function appList(car: CarRecord | undefined, library: LibraryEntry[], cat
     'manager',
     ...(car?.apps ?? []).map(a => a.id),
     ...library.map(e => e.info.app),
-    ...(catalog?.apps ?? []).filter(a => releaseFor(a, betas, carReads(car))).map(a => a.id),
+    // Releases the car cannot read yet show too, greyed (`needs`).
+    ...(catalog?.apps ?? []).filter(a => releaseFor(a, betas)).map(a => a.id),
   ])];
   const list: AppList = { updates: [], onCar: [], more: [],
     betaOnly: (catalog?.apps ?? []).filter(a => !ids.includes(a.id) && releaseFor(a, true)).length };
   for (const item of ids.map(id => appItem(id, car, library, catalog, betas))) {
-    if (item.onCar && item.step !== 'none') list.updates.push(item);
+    if (item.onCar && (item.step !== 'none' || item.needs)) list.updates.push(item);
     // NBT Manager is the car's own: it shows here only with an update, else on the Car tab.
     else if (item.id === 'manager') continue;
     else if (item.onCar) list.onCar.push(item);

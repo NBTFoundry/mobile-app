@@ -20,6 +20,7 @@ import { t } from '../i18n';
 import { Dialog } from '../ui/Dialog';
 import { ActivityDialog } from './ActivityDialog';
 import { AppSectionScreen } from './AppSections';
+import { NeedsManager } from './NeedsManager';
 
 /** What the step brings, in two lines: what is new in that release, else what the application is. */
 function leadOf(item: AppItem): string | undefined {
@@ -83,6 +84,9 @@ export function AppScreen({ state, car, appId, section }: {
         {lead ? <Body lines={2} muted>{lead}</Body> : null}</View>
       <Button label={t(item.step === 'update' ? 'app.updateTo' : 'app.installVersion', { version: item.held.info.version })}
         onPress={send} />
+    </Panel> : item.step === 'none' && item.needs ? <Panel>
+      <Strong>{t('app.online', { version: item.needs.version })}</Strong>
+      <NeedsManager state={state} name={item.name} version={item.needs.version} format={item.needs.files[0]?.format} />
     </Panel> : !car ? <Panel>
       {lead ? <Body lines={3} muted>{lead}</Body> : null}
       <Body>{t('app.pairToInstall')}</Body>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createHash } from 'node:crypto';
-import { managerReads, parseApps, parseAutostart, parseCrashes, parseManager, parsePair, parseSettings, parseStatus, parseTheme, parseWake, errorCode } from '../src/protocol/replies';
+import { managerReading, managerReads, parseApps, parseAutostart, parseCrashes, parseManager, parsePair, parseSettings, parseStatus, parseTheme, parseWake, errorCode } from '../src/protocol/replies';
 import { parseWifiCode } from '../src/protocol/wifiCode';
 import { fileFormat, parsePackageHead } from '../src/protocol/packageHeader';
 
@@ -230,6 +230,9 @@ describe('parseManager', () => {
     expect(['NBTRLS2', 'NBTRLS3', 'NBTMGR1', 'NBTMGR2'].map(f => managerReads(null, f))).toEqual([true, false, true, false]);
     expect(managerReads(undefined, 'NBTMGR2')).toBe(true);
     expect(managerReads(v3, undefined)).toBe(true);
+    // The NBT Manager a newer format needs; unknown names (from the catalog) give nothing.
+    expect(['NBTMGR2', 'NBTRLS4', 'NBTMGR9', 'constructor', undefined].map(managerReading))
+      .toEqual(['0.20.1', '0.20.1', undefined, undefined, undefined]);
   });
 });
 

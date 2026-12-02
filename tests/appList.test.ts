@@ -57,6 +57,30 @@ it('offers the newest release the car\'s NBT Manager reads', () => {
   expect(appItem('doom', undefined, [], catalog(doom), false)).toMatchObject({ target: '1.0.24' });
 });
 
+it('shows a release the car cannot read yet, waiting for NBT Manager', () => {
+  const diag = online('diag', 'Diagnostics', ['0.5.1', '5001', true, undefined, 'NBTMGR1'], ['0.6.0', '6000', true, undefined, 'NBTMGR2']);
+  const old = car([['diag', '0.5.1', '5001']], ['0.19.2', '19002']);
+  // The car runs the newest it reads: nothing to do, the newer one waits.
+  const item = appItem('diag', old, [], catalog(diag), true);
+  expect(item).toMatchObject({ step: 'none', needs: { version: '0.6.0' } });
+  // It counts among the updates, so the greyed step shows.
+  expect(appList(old, [], catalog(diag), true).updates.map(i => i.id)).toEqual(['diag']);
+  // An older car offers the newest it reads, and still names the one waiting.
+  const older = car([['diag', '0.5.0', '5000']], ['0.19.2', '19002']);
+  expect(appItem('diag', older, [], catalog(diag), true)).toMatchObject({ step: 'get', target: '0.5.1', needs: { version: '0.6.0' } });
+  // An application with only releases the car cannot read shows among the rest, greyed.
+  const only = online('gauges', 'Gauges', ['0.7.0', '7000', true, undefined, 'NBTMGR2']);
+  expect(appList(old, [], catalog(only), true).more.map(i => [i.id, i.step, i.needs?.version])).toEqual([['gauges', 'none', '0.7.0']]);
+  // A manager that reads it: nothing waits.
+  const newer = { ...old, manager: { version: '0.20.1', sequence: '20001', formats: [3, 4], packages: [1, 2] } };
+  expect(appItem('diag', newer, [], catalog(diag), true)).toMatchObject({ step: 'get', target: '0.6.0', needs: undefined });
+  // Betas off: the beta does not wait either.
+  expect(appItem('diag', old, [], catalog(diag), false).needs).toBeUndefined();
+  // NBT Manager's own newer formats come through its stepping stone, never greyed.
+  const manager = online('manager', 'NBT Manager', ['0.20.1', '20001', true, undefined, 'NBTRLS4']);
+  expect(appItem('manager', old, [], catalog(manager), true).needs).toBeUndefined();
+});
+
 it('offers betas only when chosen', () => {
   const pcsx = online('pcsx', 'PCSX', ['0.1.1', '5'], ['0.2.0-beta', '6', true]);
   expect(appItem('pcsx', car([]), [], catalog(pcsx), false)).toMatchObject({ step: 'get', target: '0.1.1' });
