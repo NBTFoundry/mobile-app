@@ -63,10 +63,10 @@ moves when the installer core changed (its commit). A new NBT Manager release
 needs nothing here: no pin, build or update, since the app downloads the
 catalog's release and the core checks it against `eas/manager-public.pem`.
 Testers and production are the user's, in Play Console.
-Once Play serves a new build, list it in the catalog: `phone` in
-`../NBTFoundry.github.io/apps.json` (version, version code, runtime:
-`docs/updates.md`, "New store builds"), commit and push there; phones on older
-builds then offer to open the store.
+The catalog lists a new Play build by itself (`phone`, from Google Play and
+Expo, 12 hours after Play first shows it: `docs/updates.md`, "New store
+builds"); phones on older builds then offer to open the store. Nothing to do,
+unless its Pages run logs "Google Play not read".
 
 ## Updates between store builds
 
