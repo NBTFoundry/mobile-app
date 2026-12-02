@@ -41,6 +41,25 @@ describe('installer state', () => {
     expect(logText(state, false)).toContain('Install failed.');
   });
 
+  it('keeps the coding read after Connect and each change, and forgets it on disconnect', () => {
+    let state = run(started(initialState()), [
+      { type: 'connected' }, { type: 'target', ok: true },
+      { type: 'coding', known: true, coded: false, codable: true, restorable: false },
+    ]);
+    expect(state.coding).toEqual({ known: true, coded: false, codable: true, restorable: false });
+    state = run(working(state), [
+      { type: 'coding', known: true, coded: true, codable: false, restorable: true },
+      { type: 'restartNeeded' },
+      { type: 'toolFinished', ok: true, text: 'Coded for apps.' },
+    ]);
+    expect(state.coding?.coded && state.coding.restorable).toBe(true);
+    expect(state.restart && !state.busy).toBe(true);
+    state = run(state, [{ type: 'finished', text: 'Disconnected.' }]);
+    expect(state.coding).toBeUndefined();
+    expect(started(run(initialState(), [{ type: 'coding', known: false, coded: false, codable: false, restorable: false }])).coding)
+      .toBeUndefined();
+  });
+
   it('keeps diagnostic detail out of the plain log', () => {
     const state = run(initialState(), [
       { type: 'detail', text: 'Host key ssh-rsa SHA256:abc accepted without verification.' },

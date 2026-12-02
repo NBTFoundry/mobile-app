@@ -19,6 +19,7 @@ import { overall } from '../installer/state';
 import { fetchCatalog } from '../store/catalog';
 import { isDownloading, startDownload, useDownloads } from '../store/downloads';
 import { useBetas } from '../store/preferences';
+import { CodingPanel } from '../installer/CodingPanel';
 import { FetchedLogs, LogPanel } from '../installer/LogPanel';
 import { ToolsPanel } from '../installer/ToolsPanel';
 import { Body, Busy, Button, Label, Panel, Progress, ProgressButton, Strong, Title, formatSize, useColors, useStyles } from '../ui/kit';
@@ -136,6 +137,7 @@ export function InstallerScreen({ app }: { app: AppState }) {
           {!state.restart ? <Button label={t('installer.restartAsk')} kind="plain" disabled={!ready} onPress={askRestart} /> : null}
         </View>
       ) : null}
+      {state.connected && state.target && state.coding ? <CodingPanel coding={state.coding} ready={ready} /> : null}
       {state.connected && state.target
         ? <ToolsPanel ready={ready} testApp={built.testApp} example={built.controllerExample} />
         : null}

@@ -56,7 +56,9 @@ flowchart TD
   update, links, Share details).
 - **Install NBT Manager on a car** (`InstallerScreen`): names the release it sends, the
   library's. When the phone holds none, or the catalog lists a newer one, a panel offers to
-  download it; Install and Update wait for a release.
+  download it; Install and Update wait for a release. Once connected, `CodingPanel` says
+  whether the head unit is coded for apps and offers Code for apps (a value off) or
+  Restore coding (the core's backup exists), each after a question.
 - **Activity bar** (`ActivityBar`): over the tabs while an action runs (its picture, a line
   for its progress) and after one failed, until Activity is opened.
 

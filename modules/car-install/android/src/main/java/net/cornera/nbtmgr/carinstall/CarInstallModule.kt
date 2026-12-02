@@ -140,6 +140,8 @@ class CarInstallModule : Module() {
         "restartIdrive" -> Tool.RestartIdrive
         "shimOn" -> Tool.Shim(true)
         "shimOff" -> Tool.Shim(false)
+        "codeForApps" -> Tool.CodeForApps
+        "restoreCoding" -> Tool.RestoreCoding
         else -> throw fail("invalid")
       }
       current()?.tool(tool) ?: false
@@ -181,6 +183,10 @@ class CarInstallModule : Module() {
     is InstallerEvent.InstallFinished -> mapOf("type" to "installFinished", "ok" to event.ok)
     is InstallerEvent.UpdateFinished -> mapOf("type" to "updateFinished", "ok" to event.ok)
     is InstallerEvent.RestartNeeded -> mapOf("type" to "restartNeeded")
+    is InstallerEvent.Coding -> mapOf(
+      "type" to "coding", "known" to event.known, "coded" to event.coded,
+      "codable" to event.codable, "restorable" to event.restorable,
+    )
     is InstallerEvent.ToolFinished -> mapOf("type" to "toolFinished", "ok" to event.ok, "text" to event.message)
     is InstallerEvent.LogFetched ->
       if (event.system) saveLog("system", "slog", "log", event.data) else saveLog("debug", "debug", "log", event.data)

@@ -13,16 +13,22 @@ export type InstallerEvent =
   | { type: 'installFinished'; ok: boolean }
   | { type: 'updateFinished'; ok: boolean }
   | { type: 'restartNeeded' }
+  | { type: 'coding' } & Coding
   | { type: 'toolFinished'; ok: boolean; text: string }
   | { type: 'log'; kind: LogKind; uri: string | null; size: number }
   | { type: 'finished'; text: string };
+
+/** The head unit's coding for apps, after Connect and each coding change: `known` false when it
+ * could not be read; `codable` offers Code for apps, `restorable` Restore coding. */
+export type Coding = { known: boolean; coded: boolean; codable: boolean; restorable: boolean };
 
 /** The manager's debug log, the head unit's system log, or "Collect everything". */
 export type LogKind = 'debug' | 'system' | 'collection';
 
 export type InstallTool =
   | 'logOn' | 'logOff' | 'fetchLog' | 'fetchSystemLog' | 'collectAll' | 'provisionTestApp'
-  | 'writeConfig' | 'removeConfig' | 'removeAll' | 'restartIdrive' | 'shimOn' | 'shimOff';
+  | 'writeConfig' | 'removeConfig' | 'removeAll' | 'restartIdrive' | 'shimOn' | 'shimOff'
+  | 'codeForApps' | 'restoreCoding';
 
 export type ConnectSettings = { host: string; port: number; user: string; password: string; gateway: string | null };
 
