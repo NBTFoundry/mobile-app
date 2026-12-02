@@ -29,7 +29,8 @@ flowchart TD
 - **Apps** (`AppsScreen`, `store/appList.ts`): one list from the car, the downloads and the
   catalog. Each application appears once with its next step as a button: *Get* (download the
   newer release), *Install*, *Update*. Sections: updates (NBT Manager's too), on the car,
-  more to get (downloaded ones first). The row opens the application's page.
+  more to get (downloaded ones first; with betas off, a row counts the applications that have
+  only betas). The row opens the application's page.
 - **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
   one panel for the next step. The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page
   are read when their page opens. Files shows unless the version on the car takes none
@@ -93,7 +94,8 @@ flowchart TD
 - A package's details list its permissions as the car's review does: "Uses: …" and
   "Can: …" (`src/protocol/permissions.ts`).
 - The catalog (`https://nbtfoundry.github.io/catalog.json`) is kept; one read within a day
-  can say *Up to date* (`listsNewest`). Betas (pre-releases) show only when chosen. A
+  can say *Up to date* (`listsNewest`). Betas (pre-releases) are opt-in: off by default, and
+  turning them on asks first (`BetaOptIn`, from More or the Apps tab's row). A
   download is checked against the catalog's size and SHA-256 and lands in Downloads like a
   picked file; downloads run one at a time (`store/downloads.ts`).
 - Installs, removals, pairing and developer keys are approved on the car, never on the

@@ -14,10 +14,11 @@ import { fetchCatalog } from '../store/catalog';
 import { isDownloading, startDownload, useDownloads, type DownloadState } from '../store/downloads';
 import { useBetas } from '../store/preferences';
 import { AppIcon } from '../ui/AppIcon';
-import { Body, Button, Heading, Label, Panel, Pill, Progress, Row, Title, useColors, useStyles } from '../ui/kit';
+import { Body, Button, Heading, IconTile, Label, Panel, Pill, Progress, Row, Title, useColors, useStyles } from '../ui/kit';
 import { LinkDot, Skeleton, type LinkState } from '../ui/motion';
 import { formatWhen, t, tn } from '../i18n';
 import { ActivityDialog } from './ActivityDialog';
+import { BetaOptIn } from './BetaOptIn';
 
 function detailOf(item: AppItem, download: DownloadState | undefined): string | undefined {
   if (isDownloading(download)) return t('store.downloading', { percent: Math.floor(download.fraction * 100) });
@@ -41,6 +42,7 @@ export function AppsScreen({ state }: { state: AppState }) {
   const [problem, setProblem] = useState<string>();
   /** An install or update followed in a modal. */
   const [following, setFollowing] = useState<number>();
+  const [askingBetas, setAskingBetas] = useState(false);
   const ours = !!car && (!!car.desk || connection.carId === car.id);
   const link: LinkState = !car ? 'off' : car.desk || (ours && connection.state === 'connected') ? 'on'
     : ours && connection.state === 'joining' ? 'busy' : 'off';
@@ -112,9 +114,11 @@ export function AppsScreen({ state }: { state: AppState }) {
             : list.onCar.length ? list.onCar.map(row)
               : list.updates.some(item => item.id !== 'manager') ? null : <Body muted>{t('car.noApps')}</Body>}
       </View> : null}
-      {list.more.length ? <View>
+      {list.more.length || list.betaOnly ? <View>
         <Label>{t('apps.more')}</Label>
         {list.more.map(row)}
+        {list.betaOnly ? <Row icon={<IconTile name="flask" />} title={tn('betas.hidden', list.betaOnly)}
+          detail={t('betas.hiddenDetail')} onPress={() => setAskingBetas(true)} /> : null}
       </View> : null}
       {catalog ? <View style={styles.footer}>
         <Body muted>{t('apps.checked', { time: formatWhen(catalog.fetchedAt) })}</Body>
@@ -126,6 +130,7 @@ export function AppsScreen({ state }: { state: AppState }) {
       </Panel>}
       {problem ? <Body>{problem}</Body> : null}
       {following !== undefined ? <ActivityDialog id={following} onClose={() => setFollowing(undefined)} /> : null}
+      {askingBetas ? <BetaOptIn onClose={() => setAskingBetas(false)} /> : null}
     </ScrollView>
   );
 }

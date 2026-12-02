@@ -30,7 +30,8 @@ export type AppItem = {
   target?: string;
 };
 
-export type AppList = { updates: AppItem[]; onCar: AppItem[]; more: AppItem[] };
+/** `betaOnly`: catalog applications left out because they have only betas and betas are off. */
+export type AppList = { updates: AppItem[]; onCar: AppItem[]; more: AppItem[]; betaOnly: number };
 
 const newer = (a: string, b: string | undefined) => b === undefined || compareU64(a, b) > 0;
 
@@ -60,7 +61,8 @@ export function appList(car: CarRecord | undefined, library: LibraryEntry[], cat
     ...library.map(e => e.info.app),
     ...(catalog?.apps ?? []).filter(a => releaseFor(a, betas)).map(a => a.id),
   ])];
-  const list: AppList = { updates: [], onCar: [], more: [] };
+  const list: AppList = { updates: [], onCar: [], more: [],
+    betaOnly: (catalog?.apps ?? []).filter(a => !ids.includes(a.id) && releaseFor(a, true)).length };
   for (const item of ids.map(id => appItem(id, car, library, catalog, betas))) {
     if (item.onCar && item.step !== 'none') list.updates.push(item);
     // NBT Manager is the car's own: it shows here only with an update, else on the Car tab.

@@ -47,6 +47,16 @@ it('offers betas only when chosen', () => {
   expect(appItem('pcsx', car([]), [], catalog(pcsx), true)).toMatchObject({ step: 'get', target: '0.2.0-beta' });
 });
 
+it('counts the applications left out for having only betas while betas are off', () => {
+  const apps = catalog(online('doom', 'Doom', ['1.0.24', '24']), online('pcsx', 'PCSX', ['0.2.0', '6', true]),
+    online('gauges', 'Gauges', ['0.6.2', '62', true]), online('fbneo', 'FBNeo', ['0.2.2', '22', true]));
+  const off = appList(car([['gauges', '0.6.1', '61']]), [held('fbneo', '0.2.1', '21')], apps, false);
+  // Gauges is on the car and FBNeo on the phone: only PCSX is out of sight.
+  expect([off.more.map(i => i.id), off.betaOnly]).toEqual([['fbneo', 'doom'], 1]);
+  const on = appList(car([['gauges', '0.6.1', '61']]), [held('fbneo', '0.2.1', '21')], apps, true);
+  expect([on.more.map(i => i.id), on.betaOnly]).toEqual([['fbneo', 'doom', 'pcsx'], 0]);
+});
+
 it('installs what is downloaded and not on the car; without a car there is only the download', () => {
   const lib = [held('gauges', '0.2.0', '9')];
   expect(appItem('gauges', car([]), lib, undefined, false)).toMatchObject({ onCar: false, step: 'install', target: '0.2.0' });
