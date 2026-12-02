@@ -28,13 +28,15 @@ class ConnectSettings : Record {
   @Field val user: String = ""
   @Field val password: String = ""
   @Field val gateway: String? = null
+  @Field val networkOrder: List<String>? = null
+  @Field val ethernetInterfacePrefixes: List<String>? = null
 }
 
 /**
  * Installs NBT Manager from the phone, over a Wi-Fi ENET adapter: the Rust
  * installer core (NBTFoundry/installer: mobile/) through its
  * UniFFI binding. One session at a time; its events reach JavaScript as
- * "onEvent". Errors are fixed codes; nothing here logs.
+ * "onEvent". Errors are fixed codes.
  */
 class CarInstallModule : Module() {
   private val lock = Any()
@@ -91,7 +93,9 @@ class CarInstallModule : Module() {
       if (current() != null) throw fail("busy")
       if (s.port !in 1..65535) throw fail("invalid")
       val held = try {
-        networks.acquire()
+        networks.acquire(InstallNetworkPolicy(s.networkOrder, s.ethernetInterfacePrefixes)) { detail ->
+          sendEvent("onEvent", mapOf("type" to "detail", "text" to detail))
+        }
       } catch (e: InstallException) {
         throw fail(e.code)
       }

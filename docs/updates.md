@@ -6,6 +6,11 @@
 A store build carries its JavaScript. An update replaces that JavaScript (screens,
 texts, logic) without a new store build; it cannot change the native side.
 
+The installer's Android network selection order and fallback interface names
+come from `src/installer/networkPolicy.ts` and can change with an app update.
+The installed Android module reads tethering status, acquires the selected
+network and runs the installer core.
+
 | What | Where |
 | --- | --- |
 | Which builds an update reaches | `plugins/runtimeVersion.js`: the app version and a hash of the native side (native dependencies, `modules/*/android`, `plugins/`, `assets/`, `app.config.ts`, the installer core's pins, which name no manager release) |
