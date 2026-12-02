@@ -533,6 +533,8 @@ export const it: Messages = {
   'versions.managerOlder': 'L’auto installa solo versioni più recenti di NBT Manager.',
   'versions.older': 'Precedente a {version} nell’auto: lì scegli «Installa, anche se precedente», poi «Sì, installa».',
   'versions.onCar': 'Nell’auto scegli «Installa, anche se precedente», poi «Sì, installa».',
+  'versions.olderInstall': 'Precedente a {version} nell’auto: lì scegli «Installa».',
+  'versions.onCarInstall': 'Nell’auto scegli «Installa».',
   'versions.goBack': 'Torna a {version}',
   'versions.replaces': 'Sostituisce {version} su questo telefono.',
   'versions.none': 'Nessuna versione da mostrare.',

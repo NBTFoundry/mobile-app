@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 /** An application's versions: the catalog's, the one on this phone and the car's, newest first.
- * Any of them can be downloaded and installed; an older one only replaces the car's after the
- * driver chooses "Install, even if older" on the car (NBT Manager itself only goes forward). */
+ * Any of them can be downloaded and installed; an older one replaces the car's once the driver
+ * chooses Install on the car ("Install, even if older" before NBT Manager 0.20.2; NBT Manager
+ * itself only goes forward). */
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { AppState } from '../App';
@@ -16,6 +17,10 @@ import { Dialog } from '../ui/Dialog';
 import { PackageAbout } from '../ui/PackageAbout';
 import { formatDate, t } from '../i18n';
 import { ActivityDialog } from './ActivityDialog';
+
+/** NBT Manager 0.20.2 and later install an older version with their plain Install. */
+const MANAGER_PLAIN_INSTALL = '20002';
+const plainInstall = (car?: CarRecord) => !!car?.manager && compareU64(car.manager.sequence, MANAGER_PLAIN_INSTALL) >= 0;
 
 const sizeOf = (v: VersionItem) => v.release?.files.reduce((sum, f) => sum + f.size, 0) ?? v.held?.size;
 
@@ -37,7 +42,8 @@ function VersionDialog({ car, item, v, onInstall, onClose }: {
   const replaced = item.held && item.held !== v.held ? item.held.info.version : undefined;
   return <Dialog title={`${item.name} ${v.version}`} onClose={onClose}>
     {info ? <PackageAbout info={info} summary={item.entry?.summary} notes={v.release?.notes} /> : null}
-    {older ? <Body>{manager ? t('versions.managerOlder') : t('versions.older', { version: item.installed!.version })}</Body> : null}
+    {older ? <Body>{manager ? t('versions.managerOlder')
+      : t(plainInstall(car) ? 'versions.olderInstall' : 'versions.older', { version: item.installed!.version })}</Body> : null}
     {older && manager ? null : v.held ? (car
       ? <Button label={t(older ? 'versions.goBack' : item.onCar ? 'app.updateTo' : 'app.installVersion', { version: v.version })}
         onPress={() => onInstall(v.held!)} />
@@ -76,7 +82,7 @@ export function VersionsPanel({ state, car, item }: { state: AppState; car?: Car
     {picked ? <VersionDialog car={car} item={item} v={picked} onInstall={send}
       onClose={() => setChosen(undefined)} /> : null}
     {following ? <ActivityDialog id={following.id} onClose={() => setFollowing(undefined)}
-      hint={following.older ? t('versions.onCar') : undefined}
+      hint={following.older ? t(plainInstall(car) ? 'versions.onCarInstall' : 'versions.onCar') : undefined}
       note={manager ? t('app.managerFinish') : undefined} /> : null}
   </>;
 }

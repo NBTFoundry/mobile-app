@@ -533,6 +533,8 @@ export const ja: Messages = {
   'versions.managerOlder': '車は新しい NBT Manager のバージョンのみインストールします。',
   'versions.older': '車の {version} より古いバージョンです：車で「古くてもインストール」を選び、次に「はい、インストール」を選んでください。',
   'versions.onCar': '車で「古くてもインストール」を選び、次に「はい、インストール」を選んでください。',
+  'versions.olderInstall': '車の {version} より古いバージョンです：車で「インストール」を選んでください。',
+  'versions.onCarInstall': '車で「インストール」を選んでください。',
   'versions.goBack': '{version} に戻す',
   'versions.replaces': 'このスマートフォンの {version} と置き換わります。',
   'versions.none': '表示するバージョンはありません。',

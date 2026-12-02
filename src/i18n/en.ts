@@ -535,6 +535,8 @@ export const en = {
   'versions.managerOlder': 'The car installs newer NBT Manager releases only.',
   'versions.older': 'Older than {version} on the car: there, choose “Install, even if older”, then “Yes, install”.',
   'versions.onCar': 'On the car, choose “Install, even if older”, then “Yes, install”.',
+  'versions.olderInstall': 'Older than {version} on the car: there, choose “Install”.',
+  'versions.onCarInstall': 'On the car, choose “Install”.',
   'versions.goBack': 'Go back to {version}',
   'versions.replaces': 'It replaces {version} on this phone.',
   'versions.none': 'No version to show.',

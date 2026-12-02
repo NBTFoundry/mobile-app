@@ -533,6 +533,8 @@ export const zh: Messages = {
   'versions.managerOlder': '车辆只安装更新的 NBT Manager 版本。',
   'versions.older': '比车上的 {version} 旧：请在车上选择“安装（即使版本较旧）”，然后选择“是，安装”。',
   'versions.onCar': '请在车上选择“安装（即使版本较旧）”，然后选择“是，安装”。',
+  'versions.olderInstall': '比车上的 {version} 旧：请在车上选择“安装”。',
+  'versions.onCarInstall': '请在车上选择“安装”。',
   'versions.goBack': '回退到 {version}',
   'versions.replaces': '它将替换此手机上的 {version}。',
   'versions.none': '没有可显示的版本。',
