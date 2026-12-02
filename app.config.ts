@@ -13,7 +13,7 @@ const config: ExpoConfig = {
   scheme: 'nbtmanager',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  platforms: ['android'],
+  platforms: ['android', 'ios'],
   icon: './assets/icon.png',
   android: {
     package: 'org.nbtfoundry.manager',
@@ -32,7 +32,7 @@ const config: ExpoConfig = {
       'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.VIBRATE',
       'android.permission.USE_BIOMETRIC', 'android.permission.USE_FINGERPRINT'],
   },
-  // Planned (docs/ios.md): `platforms` leaves it out, so nothing builds it yet.
+  // Builds (docs/ios.md), without the native modules' iOS side yet.
   ios: {
     bundleIdentifier: 'org.nbtfoundry.manager',
     supportsTablet: false,
@@ -56,7 +56,8 @@ const config: ExpoConfig = {
     }],
     ['expo-camera', { cameraPermission: 'Scan the Wi-Fi code on your car.', recordAudioAndroid: false,
       microphonePermission: false }],
-    'expo-secure-store',
+    // No Face ID text on iOS: nothing reads SecureStore with authentication.
+    ['expo-secure-store', { faceIDPermission: false }],
     // Target 36, not 37: Android 17 puts local addresses behind ACCESS_LOCAL_NETWORK.
     // Expo SDK 58's modules require compiling against 37, which changes no runtime behaviour.
     ['expo-build-properties', { android: { minSdkVersion: 29, compileSdkVersion: 37,
