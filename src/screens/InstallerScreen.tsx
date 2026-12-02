@@ -8,7 +8,7 @@
  * the phone holds none (installer/release.ts).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { AppState } from '../App';
 import { newerOnline } from '../installer/release';
 import {
@@ -26,6 +26,13 @@ import { Body, Busy, Button, Label, Panel, Progress, ProgressButton, Strong, Tit
 import { t, type Key } from '../i18n';
 
 const STEPS: Key[] = ['installer.step1', 'installer.step2', 'installer.step3'];
+
+function openTetheringSettings(): void {
+  void Linking.sendIntent('android.settings.TETHER_SETTINGS')
+    .catch(() => Linking.sendIntent('android.settings.WIRELESS_SETTINGS'))
+    .catch(() => Linking.sendIntent('android.settings.SETTINGS'))
+    .catch(() => undefined);
+}
 
 function Field({ label, value, onChange, numeric, secret, placeholder }: {
   label: string; value: string; onChange: (text: string) => void; numeric?: boolean; secret?: boolean;
@@ -117,7 +124,18 @@ export function InstallerScreen({ app }: { app: AppState }) {
       {state.running && !state.connected && !state.ask ? <Busy text={t('common.connecting')} /> : null}
       {state.busy ? <Busy text={t('installer.working')} /> : null}
       {bar && state.busy ? <Progress value={bar.value} /> : null}
-      {state.result && !state.busy ? <Body>{state.result}</Body> : null}
+      {state.result && !state.busy && !(state.cableNeedsTethering && !state.connected)
+        ? <Body>{state.result}</Body> : null}
+
+      {state.cableNeedsTethering && !state.connected ? (
+        <Panel style={styles.ask}>
+          <Label plain>{t('installer.tetheringTitle')}</Label>
+          <Body>{t('installer.tetheringBody')}</Body>
+          <View style={styles.buttons}>
+            <Button label={t('installer.openTetheringSettings')} onPress={openTetheringSettings} />
+          </View>
+        </Panel>
+      ) : null}
 
       {state.restart && ready ? (
         <Panel style={styles.ask}>

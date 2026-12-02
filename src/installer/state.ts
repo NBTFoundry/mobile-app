@@ -28,6 +28,10 @@ export type InstallerState = {
   target: boolean;
   /** An install, update or tool runs. */
   busy: boolean;
+  /** An Ethernet adapter was seen with no IPv4 address and Android reported no tethering. */
+  cableNeedsTethering: boolean;
+  /** Count from "Android reports N shared Ethernet interface(s)." when available (API 36+). */
+  sharedInterfaces?: number;
   /** SSH did not answer: enabling it waits for the user. */
   ask?: { host: string; hint: string | null };
   /** The last outcome, in plain words, for the screen. */
@@ -42,11 +46,19 @@ export type InstallerState = {
   fetched: FetchedLog[];
 };
 
+const REPORTED_SHARED_RE = /^Android reports (\d+) shared Ethernet interface\(s\)\.$/;
+const UNADDRESSED_IFACE_RE =
+  /^(?:Interface fallback|Reported Ethernet sharing): \d+ active interface\(s\), ([1-9]\d*) matched, 0 usable IPv4 address\(es\)\.$/;
+
+function isUnaddressedEthernet(text: string): boolean {
+  return text === 'Managed Ethernet has no IPv4 address.' || UNADDRESSED_IFACE_RE.test(text);
+}
+
 /** Lines kept; older ones are dropped. */
 export const LOG_LINES = 2000;
 
 export const initialState = (lines: string[] = []): InstallerState => ({
-  running: false, connected: false, target: false, busy: false, restart: false,
+  running: false, connected: false, target: false, busy: false, cableNeedsTethering: false, restart: false,
   progress: { sent: 0, total: 0 },
   log: lines.map(text => ({ at: 0, detail: false, text })),
   fetched: [],
@@ -62,8 +74,8 @@ export const outcome = (state: InstallerState, text: string, at: number): Instal
 
 /** A connection was started; its events follow. */
 export const started = (state: InstallerState): InstallerState =>
-  ({ ...state, running: true, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
-    result: undefined, restart: false, coding: undefined });
+  ({ ...state, running: true, connected: false, target: false, busy: false, cableNeedsTethering: false,
+    sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false, coding: undefined });
 
 /** An install, update or tool was sent. */
 export const working = (state: InstallerState): InstallerState =>
@@ -75,15 +87,23 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
   switch (event.type) {
     case 'message':
       return line(event.text);
-    case 'detail':
-      return line(event.text, true);
+    case 'detail': {
+      const next = line(event.text, true);
+      const reported = REPORTED_SHARED_RE.exec(event.text);
+      if (reported) return { ...next, sharedInterfaces: Number(reported[1]) };
+      if (isUnaddressedEthernet(event.text) && !state.sharedInterfaces) return { ...next, cableNeedsTethering: true };
+      if (event.text.startsWith('Selected car network: ') && event.text !== 'Selected car network: wifi.') {
+        return { ...next, cableNeedsTethering: false };
+      }
+      return next;
+    }
     case 'confirmActivation':
       return { ...state, ask: { host: event.host, hint: event.hint } };
     case 'phase':
       return { ...state, phase: { index: event.index, count: event.count, label: event.label },
         progress: { sent: 0, total: event.bytes } };
     case 'connected':
-      return { ...said(t('installer.connected')), connected: true, ask: undefined };
+      return { ...said(t('installer.connected')), connected: true, cableNeedsTethering: false, ask: undefined };
     case 'target':
       return { ...state, target: event.ok, phase: undefined };
     case 'progress':
@@ -108,10 +128,16 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
       return { ...said(t('installer.gotLog', { what })),
         fetched: [{ kind: event.kind, uri: event.uri, size: event.size }, ...state.fetched].slice(0, 10) };
     }
-    case 'finished':
-      return { ...outcome(line(event.text), t(state.connected ? 'installer.disconnected' : 'installer.couldNotConnect'), at),
+    case 'finished': {
+      const message = state.connected
+        ? t('installer.disconnected')
+        : state.cableNeedsTethering
+          ? t('installer.enableTethering')
+          : t('installer.couldNotConnect');
+      return { ...outcome(line(event.text), message, at),
         running: false, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
         restart: false, coding: undefined };
+    }
   }
 }
 
@@ -135,10 +161,10 @@ export function logText(state: InstallerState, details: boolean, newestFirst = f
 }
 
 /** Fixed native error codes as sentences. */
-export function connectError(code: string): string {
+export function connectError(code: string, cableNeedsTethering = false): string {
   switch (code) {
     case 'no-wifi':
-      return t('installer.noWifi');
+      return t(cableNeedsTethering ? 'installer.enableTethering' : 'installer.noWifi');
     case 'no-address':
       return t('installer.noAddress');
     case 'invalid':

@@ -119,6 +119,38 @@ describe('installer state', () => {
 
   it('turns native codes into sentences, never raw errors', () => {
     expect(connectError('no-wifi')).toBe('Join the adapter’s Wi-Fi, or plug in the cable and turn on Ethernet tethering.');
+    expect(connectError('no-wifi', true)).toBe('Ethernet cable has no address. Turn on Ethernet tethering.');
     expect(connectError('java.lang.IllegalStateException: x')).toBe('Could not start.');
+  });
+
+  it('asks to turn on Ethernet tethering when an unaddressed cable falls back to Wi-Fi and fails', () => {
+    let state = run(started(initialState()), [
+      { type: 'detail', text: 'Android reports 0 shared Ethernet interface(s).' },
+      { type: 'detail', text: 'No managed Ethernet network was visible.' },
+      { type: 'detail', text: 'Interface fallback: 6 active interface(s), 1 matched, 0 usable IPv4 address(es).' },
+      { type: 'detail', text: 'Selected car network: wifi.' },
+    ]);
+    expect(state.cableNeedsTethering).toBe(true);
+    state = run(state, [{ type: 'finished', text: 'Enabling SSH failed.' }]);
+    expect(state.cableNeedsTethering).toBe(true);
+    expect(state.result).toBe('Ethernet cable has no address. Turn on Ethernet tethering.');
+    // Retrying clears the previous tethering hint until the new attempt inspects networks.
+    expect(started(state).cableNeedsTethering).toBe(false);
+  });
+
+  it('clears the tethering hint if Wi-Fi connects, and avoids it when tethering is already reported', () => {
+    const wifiConnected = run(started(initialState()), [
+      { type: 'detail', text: 'Ethernet sharing status unavailable.' },
+      { type: 'detail', text: 'Managed Ethernet has no IPv4 address.' },
+      { type: 'detail', text: 'Selected car network: wifi.' },
+      { type: 'connected' },
+    ]);
+    expect(wifiConnected.cableNeedsTethering).toBe(false);
+
+    const alreadyShared = run(started(initialState()), [
+      { type: 'detail', text: 'Android reports 1 shared Ethernet interface(s).' },
+      { type: 'detail', text: 'Reported Ethernet sharing: 6 active interface(s), 1 matched, 0 usable IPv4 address(es).' },
+    ]);
+    expect(alreadyShared.cableNeedsTethering).toBe(false);
   });
 });

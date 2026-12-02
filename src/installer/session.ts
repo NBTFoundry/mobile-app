@@ -88,7 +88,7 @@ export async function connect(settings: ConnectSettings): Promise<void> {
   } catch (error) {
     const text = error instanceof Error ? error.message : '';
     const code = CODES.find(c => text.trim().endsWith(c)) ?? '';
-    set({ ...outcome(current(), connectError(code), now()), running: false });
+    set({ ...outcome(current(), connectError(code, current().cableNeedsTethering), now()), running: false });
     deactivateKeepAwake(KEEP_AWAKE);
   }
 }
