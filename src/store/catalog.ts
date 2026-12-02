@@ -17,7 +17,10 @@ const TIMEOUT_MS = 20_000;
 export const CATALOG_FRESH_MS = 10 * 60_000;
 
 export type CatalogFile = { name: string; url: string; size: number; sha256: string; version: string;
-  sequence: string };
+  sequence: string;
+  /** What reading it takes: `NBTMGR<n>` (a package) or `NBTRLS<n>` (a manager release); absent from
+   * catalogs before it. */
+  format?: string };
 export type CatalogRelease = { version: string; sequence: string; prerelease: boolean; date?: number;
   page?: string; compat: string; bridge?: string; properties: PackageProperty[]; text: string[];
   /** The package's capabilities (`bridge-uses`, then `bridge-optional`); absent from NBT Manager's
@@ -98,7 +101,9 @@ function parseFile(raw: unknown, repo: string, app: string): CatalogFile {
   const version = text(f.version, 48);
   const sequence = text(f.sequence, 20);
   if (!VERSION.test(version) || !isU64(sequence)) bad();
-  return { name, url, size, sha256, version, sequence };
+  // A format this app does not know stays named: no car is taken to read it.
+  const format = typeof f.format === 'string' && /^[A-Z]{3,8}[1-9]$/.test(f.format) ? f.format : undefined;
+  return { name, url, size, sha256, version, sequence, ...(format ? { format } : {}) };
 }
 
 function parseRelease(raw: unknown, repo: string, app: string): CatalogRelease {
@@ -152,15 +157,21 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
 }
 
 /** The release to offer: the newest, or the newest stable one without betas. */
-export function releaseFor(app: CatalogApp, betas: boolean): CatalogRelease | undefined {
-  return [...app.releases].filter(r => betas || !r.prerelease)
+/** Whether what will take a file reads its format (`format` undefined: unknown, left to it). */
+export type Reads = (format: string | undefined) => boolean;
+const readsAny: Reads = () => true;
+
+/** The newest release, among those whose file `reads` takes (a car's NBT Manager, the installer). */
+export function releaseFor(app: CatalogApp, betas: boolean, reads: Reads = readsAny): CatalogRelease | undefined {
+  return [...app.releases].filter(r => (betas || !r.prerelease) && reads(r.files[0]?.format))
     .sort((a, b) => compareU64(b.sequence, a.sequence))[0];
 }
 
 /** A newer release than the car runs, online. */
-export function onlineUpdate(catalog: Catalog | undefined, app: CarApp, betas: boolean): CatalogRelease | undefined {
+export function onlineUpdate(catalog: Catalog | undefined, app: CarApp, betas: boolean,
+  reads: Reads = readsAny): CatalogRelease | undefined {
   const entry = catalog?.apps.find(a => a.id === app.id);
-  const release = entry && releaseFor(entry, betas);
+  const release = entry && releaseFor(entry, betas, reads);
   return release && compareU64(release.sequence, app.sequence) > 0 ? release : undefined;
 }
 

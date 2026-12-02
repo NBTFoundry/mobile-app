@@ -19,6 +19,7 @@ import net.cornera.nbtmgr.install.core.bundledRelease
 import net.cornera.nbtmgr.install.core.controllerConfigExample
 import net.cornera.nbtmgr.install.core.defaultConnection
 import net.cornera.nbtmgr.install.core.releaseFile
+import net.cornera.nbtmgr.install.core.releaseFormats
 import net.cornera.nbtmgr.install.core.takesReleaseFiles
 import java.io.File
 
@@ -72,6 +73,7 @@ class CarInstallModule : Module() {
         "testApp" to release.testApp,
         "controllerExample" to controllerConfigExample(),
         "files" to takesReleaseFiles(),
+        "formats" to releaseFormats(),
       )
     }
 

@@ -12,16 +12,17 @@ const car = (apps: [string, string, string][] | undefined, manager?: [string, st
   id: '0123456789abcdef', name: 'My car', ssid: 's', passphrase: 'p', bssid: 'b', address: '1.1.1.1:80',
   keyAlias: 'car-0123456789abcdef', keyId: 'ab'.repeat(32), protection: 'tee',
   apps: apps?.map(([id, version, sequence]) => ({ id, version, sequence, running: false })),
-  manager: manager ? { version: manager[0], sequence: manager[1], formats: [3] } : manager,
+  manager: manager ? { version: manager[0], sequence: manager[1], formats: [3], packages: [1] } : manager,
 });
 const held = (app: string, version: string, sequence: string, permissions?: number): LibraryEntry => ({
   sha256: `${app}${sequence}`.padEnd(64, '0'), fileName: `${app}.nbt`, size: 10, addedAt: 1,
   info: { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [], permissions },
 });
-const online = (id: string, name: string, ...releases: [string, string, boolean?, string[]?][]): CatalogApp => ({
+const online = (id: string, name: string, ...releases: [string, string, boolean?, string[]?, string?][]): CatalogApp => ({
   id, name, summary: `${name} summary`, repo: `NBTFoundry/nf-${id}`, license: 'MIT', category: 'games',
-  releases: releases.map(([version, sequence, prerelease, uses]) => ({ version, sequence, prerelease: !!prerelease, compat: '',
-    properties: [], text: [], notes: [], files: [], uses })),
+  releases: releases.map(([version, sequence, prerelease, uses, format]) => ({ version, sequence, prerelease: !!prerelease,
+    compat: '', properties: [], text: [], notes: [], uses,
+    files: format ? [{ name: 'f', url: 'u', size: 1, sha256: '', version, sequence, format }] : [] })),
 });
 const catalog = (...apps: CatalogApp[]): Catalog => ({ generated: 0, fetchedAt: 0, apps });
 
@@ -39,6 +40,21 @@ it('names the next step of an application on the car', () => {
   expect(appItem('doom', car([['doom', '1.0.24', '24']]), [held('doom', '1.0.24', '24')], catalog(doom), false))
     .toMatchObject({ step: 'none', target: undefined });
   expect(appItem('doom', c, [], undefined, false)).toMatchObject({ name: 'doom', step: 'none' });
+});
+
+it('offers the newest release the car\'s NBT Manager reads', () => {
+  const doom = online('doom', 'Doom', ['1.0.23', '23', false, undefined, 'NBTMGR1'], ['1.0.24', '24', false, undefined, 'NBTMGR2']);
+  const older = car([['doom', '1.0.22', '22']], ['0.19.0', '190']);
+  expect(appItem('doom', older, [], catalog(doom), false)).toMatchObject({ step: 'get', target: '1.0.23' });
+  const newer = { ...older, manager: { version: '0.20.0', sequence: '200', formats: [3, 4], packages: [1, 2] } };
+  expect(appItem('doom', newer, [], catalog(doom), false)).toMatchObject({ step: 'get', target: '1.0.24' });
+  // The stepping stone: a manager that reads NBTRLS3 only is offered the newest NBTRLS3 release.
+  const manager = online('manager', 'NBT Manager', ['0.20.0', '200', false, undefined, 'NBTRLS3'],
+    ['0.21.0', '210', false, undefined, 'NBTRLS4']);
+  expect(appItem('manager', older, [], catalog(manager), false)).toMatchObject({ step: 'get', target: '0.20.0' });
+  expect(appItem('manager', newer, [], catalog(manager), false)).toMatchObject({ step: 'get', target: '0.21.0' });
+  // No car: the newest.
+  expect(appItem('doom', undefined, [], catalog(doom), false)).toMatchObject({ target: '1.0.24' });
 });
 
 it('offers betas only when chosen', () => {

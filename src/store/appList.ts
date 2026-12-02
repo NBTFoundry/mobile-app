@@ -4,8 +4,9 @@
  * with its next step. No React here: tests use it. */
 import { compareU64 } from '../protocol/bytes';
 import { PERM } from '../protocol/permissions';
+import { managerReads } from '../protocol/replies';
 import type { CarRecord } from './cars';
-import { releaseFor, type Catalog, type CatalogApp, type CatalogRelease } from './catalog';
+import { releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
 import { appLabel, newestFor, type LibraryEntry } from './library';
 
 /** `get`: download the newer release; `install` and `update`: send the downloaded package to
@@ -35,11 +36,15 @@ export type AppList = { updates: AppItem[]; onCar: AppItem[]; more: AppItem[]; b
 
 const newer = (a: string, b: string | undefined) => b === undefined || compareU64(a, b) > 0;
 
+/** What the car's NBT Manager reads: its own releases' formats and packages' (no car: any). */
+export const carReads = (car: CarRecord | undefined): Reads => format => managerReads(car?.manager, format);
+
 export function appItem(id: string, car: CarRecord | undefined, library: LibraryEntry[],
   catalog: Catalog | undefined, betas: boolean): AppItem {
   const manager = id === 'manager';
   const entry = catalog?.apps.find(a => a.id === id);
-  const offered = entry && releaseFor(entry, betas);
+  // The newest release the car reads: an older manager is offered its own update first.
+  const offered = entry && releaseFor(entry, betas, carReads(car));
   const installed = manager ? car?.manager ?? undefined : car?.apps?.find(a => a.id === id);
   const onCar = !!car && (manager || !!installed);
   const held = newestFor(library, id);
@@ -59,7 +64,7 @@ export function appList(car: CarRecord | undefined, library: LibraryEntry[], cat
     'manager',
     ...(car?.apps ?? []).map(a => a.id),
     ...library.map(e => e.info.app),
-    ...(catalog?.apps ?? []).filter(a => releaseFor(a, betas)).map(a => a.id),
+    ...(catalog?.apps ?? []).filter(a => releaseFor(a, betas, carReads(car))).map(a => a.id),
   ])];
   const list: AppList = { updates: [], onCar: [], more: [],
     betaOnly: (catalog?.apps ?? []).filter(a => !ids.includes(a.id) && releaseFor(a, true)).length };

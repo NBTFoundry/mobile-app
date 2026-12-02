@@ -5,9 +5,10 @@ import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { changeAutostart, changeSetting, installPackage, listApps, pairPhone, readAutostart, readManager, readTheme,
   readSettings, realWait, removeApp, type Cancel, type Follow } from '../protocol/actions';
-import { compareU64 } from '../protocol/bytes';
+import { compareU64, ProtocolError } from '../protocol/bytes';
+import { fileFormat } from '../protocol/packageHeader';
 import { atCarIp, listenerHosts, pairHosts, reachManager } from '../protocol/opening';
-import type { Autostart, Setting, Status } from '../protocol/replies';
+import { managerReads, type Autostart, type Setting, type Status } from '../protocol/replies';
 import { CarError, CarSession, LinkError } from '../protocol/session';
 import { cleanPhoneName, keyId } from '../protocol/signing';
 import type { WifiCode } from '../protocol/wifiCode';
@@ -360,7 +361,14 @@ export function install(car: CarRecord, entry: LibraryEntry,
   const title = t(older ? 'op.goBackTitle' : installed || manager ? 'op.updateTitle' : 'op.installTitle',
     { app: appLabel(entry.info.app), version: entry.info.version });
   return act(car.name, title, t('common.joining'), (id, cancel) => onCarNetwork(car, () =>
-    managerAction(car, id, cancel, worker => {
+    managerAction(car, id, cancel, async worker => {
+      // A package the car's manager cannot read (NBTMGR2 on an older one): its update comes first.
+      // Manager releases go as they are: the car says what it takes.
+      const format = fileFormat(entry.info);
+      if (!manager && format !== 'NBTMGR1'
+        && !managerReads(await readManager(worker).catch(() => undefined), format)) {
+        throw new ProtocolError('update-manager');
+      }
       updateActivity(id, { detail: t('op.sending'), progress: 0, stage: 'transfer' });
       return installPackage(worker, { uri: packageFile(entry.sha256).uri, size: entry.size, sha256: entry.sha256 },
         (sent, total) => updateActivity(id, { progress: total ? sent / total : 0 }), follow(id, cancel));

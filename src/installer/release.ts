@@ -13,8 +13,11 @@ import { newestFor, type LibraryEntry } from '../store/library';
 
 /** A release as the installer core reports it. */
 export type CoreRelease = { available: boolean; version: string; sequence: number };
-/** The built-in release, and whether the core has the key to check a file with. */
-export type BuiltIn = CoreRelease & { files: boolean };
+/** The built-in release, whether the core has the key to check a file with, and the release
+ * formats it reads (absent from builds before NBTRLS4: up to NBTRLS3). */
+export type BuiltIn = CoreRelease & { files: boolean; formats?: string[] };
+
+const CORE_FORMATS = ['NBTRLS1', 'NBTRLS2', 'NBTRLS3'];
 
 export type InstallRelease = CoreRelease & {
   /** The library file to send; null for the built-in release, or when there is none. */
@@ -41,7 +44,8 @@ export function installRelease(built: BuiltIn, library: LibraryEntry[],
 export function newerOnline(catalog: Catalog | undefined, betas: boolean, built: BuiltIn, chosen: InstallRelease):
   { app: CatalogApp; release: CatalogRelease } | undefined {
   const app = built.files ? catalog?.apps.find(a => a.id === 'manager') : undefined;
-  const release = app && releaseFor(app, betas);
+  const formats = built.formats ?? CORE_FORMATS;
+  const release = app && releaseFor(app, betas, format => format === undefined || formats.includes(format));
   return app && release && (!chosen.available || compareU64(release.sequence, text(chosen.sequence)) > 0)
     ? { app, release } : undefined;
 }

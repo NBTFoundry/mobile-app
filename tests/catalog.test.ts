@@ -65,7 +65,8 @@ jest.mock('../src/protocol/packageHeader', () => ({
 const real = JSON.parse(readFileSync(join(__dirname, 'fixtures/catalog.json'), 'utf8')) as { apps: Record<string, unknown>[] };
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
-function app(id: string, releases: { version: string; sequence: string; prerelease?: boolean; content?: string }[]) {
+function app(id: string, releases: { version: string; sequence: string; prerelease?: boolean; content?: string;
+  format?: unknown }[]) {
   return {
     id, name: id, summary: 's', repo: `NBTFoundry/nf-${id}`, license: 'MPL-2.0', category: 'game',
     releases: releases.map(r => {
@@ -73,7 +74,8 @@ function app(id: string, releases: { version: string; sequence: string; prerelea
       const name = `${id}-${r.version}.nbt`;
       return { version: r.version, sequence: r.sequence, prerelease: !!r.prerelease, compat: 'x',
         files: [{ name, url: `https://github.com/NBTFoundry/nf-${id}/releases/download/v${r.version}/${name}`,
-          size: content.length, sha256: sha(content), version: r.version, sequence: r.sequence }] };
+          size: content.length, sha256: sha(content), version: r.version, sequence: r.sequence,
+          ...(r.format !== undefined ? { format: r.format } : {}) }] };
     }),
   };
 }
@@ -176,6 +178,17 @@ it('offers the newest stable release, or the newest with betas', () => {
   const car = { id: 'doom', version: '1.0.2', sequence: '1000002', running: false };
   expect(onlineUpdate(catalog, car, false)).toBeUndefined();
   expect(onlineUpdate(catalog, car, true)?.version).toBe('1.1.0');
+});
+
+it('names each file\'s format and offers the newest release the car reads', () => {
+  const entry = catalogOf(app('doom', [{ version: '1.0.3', sequence: '1000003', format: 'NBTMGR2' },
+    { version: '1.0.2', sequence: '1000002', format: 'NBTMGR1' }, { version: '1.0.1', sequence: '1000001', format: 7 },
+    { version: '1.0.0', sequence: '1000000', format: 'nbtmgr1' }])).apps[0]!;
+  expect(entry.releases.map(r => r.files[0]!.format)).toEqual(['NBTMGR2', 'NBTMGR1', undefined, undefined]);
+  expect(releaseFor(entry, false)?.version).toBe('1.0.3');
+  expect(releaseFor(entry, false, f => f !== 'NBTMGR2')?.version).toBe('1.0.2');
+  const car = { id: 'doom', version: '1.0.2', sequence: '1000002', running: false };
+  expect(onlineUpdate(catalogOf(entry), car, false, f => f !== 'NBTMGR2')).toBeUndefined();
 });
 
 it('downloads a release into the library', async () => {
