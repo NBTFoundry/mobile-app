@@ -67,7 +67,7 @@ internal class InstallNetworks(private val context: Context) {
         }
         if (route != null) {
           detail("Selected car network: ${source.key}.")
-          return Held(route.network, route.addresses, mobileData(), route.cable)
+          return Held(route.network, route.addresses, internetNetwork(route.network, route.cable, detail), route.cable)
         }
       }
       throw InstallException("no-wifi")
@@ -99,12 +99,52 @@ internal class InstallNetworks(private val context: Context) {
     return CarRoute(car, addresses, cable)
   }
 
-  private suspend fun mobileData(): Network? {
-    val mobile = NetworkRequest.Builder()
+  private suspend fun internetNetwork(car: Network?, cable: Boolean, detail: (String) -> Unit): Network? {
+    // Over a cable (tethered or managed Ethernet), Wi-Fi is not the car: use
+    // any validated internet network (Wi-Fi or cellular) before bringing up
+    // cellular on its own. Over Wi-Fi ENET, never touch Wi-Fi for internet.
+    val chosen = (if (cable) existingValidatedInternet(car) else null)
+      ?: requestCellular(validated = true, VALIDATED_MOBILE_MS)
+      ?: requestCellular(validated = false, MOBILE_MS)
+    describeInternet(chosen, detail)
+    return chosen
+  }
+
+  @Suppress("DEPRECATION") // allNetworks: a snapshot is all that is needed here.
+  private fun existingValidatedInternet(car: Network?): Network? {
+    val candidates = listOfNotNull(connectivity.activeNetwork) + connectivity.allNetworks.toList()
+    return candidates.firstOrNull { network ->
+      if (network == car) return@firstOrNull false
+      val caps = connectivity.getNetworkCapabilities(network) ?: return@firstOrNull false
+      caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+        (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+          caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
+    }
+  }
+
+  private suspend fun requestCellular(validated: Boolean, timeoutMs: Int): Network? {
+    val builder = NetworkRequest.Builder()
       .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
       .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-      .build()
-    return request(mobile, MOBILE_MS)
+    if (validated) builder.addCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    return request(builder.build(), timeoutMs)
+  }
+
+  private fun describeInternet(network: Network?, detail: (String) -> Unit) {
+    if (network == null) {
+      detail("No internet network was available.")
+      return
+    }
+    val caps = connectivity.getNetworkCapabilities(network)
+    val transport = when {
+      caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "wifi"
+      caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
+      else -> "other"
+    }
+    val validated = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    val dnsCount = connectivity.getLinkProperties(network)?.dnsServers?.size ?: 0
+    detail("Selected internet network: $transport (validated=$validated, $dnsCount DNS server(s)).")
   }
 
   @Suppress("DEPRECATION") // allNetworks: a snapshot is all that is needed here.
@@ -185,6 +225,7 @@ internal class InstallNetworks(private val context: Context) {
 
   companion object {
     const val WIFI_MS = 5_000
+    const val VALIDATED_MOBILE_MS = 5_000
     const val MOBILE_MS = 8_000
   }
 }
