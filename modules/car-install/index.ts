@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { requireNativeModule, type EventSubscription } from 'expo-modules-core';
+import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
 
 /** What the installer core reports, one event at a time (see `src/installer/state.ts`). */
 export type InstallerEvent =
@@ -61,4 +61,8 @@ type CarInstallNative = {
 };
 
 /** Installs NBT Manager over a Wi-Fi ENET adapter. Errors carry a fixed code in `message`. */
-export const CarInstall = requireNativeModule<CarInstallNative>('CarInstall');
+const native = requireOptionalNativeModule<CarInstallNative>('CarInstall');
+/** Android only for now: the installer core has no iOS side yet (docs/ios.md). */
+export const installerAvailable = native !== null;
+/** Use only when `installerAvailable`: the installer's screens and rows are hidden otherwise. */
+export const CarInstall = native as CarInstallNative;

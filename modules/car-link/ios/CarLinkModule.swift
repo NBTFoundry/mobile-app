@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: MPL-2.0
+import ExpoModulesCore
+import Foundation
+import Security
+
+struct LinkRequest: Record {
+  @Field var host: String = ""
+  @Field var method: String = ""
+  @Field var route: String = ""
+  @Field var headers: [String: String] = [:]
+  @Field var text: String? = nil
+  @Field var fileUri: String? = nil
+  @Field var size: Double = 0
+  @Field var progressId: String? = nil
+  /** A log route: a 200 reply is saved under this name (CarLog). */
+  @Field var saveAs: String? = nil
+}
+
+/**
+ * Joins the car's Wi-Fi and sends allow-listed requests on sockets bound to it.
+ * Errors reach JavaScript as fixed codes only; nothing here logs.
+ */
+public class CarLinkModule: Module {
+  /** One request at a time: nonces are single use. */
+  private let requests = DispatchQueue(label: "carlink.request")
+  private let joins = DispatchQueue(label: "carlink.join")
+  private let lock = NSLock()
+  private var deskIp: String?
+  /** Uploads to stop, by progress id: the next progress step ends the request ("stopped"). */
+  private var stopped = Set<String>()
+  private lazy var network: CarNetwork = {
+    let n = CarNetwork()
+    n.onState = { [weak self] state in self?.sendEvent("onNetwork", ["state": state]) }
+    return n
+  }()
+
+  private static func fail(_ e: LinkError) -> Exception {
+    Exception(name: "ERR_LINK", description: e.code, code: "ERR_LINK")
+  }
+
+  private static func reject(_ promise: Promise, _ error: Error) {
+    promise.reject(fail(error as? LinkError ?? LinkError("io")))
+  }
+
+  /** Development-signed builds only (get-task-allow): store and TestFlight builds never are. */
+  private static let debuggable: Bool = {
+    guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
+          let data = FileManager.default.contents(atPath: path) else { return false }
+    let text = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\\s", with: "", options: .regularExpression)
+    return text.contains("<key>get-task-allow</key><true/>")
+  }()
+
+  public func definition() -> ModuleDefinition {
+    Name("CarLink")
+    Events("onProgress", "onNetwork")
+
+    AsyncFunction("join") { (ssid: String, passphrase: String, promise: Promise) in
+      self.joins.async {
+        do { promise.resolve(try self.network.join(ssid: ssid, passphrase: passphrase)) } catch { Self.reject(promise, error) }
+      }
+    }
+
+    Function("release") {
+      self.network.release()
+    }
+
+    /** Debug builds only: the host worker on a workstation stands in for the car. */
+    Function("setDeskIp") { (ip: String?) in
+      if let ip, !Self.debuggable || !RouteGuard.isPrivateIpv4(ip) { throw Self.fail(LinkError("not-allowed")) }
+      self.lock.lock()
+      self.deskIp = ip
+      self.lock.unlock()
+    }
+
+    /** This app as installed: its version name and build number, for About. */
+    Function("appVersion") { () -> [String: Any] in
+      let info = Bundle.main.infoDictionary ?? [:]
+      return ["name": info["CFBundleShortVersionString"] as? String ?? "",
+              "code": Double(info["CFBundleVersion"] as? String ?? "") ?? 0]
+    }
+
+    Function("randomHex") { (bytes: Int) -> String in
+      var out = Data(count: min(max(bytes, 1), 32))
+      let ok = out.withUnsafeMutableBytes { SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }
+      if ok != errSecSuccess { throw Self.fail(LinkError("io")) }
+      return LocalFiles.hex(out)
+    }
+
+    AsyncFunction("inspect") { (uri: String, headSize: Int, promise: Promise) in
+      DispatchQueue.global(qos: .userInitiated).async {
+        do {
+          let (size, sha256, head) = try LocalFiles.inspect(uri, headSize: min(max(headSize, 0), 4096))
+          promise.resolve(["size": Double(size), "sha256": sha256, "head": LocalFiles.hex(head)])
+        } catch {
+          Self.reject(promise, error)
+        }
+      }
+    }
+
+    Function("cancel") { (progressId: String) in
+      self.lock.lock()
+      self.stopped.insert(progressId)
+      self.lock.unlock()
+    }
+
+    AsyncFunction("request") { (r: LinkRequest, promise: Promise) in
+      self.requests.async {
+        do { promise.resolve(try self.send(r)) } catch { Self.reject(promise, error) }
+      }
+    }
+  }
+
+  private func takeStopped(_ id: String) -> Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return stopped.remove(id) != nil
+  }
+
+  private func send(_ r: LinkRequest) throws -> [String: Any] {
+    lock.lock()
+    let desk = deskIp
+    lock.unlock()
+    let target = try RouteGuard.check(host: r.host, method: r.method, route: r.route, deskIp: desk)
+    var interface: UInt32?
+    if !target.desk {
+      guard let current = network.current(), current.carIp == target.ip else { throw LinkError("no-network") }
+      interface = current.index
+    }
+    var body: Body?
+    if let uri = r.fileUri {
+      if !RouteGuard.fileRoutes.contains(r.route) || r.text != nil { throw LinkError("bad-request") }
+      let file = try LocalFiles.resolve(uri)
+      let size = LocalFiles.size(file)
+      if size != Int64(r.size) { throw LinkError("file") }
+      body = .upload(file, size)
+    } else if let text = r.text {
+      if RouteGuard.fileRoutes.contains(r.route) || text.utf16.count > 2048 { throw LinkError("bad-request") }
+      body = .text(text)
+    }
+    if (r.method == "POST") != (body != nil) { throw LinkError("bad-request") }
+    if r.saveAs != nil && !CarLog.routes.contains(r.route) { throw LinkError("bad-request") }
+    let saved = try r.saveAs.map(CarLog.file)
+    let part = saved.map { URL(fileURLWithPath: $0.path + ".part") }
+    defer {
+      if let part { try? FileManager.default.removeItem(at: part) }
+      if let id = r.progressId { _ = takeStopped(id) }
+    }
+    let response = try CarHttp.send(target: target, interface: interface, host: r.host, method: r.method,
+                                    route: r.route, headers: r.headers, body: body, save: part) { sent, total in
+      guard let id = r.progressId else { return }
+      // Closing the connection mid-file: the car discards what it received.
+      if self.takeStopped(id) { throw LinkError("stopped") }
+      self.sendEvent("onProgress", ["id": id, "sent": Double(sent), "total": Double(total)])
+    }
+    let nonce: Any = response.nonce ?? NSNull()
+    guard let saved, let part, let size = response.saved else {
+      return ["status": response.status, "nonce": nonce, "body": response.body]
+    }
+    do {
+      try? FileManager.default.removeItem(at: saved)
+      try FileManager.default.moveItem(at: part, to: saved)
+    } catch {
+      throw LinkError("file")
+    }
+    return ["status": response.status, "nonce": nonce, "body": "",
+            "saved": ["uri": saved.absoluteString, "size": Double(size), "tail": CarLog.tail(saved)]]
+  }
+}

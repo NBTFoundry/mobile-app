@@ -1,6 +1,9 @@
 {
-  "platforms": ["android"],
+  "platforms": ["android", "apple"],
   "android": {
     "modules": ["net.cornera.nbtmgr.devicekey.DeviceKeyModule"]
+  },
+  "apple": {
+    "modules": ["DeviceKeyModule"]
   }
 }

@@ -1,9 +1,14 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # iOS
 
-In progress on branch `ios`: `platforms` names iOS and EAS builds a simulator app, without
-the native modules' iOS side yet (the app stops at start-up: `requireNativeModule` finds none).
-Nothing was run on an iPhone.
+In progress on branch `ios`. `device-key` and `car-link` have their iOS side (Swift under
+`modules/<name>/ios/`): pairing, the apps, settings, logs and files work as on Android. The
+installer (`car-install`, the Rust core) is Android only for now: `installerAvailable` is false
+on iOS and its rows are hidden. Not yet run with a car.
+
+Build on an iPhone from a Mac: `yarn expo prebuild --platform ios`, `pod install` in `ios/`,
+then `yarn expo run:ios --device` (or Xcode, team Cloud Based Software SRL, which has the
+Hotspot Configuration capability) and `yarn start` for Metro.
 
 ## Already shared
 
@@ -12,19 +17,13 @@ libraries (camera, updates, analytics, SecureStore, file picker, sharing, Lottie
 iOS sides. The one Android call in shared code, the Wi-Fi permission
 (`src/car/operations.ts`), is skipped elsewhere.
 
-## To write
-
-The three native modules, in Swift under `modules/<name>/ios/`, each behind the interface
-of its `index.ts`, then `"apple"` in its `expo-module.config.json`.
+## On iOS
 
 | Module | On iOS |
 | --- | --- |
-| `device-key` | A P-256 key per car in the Secure Enclave (Keychain, this device only); the public key and signatures in the formats the car already checks |
-| `car-link` | Joins the car's Wi-Fi with `NEHotspotConfiguration`; the allow-listed HTTP (`RouteGuard`, `HttpWire`) over connections held on Wi-Fi; hashing, saved logs, the installed version |
-| `car-install` | The installer core (`../installer`, Rust) built for iOS with its UniFFI Swift binding; the adapter's Wi-Fi held while mobile data stays up |
-
-Then, in this order: a simulator build with them (EAS compiles the Swift: no Mac needed), a
-build on an iPhone, a car.
+| `device-key` | Done: a P-256 key per car in the Secure Enclave (Keychain, this device only, while unlocked; reported as `strongbox`); the public key (04‖X‖Y) and DER signatures as on Android |
+| `car-link` | Done: joins with `NEHotspotConfiguration` (`joinOnce`), or uses the car's network when the phone is already on it; the allow-listed HTTP (`RouteGuard`, `HttpWire`) on BSD sockets bound to the car's interface (`IP_BOUND_IF`); hashing, saved logs, the installed version. The desk car only in development-signed builds (`get-task-allow`) |
+| `car-install` | To write: the installer core (`../installer`, Rust) built for iOS with its UniFFI Swift binding; the adapter's Wi-Fi held while mobile data stays up |
 
 ## Wi-Fi and Ethernet on iOS
 

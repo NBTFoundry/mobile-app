@@ -14,6 +14,7 @@ import { LanguageRow } from '../ui/LanguageRow';
 import { t, tn, type Key } from '../i18n';
 import { AboutCard } from './AboutCard';
 import { BetaOptIn } from './BetaOptIn';
+import { installerAvailable } from '../../modules/car-install';
 
 const APPEARANCE_KEYS: Record<Appearance, Key> = { auto: 'appearance.auto', light: 'appearance.light', dark: 'appearance.dark' };
 /** The makes keep their names in every language. */
@@ -67,8 +68,10 @@ export function MoreScreen({ state }: { state: AppState }) {
           onPress={() => state.go({ page: 'downloads' })} />
         <Row compact icon={<IconTile small name="cars" />} title={t('cars.title')} value={state.car?.name}
           onPress={() => state.go({ page: 'cars' })} />
-        <Row compact icon={<IconTile small name="plug" />} title={t('common.installNbt')}
-          onPress={() => state.go({ page: 'installer' })} />
+        {installerAvailable ? (
+          <Row compact icon={<IconTile small name="plug" />} title={t('common.installNbt')}
+            onPress={() => state.go({ page: 'installer' })} />
+        ) : null}
       </Section>
       <Section title={t('more.about')}>
         <AboutCard state={state} />

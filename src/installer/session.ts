@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { CarInstall, type ConnectSettings, type InstallTool } from '../../modules/car-install';
+import { CarInstall, installerAvailable, type ConnectSettings, type InstallTool } from '../../modules/car-install';
 import { releaseCarNetwork } from '../car/operations';
 import { t } from '../i18n';
 import { installNetworkPolicy } from './networkPolicy';
@@ -52,8 +52,12 @@ export function useInstaller(): InstallerState {
   }, current);
 }
 
+const NOTHING_BUILT_IN = { available: false, version: '', sequence: 0, message: '', testApp: false,
+  controllerExample: '', files: false };
+
+/** The release built into this app; none where the installer is missing (iOS for now). */
 export function bundled() {
-  return CarInstall.bundled();
+  return installerAvailable ? CarInstall.bundled() : NOTHING_BUILT_IN;
 }
 
 /** The release Install and Update send: the library's, or a kit build's built-in one. */

@@ -15,6 +15,7 @@ import { Body, Button, Heading, IconTile, Label, Panel, Row, Section, Title, use
 import { LinkDot, type LinkState } from '../ui/motion';
 import { formatWhen, t, tn } from '../i18n';
 import { CarDetails } from './CarsScreen';
+import { installerAvailable } from '../../modules/car-install';
 
 export function CarScreen({ state }: { state: AppState }) {
   const colors = useColors();
@@ -35,8 +36,10 @@ export function CarScreen({ state }: { state: AppState }) {
         <Body muted>{t('car.welcomeBody')}</Body>
         <Button label={t('common.pairCar')} onPress={() => state.go({ page: 'pairing' })} />
       </Panel>
-      <Row icon={<IconTile name="plug" />} title={t('common.installNbt')} detail={t('car.installDetail')}
-        onPress={() => state.go({ page: 'installer' })} />
+      {installerAvailable ? (
+        <Row icon={<IconTile name="plug" />} title={t('common.installNbt')} detail={t('car.installDetail')}
+          onPress={() => state.go({ page: 'installer' })} />
+      ) : null}
       {__DEV__ ? <Row title={t('car.development')} onPress={() => state.go({ page: 'cars' })} /> : null}
     </ScrollView>
   );
