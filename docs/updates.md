@@ -6,6 +6,11 @@
 A store build carries its JavaScript. An update replaces that JavaScript (screens,
 texts, logic) without a new store build; it cannot change the native side.
 
+The installer's Android network selection order and fallback interface names
+come from `src/installer/networkPolicy.ts` and can change with an app update.
+The installed Android module reads tethering status, acquires the selected
+network and runs the installer core.
+
 | What | Where |
 | --- | --- |
 | Which builds an update reaches | `plugins/runtimeVersion.js`: the app version and a hash of the native side (native dependencies, `modules/*/android`, `plugins/`, `assets/`, `app.config.ts`, the installer core's pins, which name no manager release); iOS has its own, with `modules/*/ios` instead |
@@ -20,11 +25,21 @@ Publishing, from a clean commit on `main`:
 ```sh
 yarn ota "What changed"            # channel production
 yarn ota "What changed" preview
+yarn ota "What changed" --dry-run  # what it would do, nothing published
 ```
 
-- The script prints the runtime. `npx eas-cli build:list` shows each build's: an update on
-  another runtime reaches nobody, which is what a native change must do. Then it takes a
-  store build (`yarn play`).
+- It goes to the two newest store builds (`updates.builds` in `package.json`), as a list at
+  the end says. A build on this commit's runtime takes it as it is.
+- The older build takes this commit's JavaScript with its own native side, put back in the
+  tree for the upload (`scripts/publishUpdate.js` checks it gives that build's runtime). It is
+  skipped when its native libraries differ (`dependencies`, `expo`) or its app version is below
+  `updates.oldestBuild`.
+- JavaScript that needs native code the older build lacks checks for it (the installer's
+  coding panel waits for the core's coding event), or raises `updates.oldestBuild` to the build
+  that brings it. The script prints the native changes since the older build.
+- A build whose JavaScript has not changed since its last update is left alone.
+- A native change: no build on this commit's runtime yet, the script says so; it takes a store
+  build (`yarn play:closed`). Builds older than the two take the store bar.
 - An update that fails to start is dropped by the phone, which goes back to the one before.
 - Updates are served by Expo over HTTPS and are not signed with a key of ours.
 - Each check sends Expo the runtime, the channel and a random id of the installation

@@ -9,6 +9,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { CarInstall, type ConnectSettings, type InstallTool } from '../../modules/car-install';
 import { releaseCarNetwork } from '../car/operations';
 import { t } from '../i18n';
+import { installNetworkPolicy } from './networkPolicy';
 import { packageFile, type LibraryEntry } from '../store/library';
 import { installRelease, type InstallRelease } from './release';
 import {
@@ -78,7 +79,7 @@ export async function connect(settings: ConnectSettings): Promise<void> {
   set(started(addLine(current(), t('common.connecting'), now())));
   await activateKeepAwakeAsync(KEEP_AWAKE);
   try {
-    const result = await CarInstall.connect(settings);
+    const result = await CarInstall.connect({ ...settings, ...installNetworkPolicy });
     const where = result.cable ? 'installer.addressesCable' : 'installer.addresses';
     set(addLine(current(), t(where, { addresses: result.addresses.join(', ') }), now(), true));
     if (!result.mobileData) {
