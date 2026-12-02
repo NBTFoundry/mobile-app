@@ -19,16 +19,16 @@ import { LinkDot, Skeleton, type LinkState } from '../ui/motion';
 import { formatWhen, t, tn } from '../i18n';
 import { ActivityDialog } from './ActivityDialog';
 import { BetaOptIn } from './BetaOptIn';
-import { NeedsManagerDialog } from './NeedsManager';
+import { WaitDialog } from './WaitNote';
 
 function detailOf(item: AppItem, download: DownloadState | undefined): string | undefined {
   if (isDownloading(download)) return t('store.downloading', { percent: Math.floor(download.fraction * 100) });
   if (download) return download.problem;
-  const next = item.target ?? (item.step === 'none' ? item.needs?.version : undefined);
+  const next = item.target ?? item.wait?.version;
   if (item.onCar && next && item.installed) return `${item.installed.version} → ${next}`;
   if (item.onCar) return item.installed?.version ?? next;
   if (item.held && !item.online) return t('apps.downloaded', { version: item.held.info.version });
-  const beta = (item.online ?? item.needs)?.prerelease ? `${t('store.beta')} · ` : '';
+  const beta = (item.online ?? item.wait)?.prerelease ? `${t('store.beta')} · ` : '';
   return `${beta}${item.entry?.summary ?? item.held?.info.version ?? ''}` || undefined;
 }
 
@@ -45,8 +45,8 @@ export function AppsScreen({ state }: { state: AppState }) {
   /** An install or update followed in a modal. */
   const [following, setFollowing] = useState<number>();
   const [askingBetas, setAskingBetas] = useState(false);
-  /** An application whose newer version waits for NBT Manager's update: why, in a dialog. */
-  const [needing, setNeeding] = useState<AppItem>();
+  /** An application whose newer version cannot be taken yet: why, in a dialog. */
+  const [waiting, setWaiting] = useState<AppItem>();
   const ours = !!car && (!!car.desk || connection.carId === car.id);
   const link: LinkState = !car ? 'off' : car.desk || (ours && connection.state === 'connected') ? 'on'
     : ours && connection.state === 'joining' ? 'busy' : 'off';
@@ -82,11 +82,10 @@ export function AppsScreen({ state }: { state: AppState }) {
   const row = (item: AppItem) => {
     const download = downloads[item.id];
     const busy = isDownloading(download);
-    const waits = item.step === 'none' && !!item.needs;
     return (
       <Row key={item.id} icon={<AppIcon id={item.id} name={item.name} />} title={item.name} detail={detailOf(item, download)}
         detailLines={1} onPress={() => state.go({ app: item.id })}
-        right={busy ? undefined : waits ? <Pill dim onPress={() => setNeeding(item)}
+        right={busy ? undefined : item.wait ? <Pill dim onPress={() => setWaiting(item)}
           label={t(item.onCar ? 'app.tagUpdate' : 'apps.get')} />
           : item.step === 'none' ? undefined : <Pill filled={item.step !== 'get'} onPress={() => act(item)}
             label={t(item.step === 'get' ? 'apps.get' : item.step === 'update' ? 'app.tagUpdate' : 'app.tagInstall')} />}>
@@ -138,7 +137,8 @@ export function AppsScreen({ state }: { state: AppState }) {
       {problem ? <Body>{problem}</Body> : null}
       {following !== undefined ? <ActivityDialog id={following} onClose={() => setFollowing(undefined)} /> : null}
       {askingBetas ? <BetaOptIn onClose={() => setAskingBetas(false)} /> : null}
-      {needing ? <NeedsManagerDialog state={state} item={needing} onClose={() => setNeeding(undefined)} /> : null}
+      {waiting ? <WaitDialog state={state} car={car} item={waiting} onClose={() => setWaiting(undefined)}
+        onRead={() => void readCar()} /> : null}
     </ScrollView>
   );
 }

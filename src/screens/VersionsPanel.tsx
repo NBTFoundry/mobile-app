@@ -9,7 +9,7 @@ import type { AppState } from '../App';
 import { install } from '../car/operations';
 import { compareU64 } from '../protocol/bytes';
 import { fileFormat } from '../protocol/packageHeader';
-import { carReads, versionsOf, type AppItem, type VersionItem } from '../store/appList';
+import { versionsOf, waitFor, type AppItem, type VersionItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
 import { isDownloading, startDownload, useDownloads } from '../store/downloads';
 import { useBetas } from '../store/preferences';
@@ -18,7 +18,7 @@ import { Dialog } from '../ui/Dialog';
 import { PackageAbout } from '../ui/PackageAbout';
 import { formatDate, t } from '../i18n';
 import { ActivityDialog } from './ActivityDialog';
-import { NeedsManager } from './NeedsManager';
+import { WaitNote } from './WaitNote';
 
 /** NBT Manager 0.20.2 and later install an older version with their plain Install. */
 const MANAGER_PLAIN_INSTALL = '20002';
@@ -39,9 +39,10 @@ function VersionDialog({ state, car, item, v, onInstall, onClose }: {
 }) {
   const download = useDownloads()[item.id];
   const manager = item.id === 'manager';
-  // A newer package format than the car's NBT Manager reads: its update comes first.
+  // A download waits for a paired car and its NBT Manager version; a newer package format than it
+  // reads, for its update.
   const format = v.held ? fileFormat(v.held.info) : v.release?.files[0]?.format;
-  const unread = !!car && !manager && !carReads(car)(format);
+  const wait = waitFor(item.id, car, format, !v.held);
   const older = !!item.installed && compareU64(v.sequence, item.installed.sequence) < 0;
   const info = v.held?.info ?? v.release;
   const replaced = item.held && item.held !== v.held ? item.held.info.version : undefined;
@@ -49,7 +50,8 @@ function VersionDialog({ state, car, item, v, onInstall, onClose }: {
     {info ? <PackageAbout info={info} summary={item.entry?.summary} notes={v.release?.notes} /> : null}
     {older ? <Body>{manager ? t('versions.managerOlder')
       : t(plainInstall(car) ? 'versions.olderInstall' : 'versions.older', { version: item.installed!.version })}</Body> : null}
-    {unread ? <NeedsManager state={state} name={item.name} version={v.version} format={format} onLeave={onClose} />
+    {wait ? <WaitNote state={state} car={car} reason={wait} name={item.name} version={v.version} format={format}
+      onLeave={onClose} />
       : older && manager ? null : v.held ? (car
       ? <Button label={t(older ? 'versions.goBack' : item.onCar ? 'app.updateTo' : 'app.installVersion', { version: v.version })}
         onPress={() => onInstall(v.held!)} />

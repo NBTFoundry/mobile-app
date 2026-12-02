@@ -100,10 +100,13 @@ flowchart TD
   turning them on asks first (`BetaOptIn`, from More or the Apps tab's row). A
   download is checked against the catalog's size and SHA-256 and lands in Downloads like a
   picked file; downloads run one at a time (`store/downloads.ts`).
-- A release the car's NBT Manager cannot read yet (a newer package format, `managerReads`)
-  shows with a greyed Update or Get: pressed, it names the NBT Manager version it needs
-  (`managerReading`) and leads to NBT Manager's page. The app's page and its Versions say the
-  same instead of Download.
+- Applications download once a car is paired and its NBT Manager version read (it says which
+  packages it reads); until then they show with a greyed Get or Update (`waitFor`). So does a
+  version, from the catalog or this phone, that the car's NBT Manager cannot read (a newer
+  package format, `managerReads`). Pressed, the greyed step says why and leads on: Pair a car,
+  Read applications, or NBT Manager's page with the version it needs (`managerReading`). The
+  app's page and its Versions say the same instead of Download. NBT Manager's own releases
+  never wait.
 - Installs, removals, pairing and developer keys are approved on the car, never on the
   phone. NBT Manager releases use their own update flow; from 0.5.2 the car starts the new
   one at once.

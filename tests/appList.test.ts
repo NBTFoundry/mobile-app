@@ -8,15 +8,17 @@ import type { LibraryEntry } from '../src/store/library';
 jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
 jest.mock('../modules/car-link', () => ({ CarLink: {} }));
 
-const car = (apps: [string, string, string][] | undefined, manager?: [string, string] | null): CarRecord => ({
+/** `manager` left out: one that reads every format; `unread`: its version not read yet. */
+const car = (apps: [string, string, string][] | undefined, manager?: [string, string] | null | 'unread'): CarRecord => ({
   id: '0123456789abcdef', name: 'My car', ssid: 's', passphrase: 'p', bssid: 'b', address: '1.1.1.1:80',
   keyAlias: 'car-0123456789abcdef', keyId: 'ab'.repeat(32), protection: 'tee',
   apps: apps?.map(([id, version, sequence]) => ({ id, version, sequence, running: false })),
-  manager: manager ? { version: manager[0], sequence: manager[1], formats: [3], packages: [1] } : manager,
+  manager: manager === undefined ? { version: '0.21.0', sequence: '21000', formats: [3, 4], packages: [1, 2] }
+    : manager === 'unread' ? undefined : manager && { version: manager[0], sequence: manager[1], formats: [3], packages: [1] },
 });
-const held = (app: string, version: string, sequence: string, permissions?: number): LibraryEntry => ({
+const held = (app: string, version: string, sequence: string, permissions?: number, packageFormat?: number): LibraryEntry => ({
   sha256: `${app}${sequence}`.padEnd(64, '0'), fileName: `${app}.nbt`, size: 10, addedAt: 1,
-  info: { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [], permissions },
+  info: { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [], permissions, packageFormat },
 });
 const online = (id: string, name: string, ...releases: [string, string, boolean?, string[]?, string?][]): CatalogApp => ({
   id, name, summary: `${name} summary`, repo: `NBTFoundry/nf-${id}`, license: 'MIT', category: 'games',
@@ -53,8 +55,24 @@ it('offers the newest release the car\'s NBT Manager reads', () => {
     ['0.21.0', '210', false, undefined, 'NBTRLS4']);
   expect(appItem('manager', older, [], catalog(manager), false)).toMatchObject({ step: 'get', target: '0.20.0' });
   expect(appItem('manager', newer, [], catalog(manager), false)).toMatchObject({ step: 'get', target: '0.21.0' });
-  // No car: the newest.
-  expect(appItem('doom', undefined, [], catalog(doom), false)).toMatchObject({ target: '1.0.24' });
+  // No car: the newest, waiting for one.
+  expect(appItem('doom', undefined, [], catalog(doom), false)).toMatchObject({ step: 'none', wait: { reason: 'pair', version: '1.0.24' } });
+});
+
+it('downloads applications once a car is paired and its NBT Manager read', () => {
+  const doom = online('doom', 'Doom', ['1.0.24', '24']);
+  const manager = online('manager', 'NBT Manager', ['0.21.0', '21000']);
+  // Still listed, greyed.
+  const none = appList(undefined, [], catalog(doom, manager), false);
+  expect(none.more.map(i => [i.id, i.step, i.wait?.reason])).toEqual([['doom', 'none', 'pair']]);
+  // Paired, NBT Manager's version not read: read it first; NBT Manager's own update does not wait.
+  const unread = car([['doom', '1.0.23', '23']], 'unread');
+  expect(appItem('doom', unread, [], catalog(doom), false)).toMatchObject({ step: 'none', wait: { reason: 'read', version: '1.0.24' } });
+  expect(appItem('manager', unread, [], catalog(manager), false)).toMatchObject({ step: 'get', wait: undefined });
+  // A package already on this phone still goes to the car, which checks it reads it.
+  expect(appItem('doom', unread, [held('doom', '1.0.24', '24')], catalog(doom), false)).toMatchObject({ step: 'update', wait: undefined });
+  // An older manager (no version route) is known: it reads the first format.
+  expect(appItem('doom', car([['doom', '1.0.23', '23']], null), [], catalog(doom), false)).toMatchObject({ step: 'get' });
 });
 
 it('shows a release the car cannot read yet, waiting for NBT Manager', () => {
@@ -62,23 +80,29 @@ it('shows a release the car cannot read yet, waiting for NBT Manager', () => {
   const old = car([['diag', '0.5.1', '5001']], ['0.19.2', '19002']);
   // The car runs the newest it reads: nothing to do, the newer one waits.
   const item = appItem('diag', old, [], catalog(diag), true);
-  expect(item).toMatchObject({ step: 'none', needs: { version: '0.6.0' } });
+  expect(item).toMatchObject({ step: 'none', wait: { reason: 'manager', version: '0.6.0', format: 'NBTMGR2' } });
   // It counts among the updates, so the greyed step shows.
   expect(appList(old, [], catalog(diag), true).updates.map(i => i.id)).toEqual(['diag']);
-  // An older car offers the newest it reads, and still names the one waiting.
+  // An older car is offered the newest it reads first.
   const older = car([['diag', '0.5.0', '5000']], ['0.19.2', '19002']);
-  expect(appItem('diag', older, [], catalog(diag), true)).toMatchObject({ step: 'get', target: '0.5.1', needs: { version: '0.6.0' } });
+  expect(appItem('diag', older, [], catalog(diag), true)).toMatchObject({ step: 'get', target: '0.5.1', wait: undefined });
+  // A package downloaded before pairing that the car cannot read waits too, and does not hide the release it reads.
+  const lib = [held('diag', '0.6.0', '6000', undefined, 2)];
+  expect(appItem('diag', old, lib, catalog(diag), true)).toMatchObject({ step: 'none', wait: { reason: 'manager', version: '0.6.0' } });
+  expect(appItem('diag', older, lib, catalog(diag), true)).toMatchObject({ step: 'get', target: '0.5.1' });
+  expect(appItem('diag', old, lib, undefined, true)).toMatchObject({ step: 'none', wait: { reason: 'manager', version: '0.6.0' } });
   // An application with only releases the car cannot read shows among the rest, greyed.
   const only = online('gauges', 'Gauges', ['0.7.0', '7000', true, undefined, 'NBTMGR2']);
-  expect(appList(old, [], catalog(only), true).more.map(i => [i.id, i.step, i.needs?.version])).toEqual([['gauges', 'none', '0.7.0']]);
+  expect(appList(old, [], catalog(only), true).more.map(i => [i.id, i.step, i.wait?.version])).toEqual([['gauges', 'none', '0.7.0']]);
   // A manager that reads it: nothing waits.
   const newer = { ...old, manager: { version: '0.20.1', sequence: '20001', formats: [3, 4], packages: [1, 2] } };
-  expect(appItem('diag', newer, [], catalog(diag), true)).toMatchObject({ step: 'get', target: '0.6.0', needs: undefined });
+  expect(appItem('diag', newer, [], catalog(diag), true)).toMatchObject({ step: 'get', target: '0.6.0', wait: undefined });
+  expect(appItem('diag', newer, lib, catalog(diag), true)).toMatchObject({ step: 'update', target: '0.6.0' });
   // Betas off: the beta does not wait either.
-  expect(appItem('diag', old, [], catalog(diag), false).needs).toBeUndefined();
+  expect(appItem('diag', old, [], catalog(diag), false).wait).toBeUndefined();
   // NBT Manager's own newer formats come through its stepping stone, never greyed.
   const manager = online('manager', 'NBT Manager', ['0.20.1', '20001', true, undefined, 'NBTRLS4']);
-  expect(appItem('manager', old, [], catalog(manager), true).needs).toBeUndefined();
+  expect(appItem('manager', old, [], catalog(manager), true).wait).toBeUndefined();
 });
 
 it('offers betas only when chosen', () => {
@@ -101,7 +125,8 @@ it('installs what is downloaded and not on the car; without a car there is only 
   const lib = [held('gauges', '0.2.0', '9')];
   expect(appItem('gauges', car([]), lib, undefined, false)).toMatchObject({ onCar: false, step: 'install', target: '0.2.0' });
   expect(appItem('gauges', undefined, lib, undefined, false)).toMatchObject({ onCar: false, step: 'none' });
-  expect(appItem('gauges', undefined, [], catalog(online('gauges', 'Gauges', ['0.2.0', '9'])), false)).toMatchObject({ step: 'get' });
+  expect(appItem('gauges', undefined, [], catalog(online('gauges', 'Gauges', ['0.2.0', '9'])), false))
+    .toMatchObject({ step: 'none', wait: { reason: 'pair' } });
 });
 
 it('treats NBT Manager as on the car, also on a car that does not say which it runs', () => {
