@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { requireNativeModule, type EventSubscription } from 'expo-modules-core';
+import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
 
 /** What the installer core reports, one event at a time (see `src/installer/state.ts`). */
 export type InstallerEvent =
@@ -32,6 +32,11 @@ export type InstallTool =
 
 export type ConnectSettings = { host: string; port: number; user: string; password: string; gateway: string | null };
 
+export type InstallNetworkPolicy = {
+  networkOrder: readonly ('tethered' | 'ethernet' | 'interface' | 'wifi')[];
+  ethernetInterfacePrefixes: readonly string[];
+};
+
 type CarInstallNative = {
   /** The manager release built into this app (kit builds; the store app has none), and `files`:
    * the core has the manager's key, so `release` can accept a downloaded one. */
@@ -44,7 +49,8 @@ type CarInstallNative = {
   /** Holds the car's network (a USB Ethernet adapter's cable when one is up, the phone's Ethernet
    * sharing on that cable, else the Wi-Fi the phone is on) and mobile data, then connects in the
    * background. `cable`: either wired case. */
-  connect(settings: ConnectSettings): Promise<{ addresses: string[]; mobileData: boolean; cable: boolean }>;
+  connect(settings: ConnectSettings & Partial<InstallNetworkPolicy>):
+    Promise<{ addresses: string[]; mobileData: boolean; cable: boolean }>;
   confirmActivation(approve: boolean): void;
   /** `uri`: the file `release` accepted, or null for the built-in release. */
   install(uri: string | null): boolean;
@@ -55,4 +61,8 @@ type CarInstallNative = {
 };
 
 /** Installs NBT Manager over a Wi-Fi ENET adapter. Errors carry a fixed code in `message`. */
-export const CarInstall = requireNativeModule<CarInstallNative>('CarInstall');
+const native = requireOptionalNativeModule<CarInstallNative>('CarInstall');
+/** Android only for now: the installer core has no iOS side yet (docs/ios.md). */
+export const installerAvailable = native !== null;
+/** Use only when `installerAvailable`: the installer's screens and rows are hidden otherwise. */
+export const CarInstall = native as CarInstallNative;

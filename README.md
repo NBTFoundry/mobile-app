@@ -253,8 +253,8 @@ are EAS's, from 1000; kit APKs keep their own key and the kit sequence, so a pho
 moves between a store build and a kit APK only by uninstalling (and pairing again).
 
 Between store builds, `yarn ota "What changed"` publishes the committed JavaScript as an
-update for the builds whose native side it matches; phones download it by themselves and start it the
-next time the app opens.
+update for the two newest store builds, each with its own native side; phones download it by
+themselves and start it the next time the app opens.
 A native change takes a store build ([docs/updates.md](docs/updates.md)).
 
 iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.

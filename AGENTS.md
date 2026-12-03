@@ -43,5 +43,7 @@ native module. Test fixtures do not establish compatibility with a car.
 - An update between store builds (`yarn ota`) carries JavaScript only. Native
   changes change `plugins/runtimeVersion.js`'s value by themselves and take a
   store build; never pin the runtime version by hand (`docs/updates.md`).
+  `yarn ota` goes to the two newest store builds: JavaScript that needs native
+  code the older one lacks checks for it, or raises `updates.oldestBuild`.
 - Release builds use the dedicated external keystore and must match the
   committed certificate fingerprint. Preserve commit signing.

@@ -6,7 +6,13 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.TetheringInterface
+import android.net.TetheringManager
+import android.os.Build
+import androidx.annotation.RequiresApi
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlin.coroutines.resume
@@ -16,23 +22,14 @@ class InstallException(val code: String) : Exception(code)
 /**
  * The two networks the installer needs, held while it runs.
  *
- * The car, in this order:
- * - the ENET cable on a USB Ethernet adapter, as a wired network of Android's
- *   (only if something on the cable gives addresses);
- * - the same cable with the phone's Ethernet sharing (tethering) on: the car
- *   has no DHCP server and Android takes no link-local address, so the phone
- *   serves the addresses and the car's modules take theirs from it. Android
- *   holds no network for it: `car` is null and the core's sockets follow the
- *   routing table, which reaches the shared subnet;
- * - else the Wi-Fi the phone is on, which the user joined in Android's Wi-Fi
- *   settings (the Wi-Fi ENET adapter's).
- * Requested without the internet capability, since the car offers none, and
- * held so Android keeps it.
+ * The car: Android-reported Ethernet sharing, a managed wired network, a
+ * shared interface found by name, or the user's Wi-Fi ENET adapter.
+ * Android-managed connections are held while the installer uses them.
  * The internet: mobile data, for the SSH activation service. Requesting it
  * keeps mobile data up while the Wi-Fi is connected; without it, enabling SSH
  * fails and everything else still works.
  */
-class InstallNetworks(context: Context) {
+internal class InstallNetworks(private val context: Context) {
   private val connectivity = context.getSystemService(ConnectivityManager::class.java)
   private val callbacks = mutableListOf<ConnectivityManager.NetworkCallback>()
 
@@ -44,25 +41,62 @@ class InstallNetworks(context: Context) {
     val cable: Boolean,
   )
 
-  suspend fun acquire(): Held {
+  private data class CarRoute(
+    val network: Network?,
+    val addresses: List<Pair<String, Int>>,
+    val cable: Boolean,
+  )
+
+  suspend fun acquire(policy: InstallNetworkPolicy, detail: (String) -> Unit): Held {
     release()
-    val cable = ethernetUp()
-    if (!cable) {
-      val shared = sharedEthernet()
-      if (shared.isNotEmpty()) return Held(null, shared, mobileData(), cable = true)
+    try {
+      for (source in policy.order) {
+        val route = when (source) {
+          InstallNetwork.TETHERED -> {
+            val names = if (Build.VERSION.SDK_INT >= 36) TetheredEthernet.names(context) else null
+            detail(if (names == null) "Ethernet sharing status unavailable."
+            else "Android reports ${names.size} shared Ethernet interface(s).")
+            names?.let { sharedEthernet(policy, it, detail) }
+          }
+          InstallNetwork.ETHERNET -> if (ethernetUp()) managedRoute(cable = true, detail) else {
+            detail("No managed Ethernet network was visible.")
+            null
+          }
+          InstallNetwork.INTERFACE -> sharedEthernet(policy, null, detail)
+          InstallNetwork.WIFI -> managedRoute(cable = false, detail)
+        }
+        if (route != null) {
+          detail("Selected car network: ${source.key}.")
+          return Held(route.network, route.addresses, mobileData(), route.cable)
+        }
+      }
+      throw InstallException("no-wifi")
+    } catch (error: Exception) {
+      release()
+      throw error
     }
+  }
+
+  private suspend fun managedRoute(cable: Boolean, detail: (String) -> Unit): CarRoute? {
     val carRequest = NetworkRequest.Builder()
       .addTransportType(if (cable) NetworkCapabilities.TRANSPORT_ETHERNET else NetworkCapabilities.TRANSPORT_WIFI)
       .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
       .build()
-    val car = request(carRequest, WIFI_MS) ?: throw InstallException("no-wifi")
+    val car = request(carRequest, WIFI_MS)
+    if (car == null) {
+      release()
+      detail(if (cable) "Managed Ethernet did not become available." else "Wi-Fi did not become available.")
+      return null
+    }
     val addresses = connectivity.getLinkProperties(car)?.linkAddresses.orEmpty()
       .mapNotNull { link -> (link.address as? Inet4Address)?.hostAddress?.let { it to link.prefixLength } }
     if (addresses.isEmpty()) {
       release()
-      throw InstallException("no-address")
+      detail(if (cable) "Managed Ethernet has no IPv4 address." else "Wi-Fi has no IPv4 address.")
+      if (!cable) throw InstallException("no-address")
+      return null
     }
-    return Held(car, addresses, mobileData(), cable)
+    return CarRoute(car, addresses, cable)
   }
 
   private suspend fun mobileData(): Network? {
@@ -73,24 +107,28 @@ class InstallNetworks(context: Context) {
     return request(mobile, MOBILE_MS)
   }
 
-  /**
-   * The IPv4 addresses of an Ethernet interface the phone shares (tethering):
-   * up, named `eth*` as USB Ethernet adapters are, and carrying none of
-   * Android's networks (a wired network of Android's is `ethernetUp`).
-   */
   @Suppress("DEPRECATION") // allNetworks: a snapshot is all that is needed here.
-  private fun sharedEthernet(): List<Pair<String, Int>> {
-    val owned = connectivity.allNetworks
+  private fun sharedEthernet(
+    policy: InstallNetworkPolicy,
+    reported: Set<String>?,
+    detail: (String) -> Unit,
+  ): CarRoute? {
+    if (reported?.isEmpty() == true) return null
+    val owned = if (reported != null) emptySet() else connectivity.allNetworks
       .mapNotNull { connectivity.getLinkProperties(it)?.interfaceName }
       .toSet()
     val interfaces = try {
       NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
     } catch (e: Exception) {
-      emptyList()
+      detail("Android could not list network interfaces.")
+      return null
     }
-    return interfaces
-      .filter { it.name.startsWith("eth") && it.name !in owned && isUp(it) }
-      .flatMap { sharedAddresses(it) }
+    val up = interfaces.filter(::isUp)
+    val candidates = up.filter { policy.acceptsInterface(it.name, reported, owned) }
+    val addresses = candidates.flatMap(::sharedAddresses)
+    val source = if (reported == null) "Interface fallback" else "Reported Ethernet sharing"
+    detail("$source: ${up.size} active interface(s), ${candidates.size} matched, ${addresses.size} usable IPv4 address(es).")
+    return addresses.takeIf { it.isNotEmpty() }?.let { CarRoute(null, it, cable = true) }
   }
 
   private fun isUp(iface: NetworkInterface): Boolean =
@@ -148,5 +186,36 @@ class InstallNetworks(context: Context) {
   companion object {
     const val WIFI_MS = 5_000
     const val MOBILE_MS = 8_000
+  }
+}
+
+@RequiresApi(36)
+private object TetheredEthernet {
+  // The public callback returns this AOSP type; its named constant is a system API.
+  private const val ETHERNET_TYPE = 5
+
+  suspend fun names(context: Context): Set<String>? {
+    val tethering = context.getSystemService(TetheringManager::class.java) ?: return null
+    val snapshot = CompletableDeferred<Set<String>>()
+    val callback = object : TetheringManager.TetheringEventCallback {
+      override fun onTetheredInterfacesChanged(interfaces: Set<TetheringInterface>) {
+        snapshot.complete(interfaces.filter { it.type == ETHERNET_TYPE }
+          .mapTo(mutableSetOf()) { it.getInterface() })
+      }
+    }
+    try {
+      tethering.registerTetheringEventCallback({ it.run() }, callback)
+    } catch (error: RuntimeException) {
+      return null
+    }
+    return try {
+      withTimeoutOrNull(1_000L) { snapshot.await() }
+    } finally {
+      try {
+        tethering.unregisterTetheringEventCallback(callback)
+      } catch (error: RuntimeException) {
+        // The service may already have removed the callback.
+      }
+    }
   }
 }

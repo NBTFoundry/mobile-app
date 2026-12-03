@@ -71,11 +71,11 @@ unless its Pages run logs "Google Play not read".
 ## Updates between store builds
 
 `yarn ota "What changed"` (channel `production`; `preview` as a second
-argument) publishes the committed JavaScript: clean tree, checks, then `eas
-update`. It reaches only the builds on the runtime it prints
-(`plugins/runtimeVersion.js`; `npx eas-cli build:list` shows each build's). A
-native change gives another runtime: release it with `yarn play:closed`
-instead. Only when the user asks, like a store build. Phones take an update
+argument; `--dry-run`) publishes the committed JavaScript to the two newest
+store builds: clean tree, checks, then `eas update` per build, the older one
+with its own native side put back for the upload (`docs/updates.md`). It ends
+with what each build got. A native change gives another runtime: release it
+with `yarn play:closed` instead. Only when the user asks, like a store build. Phones take an update
 when their user asks (More › About), never by themselves (`docs/updates.md`).
 Diagnostics: the Expo dashboard's Observe tab, `npx eas-cli observe:metrics-summary`.
 

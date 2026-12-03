@@ -1,8 +1,12 @@
 {
   "name": "nbt-manager",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "main": "index.ts",
+  "updates": {
+    "builds": 2,
+    "oldestBuild": "0.5.0"
+  },
   "scripts": {
     "start": "expo start --dev-client --lan --port 8082",
     "android": "expo run:android --port 8082",
@@ -18,7 +22,7 @@
     "release": "scripts/build-release.sh",
     "play": "npx eas-cli build -p android --profile production --auto-submit --non-interactive --no-wait",
     "play:closed": "npx eas-cli build -p android --profile production --auto-submit-with-profile closed --non-interactive --no-wait",
-    "ota": "scripts/publish-update.sh",
+    "ota": "node scripts/publishUpdate.js",
     "icons": "node scripts/app-icons.mjs",
     "lottie": "node scripts/make-lottie.mjs",
     "eas-build-post-install": "eas/build-core.sh"

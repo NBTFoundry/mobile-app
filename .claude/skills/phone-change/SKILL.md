@@ -40,6 +40,8 @@ Rules:
 - Native code, a native dependency, `plugins/`, `assets/` or `app.config.ts`
   changed: the runtime version changes, and the next release must be a store
   build, not `yarn ota` (`docs/updates.md`).
+- `yarn ota` also sends the JavaScript to the previous store build: code that
+  needs native code it lacks checks for it, or raises `updates.oldestBuild`.
 - Every user-visible text in all seven languages (`gui-text`).
 
 Tests: Jest in `tests/`, with `expo-file-system`, `../modules/car-link` and
