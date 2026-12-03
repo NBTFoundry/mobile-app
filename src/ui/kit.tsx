@@ -20,9 +20,9 @@ export function Title({ children }: { children: ReactNode }) {
   return <Text style={styles.title} accessibilityRole="header">{children}</Text>;
 }
 
-export function Heading({ children }: { children: ReactNode }) {
+export function Heading({ children, center }: { children: ReactNode; center?: boolean }) {
   const styles = useStyles(makeStyles);
-  return <Text style={styles.heading} accessibilityRole="header">{children}</Text>;
+  return <Text style={[styles.heading, center && styles.center]} accessibilityRole="header">{children}</Text>;
 }
 
 /** A line that leads a panel: what it is about. */
@@ -32,9 +32,9 @@ export function Strong({ children }: { children: ReactNode }) {
 }
 
 /** `lines`: no more than that many, the last one ending in an ellipsis. */
-export function Body({ children, muted, lines }: { children: ReactNode; muted?: boolean; lines?: number }) {
+export function Body({ children, muted, lines, center }: { children: ReactNode; muted?: boolean; lines?: number; center?: boolean }) {
   const styles = useStyles(makeStyles);
-  return <Text numberOfLines={lines} style={[styles.body, muted && styles.muted]}>{children}</Text>;
+  return <Text numberOfLines={lines} style={[styles.body, muted && styles.muted, center && styles.center]}>{children}</Text>;
 }
 
 /** A small heading over a title or a section, after the theme's slanted bar; `plain` for a
@@ -158,6 +158,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   title: { color: colors.text, fontSize: 30, fontWeight: '700', letterSpacing: -0.8, lineHeight: 35 },
   heading: { color: colors.text, fontSize: 22, fontWeight: '600', letterSpacing: -0.3 },
   body: { color: colors.text, fontSize: 16, lineHeight: 23 },
+  center: { textAlign: 'center' },
   muted: { color: colors.muted },
   label: { color: colors.muted, fontSize: 13, fontWeight: '600', letterSpacing: 0.2 },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 10 },

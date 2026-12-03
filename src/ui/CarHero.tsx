@@ -16,7 +16,7 @@ const REDUCED_HEAD = [1, 0.65, 0.35];
 const SCREEN_BEZEL =
   'M 137 17 L 269 17 Q 274 17 275 22 L 282 70 Q 283 75 278 75 L 128 75 Q 123 75 124 70 L 131 22 Q 132 17 137 17 Z';
 
-export function CarHero({ state, requesting = false }: { state: LinkState; requesting?: boolean }) {
+export function CarHero({ state, requesting = false, height = 56 }: { state: LinkState; requesting?: boolean; height?: number }) {
   const colors = useColors();
   const still = useReducedMotion();
   const [wifiPhase] = useState(() => new Animated.Value(0));
@@ -50,7 +50,7 @@ export function CarHero({ state, requesting = false }: { state: LinkState; reque
 
   const dotOpacity = state === 'on' ? 1 : state === 'busy' ? 0.6 : 0.25;
   return (
-    <Svg width="100%" height={84} viewBox="0 0 300 92" fill="none" strokeLinecap="round" strokeLinejoin="round"
+    <Svg width="100%" height={height} viewBox="0 14 300 64" fill="none" strokeLinecap="round" strokeLinejoin="round"
       accessibilityElementsHidden importantForAccessibility="no">
       <Rect x={20} y={18} width={32} height={56} rx={6} stroke={colors.muted} strokeWidth={2} />
       <Path d="M32 67h8" stroke={colors.muted} strokeWidth={2} />

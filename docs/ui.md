@@ -49,7 +49,8 @@ flowchart TD
   NBT Manager only goes forward: its older releases are listed, not offered.
 - **Car** (`CarScreen`, `CarToolScreen`): when no car is paired, presents two setup cards:
   starting the NBT Manager installer wizard or pairing an already-installed car. Once paired,
-  shows the link (a drawing that moves while it is made), when the applications were read, NBT
+  shows a clickable link card (a drawing that moves while joining Wi-Fi or sending HTTP requests,
+  with centered status and refresh cue; tapping reads or refreshes the car's applications), NBT
   Manager's version and update, then Health and Tools (including the installer). Self test and
   Crash reports show what was read last (`CarRecord.health`). Self test's
   "Take part in the test" reads the car's three test pages every second, for five minutes at
