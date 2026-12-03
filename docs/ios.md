@@ -7,8 +7,13 @@ installer (`car-install`, the Rust core) is Android only for now: `installerAvai
 on iOS and its rows are hidden. Not yet run with a car.
 
 Build on an iPhone from a Mac: `yarn expo prebuild --platform ios`, `pod install` in `ios/`,
-then `yarn expo run:ios --device` (or Xcode, team Cloud Based Software SRL, which has the
-Hotspot Configuration capability) and `yarn start` for Metro.
+then `yarn expo run:ios --device` (or Xcode, with a team of the Apple Developer Program: free
+accounts lack the Hotspot Configuration capability) and `yarn start` for Metro. Built on an
+iPhone and on EAS (`--profile simulator`, 3 Dec).
+
+Follow-ups: `CarLinkModule.network` is a `lazy var` reached from several queues (a lock
+would make its first use safe); the desk car is off in the simulator (no provisioning
+profile there, so `get-task-allow` reads false).
 
 ## Already shared
 
