@@ -38,8 +38,10 @@ const config: ExpoConfig = {
     supportsTablet: false,
     runtimeVersion: runtimeVersion(__dirname, 'ios'),
     // Mixed localizations: iOS shows the permission texts of `locales` in the phone's language.
+    // No encryption of its own: HTTPS is the system's, and the car key only signs (owner's
+    // answer, 3 Dec). The installer core (SSH) on iOS changes this.
     infoPlist: { NSLocalNetworkUsageDescription: 'Reach your car over its Wi-Fi.',
-      CFBundleAllowMixedLocalizations: true },
+      CFBundleAllowMixedLocalizations: true, ITSAppUsesNonExemptEncryption: false },
     // Joining the car's Wi-Fi: a capability of the Apple Developer Program.
     entitlements: { 'com.apple.developer.networking.HotspotConfiguration': true },
   },

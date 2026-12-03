@@ -61,8 +61,9 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 
 - No back button on the phone: every page has Back; a swipe from the edge is to add.
 - The QR scanner is the system's, not Google's ML Kit: the privacy page gets an iOS part.
-- App Store Connect asks what Play's Data safety form asks (`store/listing.md`), and about
-  encryption (the installer core carries SSH): the account owner's answers.
+- App Store Connect asks what Play's Data safety form asks (`store/listing.md`): the account
+  owner's answers. Encryption: `ITSAppUsesNonExemptEncryption` is false (system HTTPS, signing
+  only); the installer core (SSH) on iOS makes it true, with the export answers that follow.
 - An application's package picked from Files, a log shared: check both on a device.
 - The Car tab's first screen still says to install NBT Manager first, which an iPhone cannot
   do yet: an iOS text (seven languages) pointing to the desktop installer or an Android phone.
