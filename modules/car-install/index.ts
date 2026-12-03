@@ -38,10 +38,11 @@ export type InstallNetworkPolicy = {
 };
 
 type CarInstallNative = {
-  /** The manager release built into this app (kit builds; the store app has none), and `files`:
-   * the core has the manager's key, so `release` can accept a downloaded one. */
+  /** The manager release built into this app (kit builds; the store app has none), `files`: the
+   * core has the manager's key, so `release` can accept a downloaded one, and the release formats
+   * it reads (`NBTRLS<n>`; absent from builds before NBTRLS4: up to NBTRLS3). */
   bundled(): { available: boolean; version: string; sequence: number; message: string; testApp: boolean;
-    controllerExample: string; files: boolean };
+    controllerExample: string; files: boolean; formats?: string[] };
   /** A manager release in a file of the app's storage: `available` when the core's key verifies
    * it and it is not older than a built-in one. */
   release(uri: string): { available: boolean; version: string; sequence: number };

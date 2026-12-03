@@ -23,6 +23,9 @@ yarn test:contract                                # protocol against the manager
   plugin, permission or installer change, not for JavaScript.
 - No Android SDK at hand, or only the JavaScript changed: `yarn expo export
   --platform android --output-dir <scratchpad>/export` proves the bundle builds.
+- CI (`.github/workflows/ci.yml`) runs the first two lines and the bundle check on every
+  push to `main` or `ios` and every pull request, forks included, plus an unsigned iOS
+  simulator build (macOS runner) when `platforms` names iOS. The contract test stays local.
 - Report phone, car and release-signing checks separately (`AGENTS.md`): Jest
   and the debug APK are not a car test.
 

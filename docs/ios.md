@@ -64,6 +64,8 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 - App Store Connect asks what Play's Data safety form asks (`store/listing.md`), and about
   encryption (the installer core carries SSH): the account owner's answers.
 - An application's package picked from Files, a log shared: check both on a device.
+- The Car tab's first screen still says to install NBT Manager first, which an iPhone cannot
+  do yet: an iOS text (seven languages) pointing to the desktop installer or an Android phone.
 
 ## In place
 

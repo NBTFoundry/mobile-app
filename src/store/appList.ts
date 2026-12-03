@@ -4,8 +4,10 @@
  * with its next step. No React here: tests use it. */
 import { compareU64 } from '../protocol/bytes';
 import { PERM } from '../protocol/permissions';
+import { fileFormat } from '../protocol/packageHeader';
+import { managerReads } from '../protocol/replies';
 import type { CarRecord } from './cars';
-import { releaseFor, type Catalog, type CatalogApp, type CatalogRelease } from './catalog';
+import { releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
 import { appLabel, newestFor, type LibraryEntry } from './library';
 
 /** `get`: download the newer release; `install` and `update`: send the downloaded package to
@@ -28,28 +30,66 @@ export type AppItem = {
   step: Step;
   /** The version `step` leads to. */
   target?: string;
+  /** A newer version that cannot be taken yet (`step` is then `none`): shown greyed. */
+  wait?: Wait;
 };
+
+/** Why a version of an application cannot be taken yet: no car paired, the version of the car's
+ * NBT Manager not read yet (it says which packages it reads), or a package format newer than it
+ * reads. NBT Manager's own releases never wait. */
+export type WaitReason = 'pair' | 'read' | 'manager';
+export type Wait = { reason: WaitReason; version: string; sequence: string; format?: string; prerelease?: boolean };
 
 /** `betaOnly`: catalog applications left out because they have only betas and betas are off. */
 export type AppList = { updates: AppItem[]; onCar: AppItem[]; more: AppItem[]; betaOnly: number };
 
 const newer = (a: string, b: string | undefined) => b === undefined || compareU64(a, b) > 0;
 
+/** What the car's NBT Manager reads: its own releases' formats and packages' (no car: any). */
+export const carReads = (car: CarRecord | undefined): Reads => format => managerReads(car?.manager, format);
+
+/** Why one version of an application cannot be taken yet: downloaded from the catalog
+ * (`download`), or sent to the car. */
+export function waitFor(id: string, car: CarRecord | undefined, format: string | undefined,
+  download: boolean): WaitReason | undefined {
+  if (id === 'manager') return undefined;
+  if (download && (!car || car.manager === undefined)) return car ? 'read' : 'pair';
+  return car && !carReads(car)(format) ? 'manager' : undefined;
+}
+
 export function appItem(id: string, car: CarRecord | undefined, library: LibraryEntry[],
   catalog: Catalog | undefined, betas: boolean): AppItem {
   const manager = id === 'manager';
   const entry = catalog?.apps.find(a => a.id === id);
-  const offered = entry && releaseFor(entry, betas);
+  const reads = carReads(car);
+  // The newest release the car reads: an older manager is offered its own update first.
+  const offered = entry && releaseFor(entry, betas, reads);
   const installed = manager ? car?.manager ?? undefined : car?.apps?.find(a => a.id === id);
   const onCar = !!car && (manager || !!installed);
   const held = newestFor(library, id);
+  // Its own releases, the car's NBT Manager judges itself.
+  const sendable = held && !waitFor(id, car, fileFormat(held.info), false) ? held : undefined;
   // A car that does not say which NBT Manager it runs is offered the newest release.
-  const online = offered && newer(offered.sequence, installed?.sequence) && newer(offered.sequence, held?.info.sequence)
+  const online = offered && newer(offered.sequence, installed?.sequence) && newer(offered.sequence, sendable?.info.sequence)
     ? offered : undefined;
-  const send = held && newer(held.info.sequence, installed?.sequence);
-  const step: Step = online ? 'get' : !car || !send ? 'none' : onCar ? 'update' : 'install';
-  return { id, entry, installed, onCar, held, online, step, name: entry?.name ?? appLabel(id),
-    target: step === 'get' ? online?.version : step === 'none' ? undefined : held?.info.version };
+  const send = sendable && newer(sendable.info.sequence, installed?.sequence);
+  // Applications download once the car's NBT Manager is known.
+  const early = online && waitFor(id, car, online.files[0]?.format, true);
+  const step: Step = online && !early ? 'get' : !car || !send ? 'none' : onCar ? 'update' : 'install';
+  // The newest version the car's NBT Manager cannot read, from the catalog or this phone.
+  const newest = entry && releaseFor(entry, betas);
+  const unread = [
+    ...(newest ? [{ version: newest.version, sequence: newest.sequence, format: newest.files[0]?.format,
+      prerelease: newest.prerelease }] : []),
+    ...(held ? [{ version: held.info.version, sequence: held.info.sequence, format: fileFormat(held.info) }] : []),
+  ].filter(v => waitFor(id, car, v.format, false)).sort((a, b) => compareU64(b.sequence, a.sequence))[0];
+  const wait: Wait | undefined = step !== 'none' ? undefined : early && online
+    ? { reason: early, version: online.version, sequence: online.sequence, format: online.files[0]?.format,
+      prerelease: online.prerelease }
+    : unread && [offered?.sequence, installed?.sequence, sendable?.info.sequence]
+      .every(s => newer(unread.sequence, s)) ? { reason: 'manager', ...unread } : undefined;
+  return { id, entry, installed, onCar, held, online, step, wait, name: entry?.name ?? appLabel(id),
+    target: step === 'get' ? online?.version : step === 'none' ? undefined : sendable?.info.version };
 }
 
 /** Updates first (NBT Manager's too), then what the car runs, then what can be added to it. */
@@ -59,12 +99,13 @@ export function appList(car: CarRecord | undefined, library: LibraryEntry[], cat
     'manager',
     ...(car?.apps ?? []).map(a => a.id),
     ...library.map(e => e.info.app),
+    // Releases that cannot be taken yet show too, greyed (`wait`).
     ...(catalog?.apps ?? []).filter(a => releaseFor(a, betas)).map(a => a.id),
   ])];
   const list: AppList = { updates: [], onCar: [], more: [],
     betaOnly: (catalog?.apps ?? []).filter(a => !ids.includes(a.id) && releaseFor(a, true)).length };
   for (const item of ids.map(id => appItem(id, car, library, catalog, betas))) {
-    if (item.onCar && item.step !== 'none') list.updates.push(item);
+    if (item.onCar && (item.step !== 'none' || item.wait)) list.updates.push(item);
     // NBT Manager is the car's own: it shows here only with an update, else on the Car tab.
     else if (item.id === 'manager') continue;
     else if (item.onCar) list.onCar.push(item);

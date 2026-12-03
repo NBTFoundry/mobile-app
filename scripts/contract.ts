@@ -121,11 +121,12 @@ async function main() {
     check(systemLog.tail === 'slog: iDrive started\n' && readFileSync(new URL(systemLog.uri), 'ascii') === systemLog.tail,
       'the system log is saved to a file and its end shown');
     // The installed manager, from either listener. The host car's launcher is a stand-in that
-    // lists no format, so an update from the phone can use NBTRLS1 only.
+    // lists no format, so an update from the phone can use NBTRLS1 only; its worker installs
+    // packages as they are or compressed (NBTMGR2, as the host car's are).
     for (const session of [worker, door]) {
       const manager = await readManager(session);
-      check(manager?.version === 'v1' && manager.sequence === '1' && manager.formats.join() === '1',
-        'the car names its manager and the release formats it takes');
+      check(manager?.version === 'v1' && manager.sequence === '1' && manager.formats.join() === '1'
+        && manager.packages.join() === '1,2', 'the car names its manager and the formats it takes');
       // The host car reports no make and its Theme setting is Automatic: BMW's.
       check(await readTheme(session) === 'bmw', 'the car names the theme its screen shows');
       // No self test run on this car yet (Settings › Self test).

@@ -4,16 +4,22 @@
  * others go round while the action runs. With reduced motion, or `still`, one frame is shown. */
 import LottieView, { type AnimationObject } from 'lottie-react-native';
 import { View } from 'react-native';
+import cable from './lottie/cable.json';
 import confirm from './lottie/confirm.json';
 import connect from './lottie/connect.json';
 import done from './lottie/done.json';
+import download from './lottie/download.json';
 import failed from './lottie/failed.json';
+import restart from './lottie/restart.json';
 import transfer from './lottie/transfer.json';
+import unlock from './lottie/unlock.json';
 import working from './lottie/working.json';
 import { useReducedMotion } from './motion';
 import { useColors } from './theme';
 
-const SOURCES = { working, connect, transfer, confirm, done, failed } satisfies Record<string, AnimationObject>;
+const SOURCES = {
+  working, connect, cable, download, unlock, restart, transfer, confirm, done, failed,
+} satisfies Record<string, AnimationObject>;
 export type LottieName = keyof typeof SOURCES;
 
 /** `mark`: the colour of `done` and `failed` (green and red otherwise). */
@@ -30,6 +36,7 @@ export function Lottie({ name, size = 96, still, mark }: { name: LottieName; siz
         colorFilters={[
           { keypath: 'ink', color: colors.text }, { keypath: 'muted', color: colors.muted },
           { keypath: 'line', color: colors.line }, { keypath: 'accent', color: colors.accent },
+          { keypath: 'glow', color: colors.glow },
           { keypath: 'mark', color: mark ?? (name === 'done' ? colors.ok : colors.bad) },
         ]} />
     </View>

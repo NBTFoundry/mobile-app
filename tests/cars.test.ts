@@ -44,6 +44,14 @@ it('keeps both pairings when storage writes overlap', async () => {
   expect(loaded.cars.map(item => item.id)).toEqual([car.id, other.id]);
   expect(loaded.selected).toBe(other.id);
 });
+it('reads a stored manager from before package formats as NBTMGR1 only', async () => {
+  await saveCar(car, true);
+  storage.set(`car.${car.id}`, JSON.stringify({ ...car, manager: { version: 'v3', sequence: '3', formats: [1, 2, 3] } }));
+  expect((await loadCars()).cars[0]!.manager).toEqual({ version: 'v3', sequence: '3', formats: [1, 2, 3], packages: [1] });
+  storage.set(`car.${car.id}`, JSON.stringify({ ...car,
+    manager: { version: 'v4', sequence: '4', formats: [3, 4], packages: [1, 2] } }));
+  expect((await loadCars()).cars[0]!.manager).toEqual({ version: 'v4', sequence: '4', formats: [3, 4], packages: [1, 2] });
+});
 it('keeps the theme the car showed last, and drops one it cannot read', async () => {
   await saveCar(car, true);
   await rememberApps(car.id, apps, undefined, 'supra');

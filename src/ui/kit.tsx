@@ -20,9 +20,9 @@ export function Title({ children }: { children: ReactNode }) {
   return <Text style={styles.title} accessibilityRole="header">{children}</Text>;
 }
 
-export function Heading({ children }: { children: ReactNode }) {
+export function Heading({ children, center }: { children: ReactNode; center?: boolean }) {
   const styles = useStyles(makeStyles);
-  return <Text style={styles.heading} accessibilityRole="header">{children}</Text>;
+  return <Text style={[styles.heading, center && styles.center]} accessibilityRole="header">{children}</Text>;
 }
 
 /** A line that leads a panel: what it is about. */
@@ -32,9 +32,9 @@ export function Strong({ children }: { children: ReactNode }) {
 }
 
 /** `lines`: no more than that many, the last one ending in an ellipsis. */
-export function Body({ children, muted, lines }: { children: ReactNode; muted?: boolean; lines?: number }) {
+export function Body({ children, muted, lines, center }: { children: ReactNode; muted?: boolean; lines?: number; center?: boolean }) {
   const styles = useStyles(makeStyles);
-  return <Text numberOfLines={lines} style={[styles.body, muted && styles.muted]}>{children}</Text>;
+  return <Text numberOfLines={lines} style={[styles.body, muted && styles.muted, center && styles.center]}>{children}</Text>;
 }
 
 /** A small heading over a title or a section, after the theme's slanted bar; `plain` for a
@@ -50,7 +50,9 @@ export function Label({ children, plain }: { children: ReactNode; plain?: boolea
   );
 }
 
-type ButtonProps = { label: string; onPress: () => void; kind?: 'primary' | 'plain' | 'danger'; disabled?: boolean; expanded?: boolean };
+type ButtonProps = {
+  label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'plain' | 'danger'; disabled?: boolean; expanded?: boolean;
+};
 
 export function Button({ label, onPress, kind = 'primary', disabled, expanded }: ButtonProps) {
   const styles = useStyles(makeStyles);
@@ -71,24 +73,26 @@ export function Panel({ children, style }: { children: ReactNode; style?: ViewSt
 
 /** A line of a list. `icon`: what stands before it; `value`: a short muted text at its end;
  * `right`: what replaces the chevron (a pill, a switch); `children`: under the detail. */
-export function Row({ title, detail, detailLines, tag, tagColor, onPress, expanded, icon, value, right, compact, children }: {
+export function Row({ title, detail, detailLines, tag, tagColor, onPress, expanded, icon, value, right, compact, dimmed, children }: {
   title: string; detail?: string; detailLines?: number; tag?: string; tagColor?: string; onPress?: () => void; expanded?: boolean;
-  icon?: ReactNode; value?: string; right?: ReactNode; compact?: boolean; children?: ReactNode;
+  icon?: ReactNode; value?: string; right?: ReactNode; compact?: boolean; dimmed?: boolean; children?: ReactNode;
 }) {
   const colors = useColors();
   const styles = useStyles(makeStyles);
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityState={{ expanded }}
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityState={{ expanded, disabled: dimmed }}
       style={({ pressed }) => [styles.row, compact && styles.rowCompact, pressed && styles.pressed]}>
-      {icon}
-      <View style={styles.rowText}>
+      {icon ? (dimmed ? <View style={styles.dim}>{icon}</View> : icon) : null}
+      <View style={[styles.rowText, dimmed && styles.dim]}>
         <Text style={styles.rowTitle}>{title}</Text>
         {detail ? <Text numberOfLines={detailLines} style={styles.rowDetail}>{detail}</Text> : null}
         {children}
       </View>
-      {value ? <Text numberOfLines={1} style={styles.rowValue}>{value}</Text> : null}
-      {tag ? <Text style={[styles.tag, { color: tagColor ?? colors.muted, borderColor: tagColor ?? colors.line }]}>{tag}</Text> : null}
-      {right ?? (onPress ? <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.chevron}>›</Text> : null)}
+      {value ? <Text numberOfLines={1} style={[styles.rowValue, dimmed && styles.dim]}>{value}</Text> : null}
+      {tag ? <Text style={[styles.tag, dimmed && styles.dim, { color: tagColor ?? colors.muted, borderColor: tagColor ?? colors.line }]}>{tag}</Text> : null}
+      {right ?? (onPress ? <Text accessibilityElementsHidden importantForAccessibility="no"
+        style={[styles.chevron, dimmed && styles.dim]}>›</Text> : null)}
     </Pressable>
   );
 }
@@ -99,12 +103,16 @@ export function IconTile({ name, small }: { name: IconName; small?: boolean }) {
   return <View style={[styles.tile, small && styles.tileSmall]}><Icon name={name} size={small ? 18 : 20} /></View>;
 }
 
-/** A small button at the end of a row: the row's next step. */
-export function Pill({ label, onPress, filled, disabled }: { label: string; onPress: () => void; filled?: boolean; disabled?: boolean }) {
+/** A small button at the end of a row: the row's next step. `dim`: greyed, but a press still
+ * says why the step cannot be taken yet. */
+export function Pill({ label, onPress, filled, disabled, dim }: {
+  label: string; onPress: () => void; filled?: boolean; disabled?: boolean; dim?: boolean;
+}) {
   const styles = useStyles(makeStyles);
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} hitSlop={10}
-      style={({ pressed }) => [styles.pill, filled && styles.pillFilled, disabled && styles.disabled, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || dim }} disabled={disabled}
+      onPress={onPress} hitSlop={10}
+      style={({ pressed }) => [styles.pill, filled && styles.pillFilled, (disabled || dim) && styles.disabled, pressed && styles.pressed]}>
       <Text style={[styles.pillText, filled && styles.primaryText]}>{label}</Text>
     </Pressable>
   );
@@ -150,6 +158,7 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   title: { color: colors.text, fontSize: 30, fontWeight: '700', letterSpacing: -0.8, lineHeight: 35 },
   heading: { color: colors.text, fontSize: 22, fontWeight: '600', letterSpacing: -0.3 },
   body: { color: colors.text, fontSize: 16, lineHeight: 23 },
+  center: { textAlign: 'center' },
   muted: { color: colors.muted },
   label: { color: colors.muted, fontSize: 13, fontWeight: '600', letterSpacing: 0.2 },
   eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -157,9 +166,11 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   eyebrowText: { flexShrink: 1, fontSize: 12, fontWeight: '700', letterSpacing: 1.6, textTransform: 'uppercase' },
   button: { minHeight: 48, borderRadius: colors.corner, paddingVertical: 12, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center' },
   primary: { backgroundColor: colors.fill },
+  secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.accent },
   plain: { backgroundColor: 'transparent' },
   danger: { backgroundColor: 'transparent' },
   disabled: { opacity: 0.4 },
+  dim: { opacity: 0.42 },
   pressed: { opacity: 0.75 },
   buttonText: { color: colors.accent, fontSize: 15, fontWeight: '600', textAlign: 'center' },
   primaryText: { color: colors.fillText },

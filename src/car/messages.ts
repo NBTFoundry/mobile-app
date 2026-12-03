@@ -82,7 +82,8 @@ export function describeError(error: unknown): string {
       : error.code === 'mismatch' ? 'error.mismatch' : 'error.badCatalog');
   }
   if (error instanceof ProtocolError) {
-    return t(error.code === 'code-mismatch' ? 'error.codeMismatch' : 'error.badReply');
+    return t(error.code === 'code-mismatch' ? 'error.codeMismatch'
+      : error.code === 'update-manager' ? 'error.updateManager' : 'error.badReply');
   }
   return t('error.unknown');
 }

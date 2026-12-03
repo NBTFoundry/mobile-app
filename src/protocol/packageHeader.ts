@@ -32,7 +32,13 @@ export type PackageInfo = {
   permissions?: number;
   /** A manager release's format (`NBTRLS<n>`); absent for an application package. */
   format?: number;
+  /** An application package's format (`NBTMGR<n>`; 2: its executable zstd compressed). */
+  packageFormat?: number;
 };
+
+/** The format a car must read to take this file (`NBTRLS<n>` or `NBTMGR<n>`). */
+export const fileFormat = (info: PackageInfo): string =>
+  info.app === 'manager' ? `NBTRLS${info.format ?? 1}` : `NBTMGR${info.packageFormat ?? 1}`;
 
 export type PackageProperty = { label: string; value: string };
 
@@ -53,6 +59,8 @@ const bad = (): never => {
 };
 
 const ORDER = ['app', 'package', 'version', 'sequence', 'platform', 'compat', 'size', 'sha256'];
+/** NBTMGR2: the zstd bytes in the file, after the executable's size and digest. */
+const STORED = ['stored_size', 'stored_sha256'];
 
 /** An application package, or a manager release (`app` is then `manager`). */
 export function parsePackageHead(head: Uint8Array, fileSize: number): PackageInfo {
@@ -63,16 +71,18 @@ export function parsePackageHead(head: Uint8Array, fileSize: number): PackageInf
   const manifestSize = view.getUint32(8);
   const signatureSize = view.getUint32(12);
   const high = view.getUint32(16);
-  const payloadSize = view.getUint32(20);
-  if (magic !== 'NBTMGR1\n' || !manifestSize || manifestSize > MANIFEST_MAX || signatureSize !== SIGNATURE_SIZE
-    || high !== 0 || payloadSize < 52 || payloadSize > PAYLOAD_MAX
-    || fileSize !== HEADER_SIZE + manifestSize + SIGNATURE_SIZE + payloadSize
+  const storedSize = view.getUint32(20);
+  const packageFormat = magic === 'NBTMGR1\n' ? 1 : magic === 'NBTMGR2\n' ? 2 : bad();
+  if (!manifestSize || manifestSize > MANIFEST_MAX || signatureSize !== SIGNATURE_SIZE
+    || high !== 0 || storedSize < (packageFormat === 1 ? 52 : 1) || storedSize > PAYLOAD_MAX
+    || fileSize !== HEADER_SIZE + manifestSize + SIGNATURE_SIZE + storedSize
     || head.length < HEADER_SIZE + manifestSize) bad();
   const text = fromAscii(head.subarray(HEADER_SIZE, HEADER_SIZE + manifestSize));
   if (!text.endsWith('\n')) bad();
   const lines = text.slice(0, -1).split('\n');
   const values = new Map<string, string>();
-  ORDER.forEach((name, i) => {
+  const order = packageFormat === 1 ? ORDER : [...ORDER, ...STORED];
+  order.forEach((name, i) => {
     const line = lines[i] ?? '';
     if (!line.startsWith(name + '=')) bad();
     values.set(name, line.slice(name.length + 1));
@@ -81,16 +91,20 @@ export function parsePackageHead(head: Uint8Array, fileSize: number): PackageInf
   const version = values.get('version')!;
   const sequence = values.get('sequence')!;
   const compat = values.get('compat')!;
+  const size = values.get('size')!;
+  const payloadSize = /^[1-9][0-9]{0,8}$/.test(size) ? Number(size) : bad();
   if (!/^[a-z0-9_-]{1,48}$/.test(app) || app === 'manager' || !isHex(values.get('package')!, 16)
     || !/^[A-Za-z0-9._-]{1,48}$/.test(version) || !isU64(sequence)
     || values.get('platform') !== 'qnx6.5-armv7le' || !/^[a-z0-9._-]{1,48}$/.test(compat)
-    || values.get('size') !== String(payloadSize) || !isHex(values.get('sha256')!, 32)) bad();
-  const rest = lines.slice(ORDER.length);
+    || payloadSize < 52 || payloadSize > PAYLOAD_MAX || !isHex(values.get('sha256')!, 32)
+    || (packageFormat === 1 ? payloadSize !== storedSize
+      : values.get('stored_size') !== String(storedSize) || !isHex(values.get('stored_sha256')!, 32))) bad();
+  const rest = lines.slice(order.length);
   const settings = rest.filter(l => l.startsWith('setting=')).map(l => parseSettingLine(l.slice(8)));
   const properties = rest.filter(l => l.startsWith('property=')).slice(0, 8)
     .map(l => parsePropertyLine(l.slice(9))).filter((p): p is PackageProperty => p !== undefined);
   const textLines = rest.filter(l => l.startsWith('text=')).slice(0, 20).map(l => l.slice(5))
     .filter(l => l.length <= 120 && PRINTABLE.test(l));
   return { app, version, sequence, compat, payloadSize, payloadSha256: values.get('sha256')!, settings,
-    properties, text: textLines, permissions: permissionsOf(rest) };
+    properties, text: textLines, permissions: permissionsOf(rest), packageFormat };
 }

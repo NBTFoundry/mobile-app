@@ -92,7 +92,7 @@ export async function connect(settings: ConnectSettings): Promise<void> {
   } catch (error) {
     const text = error instanceof Error ? error.message : '';
     const code = CODES.find(c => text.trim().endsWith(c)) ?? '';
-    set({ ...outcome(current(), connectError(code), now()), running: false });
+    set({ ...outcome(current(), connectError(code, current().cableNeedsTethering), now()), running: false });
     deactivateKeepAwake(KEEP_AWAKE);
   }
 }
@@ -133,7 +133,19 @@ export function askRestart(): void {
 }
 
 export function runTool(tool: InstallTool, text: string | null = null): void {
-  if (CarInstall.tool(tool, text)) set(working(current()));
+  if (CarInstall.tool(tool, text)) set(working(current(), tool === 'restartIdrive'));
+}
+
+/** Clears completed wizard outcomes when returning to setup from the Finish step. */
+export function resetWizardOutcome(): void {
+  const nowState = current();
+  if (nowState.running) return;
+  set({ ...nowState, lastOutcome: undefined, restarted: false, installedOk: false, result: undefined });
+}
+
+/** Clears install/update completion flags so the user can return to Step 4 tools while connected. */
+export function clearInstalledOutcome(): void {
+  set({ ...current(), lastOutcome: undefined, installedOk: false });
 }
 
 export function disconnect(): void {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createHash } from 'node:crypto';
-import { parseApps, parseAutostart, parseCrashes, parseManager, parsePair, parseSettings, parseStatus, parseTheme, parseWake, errorCode } from '../src/protocol/replies';
+import { managerReading, managerReads, parseApps, parseAutostart, parseCrashes, parseManager, parsePair, parseSettings, parseStatus, parseTheme, parseWake, errorCode } from '../src/protocol/replies';
 import { parseWifiCode } from '../src/protocol/wifiCode';
-import { parsePackageHead } from '../src/protocol/packageHeader';
+import { fileFormat, parsePackageHead } from '../src/protocol/packageHeader';
 
 describe('reply parsers', () => {
   it('parses applications and keeps sequences as text', () => {
@@ -60,10 +60,10 @@ describe('Wi-Fi code', () => {
   ])('rejects %s', text => expect(() => parseWifiCode(text)).toThrow());
 });
 
-function makePackage(manifest: string, payload = 64, signature = 384): Uint8Array {
+function makePackage(manifest: string, payload = 64, signature = 384, magic = 'NBTMGR1\n'): Uint8Array {
   const m = Buffer.from(manifest, 'ascii');
   const header = Buffer.alloc(24);
-  header.write('NBTMGR1\n', 0, 'ascii');
+  header.write(magic, 0, 'ascii');
   header.writeUInt32BE(m.length, 8);
   header.writeUInt32BE(signature, 12);
   header.writeUInt32BE(0, 16);
@@ -104,6 +104,21 @@ describe('package header', () => {
     const sized = makePackage(manifest('', 'test', 65));
     expect(() => parsePackageHead(sized, sized.length)).toThrow();
   });
+  it('reads a compressed package (NBTMGR2): the executable\'s size, then the stored bytes\'', () => {
+    const stored = (size: number, extra = '') => manifest(`stored_size=${size}\nstored_sha256=${sha}\n${extra}`, 'test', 200);
+    const file = makePackage(stored(40, 'property=A|1\n'), 40, 384, 'NBTMGR2\n');
+    const info = parsePackageHead(file.subarray(0, 2072), file.length);
+    expect(info).toMatchObject({ app: 'test', payloadSize: 200, packageFormat: 2,
+      properties: [{ label: 'A', value: '1' }] });
+    expect(fileFormat(info)).toBe('NBTMGR2');
+    expect(fileFormat(parsePackageHead(makePackage(manifest()), 24 + manifest().length + 384 + 64))).toBe('NBTMGR1');
+    for (const bad of [
+      makePackage(stored(41), 40, 384, 'NBTMGR2\n'),           // stored size differs from the file's
+      makePackage(manifest('', 'test', 200), 40, 384, 'NBTMGR2\n'), // no stored lines
+      makePackage(stored(40), 40, 384, 'NBTMGR1\n'),           // NBTMGR1 with a different size
+      makePackage(stored(40), 40, 384, 'NBTMGR3\n'),
+    ]) expect(() => parsePackageHead(bad, bad.length)).toThrow();
+  });
 });
 
 const COMPONENTS_V1 = ['launcher', 'gui', 'worker', 'plugin_lib', 'plugin_manifest', 'plugin_xml', 'plugin_text',
@@ -112,17 +127,21 @@ const COMPONENTS_V2 = [...COMPONENTS_V1, 'capture_lib'];
 
 /** A manager release as tools/package_release.py writes it. */
 function makeRelease(sizes: number[], extra = '', signature = 384, magic = 'NBTRLS1\n',
-  named: string[] = []): Uint8Array {
+  named: string[] = [], stored?: number[]): Uint8Array {
   const sha = createHash('sha256').update('y').digest('hex');
   const components = [...(magic === 'NBTRLS2\n' ? COMPONENTS_V2 : COMPONENTS_V1), ...named];
   let text = `version=dev47\nsequence=47\nplatform=qnx6.5-armv7le\ncompat=nbt-evo-dev\n${extra}`;
-  components.forEach((name, i) => { text += `${name}_size=${sizes[i]}\n${name}_sha256=${sha}\n`; });
+  if (stored) text += `stored_sha256=${sha}\n`;
+  components.forEach((name, i) => {
+    text += `${name}_size=${sizes[i]}\n${name}_sha256=${sha}\n`;
+    if (stored) text += `${name}_stored_size=${stored[i]}\n`;
+  });
   const m = Buffer.from(text, 'ascii');
   const header = Buffer.alloc(16);
   header.write(magic, 0, 'ascii');
   header.writeUInt32BE(m.length, 8);
   header.writeUInt32BE(signature, 12);
-  const payload = sizes.reduce((a, b) => a + b, 0);
+  const payload = (stored ?? sizes).reduce((a, b) => a + b, 0);
   return new Uint8Array(Buffer.concat([header, m, Buffer.alloc(signature), Buffer.alloc(payload)]));
 }
 
@@ -159,6 +178,21 @@ describe('manager release header', () => {
     const v2WithNamed = makeRelease([...sizes, 64, 9], '', 384, 'NBTRLS2\n', ['runner']);
     expect(() => parsePackageHead(v2WithNamed, v2WithNamed.length)).toThrow();
   });
+  it('reads an NBTRLS4 manager release by its stored sizes', () => {
+    const stored = [10, 20, 30, 4, 5, 6, 7, 8, 9, 1];
+    const file = makeRelease([...sizes, 64, 9], 'bridge=1.7|show\n', 384, 'NBTRLS4\n', ['runner', 'later_data'], stored);
+    expect(parsePackageHead(file.subarray(0, 4096), file.length)).toMatchObject({ app: 'manager', format: 4,
+      payloadSize: 739 });
+    expect(() => parsePackageHead(file, file.length + 1)).toThrow();
+    // Without the stored lines, or the stored digest: refused.
+    const plain = makeRelease(sizes, '', 384, 'NBTRLS4\n');
+    expect(() => parsePackageHead(plain, plain.length)).toThrow();
+    const text = Buffer.from(file).toString('latin1').replace(/stored_sha256=[0-9a-f]+\n/, '');
+    const undigested = new Uint8Array(Buffer.from(text, 'latin1'));
+    expect(() => parsePackageHead(undigested, undigested.length)).toThrow();
+    const newer = makeRelease(sizes, '', 384, 'NBTRLS5\n');
+    expect(() => parsePackageHead(newer, newer.length)).toThrow();
+  });
   it('rejects wrong lengths, a missing component and a bad signature size', () => {
     const good = makeRelease(sizes);
     expect(() => parsePackageHead(good, good.length + 1)).toThrow();
@@ -174,14 +208,32 @@ describe('manager release header', () => {
 describe('parseManager', () => {
   it('reads the installed release and the formats an update can use', () => {
     expect(parseManager('MANAGER\tdev126\t126\tNBTRLS1,NBTRLS2,NBTRLS3\n'))
-      .toEqual({ version: 'dev126', sequence: '126', formats: [1, 2, 3] });
-    expect(parseManager('MANAGER\tv2\t2\tNBTRLS1\n')).toEqual({ version: 'v2', sequence: '2', formats: [1] });
+      .toEqual({ version: 'dev126', sequence: '126', formats: [1, 2, 3], packages: [1] });
+    expect(parseManager('MANAGER\tv2\t2\tNBTRLS1\n')).toEqual({ version: 'v2', sequence: '2', formats: [1], packages: [1] });
+    // The package formats it installs; one a later manager adds is left out.
+    expect(parseManager('MANAGER\tv3\t3\tNBTRLS1,NBTRLS4,NBTMGR1,NBTMGR2,NBTXYZ1\n'))
+      .toEqual({ version: 'v3', sequence: '3', formats: [1, 4], packages: [1, 2] });
   });
   it.each([
     '', 'MANAGER\tv2\t2\tNBTRLS1', 'MANAGER\tv2\t2\n', 'MANAGER\tv 2\t2\tNBTRLS1\n',
     'MANAGER\tv2\t-1\tNBTRLS1\n', 'MANAGER\tv2\t2\tNBTRLS1,NBTRLS1\n', 'MANAGER\tv2\t2\tNBTMGR1\n',
-    'MANAGER\tv2\t2\t\n', 'MANAGER\tv2\t2\tNBTRLS1\textra\n',
+    'MANAGER\tv2\t2\t\n', 'MANAGER\tv2\t2\tNBTRLS1\textra\n', 'MANAGER\tv2\t2\tNBTRLS1,nbtmgr2\n',
+    'MANAGER\tv2\t2\tNBTRLS1,NBTMGR0\n',
   ])('rejects malformed replies %#', text => expect(() => parseManager(text)).toThrow());
+  it('says which files the car reads', () => {
+    const v3 = parseManager('MANAGER\tv3\t3\tNBTRLS1,NBTRLS2,NBTRLS3,NBTMGR1\n');
+    const v4 = parseManager('MANAGER\tv4\t4\tNBTRLS3,NBTRLS4,NBTMGR1,NBTMGR2\n');
+    expect(['NBTRLS3', 'NBTRLS4', 'NBTMGR1', 'NBTMGR2'].map(f => managerReads(v3, f))).toEqual([true, false, true, false]);
+    expect(['NBTRLS3', 'NBTRLS4', 'NBTMGR1', 'NBTMGR2', 'NBTXYZ1'].map(f => managerReads(v4, f)))
+      .toEqual([true, true, true, true, false]);
+    // Before GET /v1/manager: up to NBTRLS2 and NBTMGR1. Not read yet, or no format named: the car says.
+    expect(['NBTRLS2', 'NBTRLS3', 'NBTMGR1', 'NBTMGR2'].map(f => managerReads(null, f))).toEqual([true, false, true, false]);
+    expect(managerReads(undefined, 'NBTMGR2')).toBe(true);
+    expect(managerReads(v3, undefined)).toBe(true);
+    // The NBT Manager a newer format needs; unknown names (from the catalog) give nothing.
+    expect(['NBTMGR2', 'NBTRLS4', 'NBTMGR9', 'constructor', undefined].map(managerReading))
+      .toEqual(['0.20.1', '0.20.1', undefined, undefined, undefined]);
+  });
 });
 
 describe('parseTheme', () => {

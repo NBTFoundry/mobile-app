@@ -8,7 +8,7 @@ import type { AppState } from '../App';
 import { useConnection } from '../car/connection';
 import { describeError } from '../car/messages';
 import { install, refreshApps } from '../car/operations';
-import { appList, type AppItem } from '../store/appList';
+import { appItem, appList, type AppItem } from '../store/appList';
 import { checkAppUpdate } from '../store/appUpdate';
 import { fetchCatalog } from '../store/catalog';
 import { isDownloading, startDownload, useDownloads, type DownloadState } from '../store/downloads';
@@ -17,16 +17,19 @@ import { AppIcon } from '../ui/AppIcon';
 import { Body, Button, Heading, IconTile, Label, Panel, Pill, Progress, Row, Title, useColors, useStyles } from '../ui/kit';
 import { LinkDot, Skeleton, type LinkState } from '../ui/motion';
 import { formatWhen, t, tn } from '../i18n';
+import { Dialog } from '../ui/Dialog';
 import { ActivityDialog } from './ActivityDialog';
 import { BetaOptIn } from './BetaOptIn';
+import { WaitDialog } from './WaitNote';
 
 function detailOf(item: AppItem, download: DownloadState | undefined): string | undefined {
   if (isDownloading(download)) return t('store.downloading', { percent: Math.floor(download.fraction * 100) });
   if (download) return download.problem;
-  if (item.onCar && item.target && item.installed) return `${item.installed.version} → ${item.target}`;
-  if (item.onCar) return item.installed?.version ?? item.target;
+  const next = item.target ?? item.wait?.version;
+  if (item.onCar && next && item.installed) return `${item.installed.version} → ${next}`;
+  if (item.onCar) return item.installed?.version ?? next;
   if (item.held && !item.online) return t('apps.downloaded', { version: item.held.info.version });
-  const beta = item.online?.prerelease ? `${t('store.beta')} · ` : '';
+  const beta = (item.online ?? item.wait)?.prerelease ? `${t('store.beta')} · ` : '';
   return `${beta}${item.entry?.summary ?? item.held?.info.version ?? ''}` || undefined;
 }
 
@@ -43,6 +46,9 @@ export function AppsScreen({ state }: { state: AppState }) {
   /** An install or update followed in a modal. */
   const [following, setFollowing] = useState<number>();
   const [askingBetas, setAskingBetas] = useState(false);
+  const [setupPrompt, setSetupPrompt] = useState(false);
+  /** An application whose newer version cannot be taken yet: why, in a dialog. */
+  const [waiting, setWaiting] = useState<AppItem>();
   const ours = !!car && (!!car.desk || connection.carId === car.id);
   const link: LinkState = !car ? 'off' : car.desk || (ours && connection.state === 'connected') ? 'on'
     : ours && connection.state === 'joining' ? 'busy' : 'off';
@@ -75,14 +81,44 @@ export function AppsScreen({ state }: { state: AppState }) {
   };
 
   const list = appList(car, library, catalog, betas);
+  const managerItem = !car ? appItem('manager', car, library, catalog, betas) : undefined;
+  const managerDetail = (item: AppItem) => {
+    const download = downloads[item.id];
+    if (isDownloading(download)) return t('store.downloading', { percent: Math.floor(download.fraction * 100) });
+    if (download) return download.problem;
+    if (item.held && !item.online) return t('apps.downloaded', { version: item.held.info.version });
+    const ver = item.target ?? item.entry?.releases[0]?.version;
+    return ver ? `${t('apps.managerForInstaller')} · ${ver}` : t('apps.managerForInstaller');
+  };
+  const managerRow = (item: AppItem) => {
+    const download = downloads[item.id];
+    const busy = isDownloading(download);
+    return (
+      <Row key={item.id} icon={<AppIcon id={item.id} name={item.name} />} title={item.name}
+        detail={managerDetail(item)} detailLines={1} onPress={() => state.go({ app: item.id })}
+        right={busy ? undefined : item.step === 'get' ? <Pill filled onPress={() => act(item)} label={t('apps.get')} />
+          : item.held ? <Pill onPress={() => state.go({ tab: 'car', page: 'installer' })} label={t('app.tagInstall')} />
+            : undefined}>
+        {busy ? <Progress value={download.fraction} /> : null}
+      </Row>
+    );
+  };
+  const dimmedRow = (item: AppItem) => (
+    <Row key={item.id} dimmed icon={<AppIcon id={item.id} name={item.name} />} title={item.name}
+      detail={detailOf(item, downloads[item.id])} detailLines={1} onPress={() => setSetupPrompt(true)}
+      right={<Pill dim label={t(item.held && !item.online ? 'app.tagInstall' : 'apps.get')}
+        onPress={() => setSetupPrompt(true)} />} />
+  );
   const row = (item: AppItem) => {
     const download = downloads[item.id];
     const busy = isDownloading(download);
     return (
       <Row key={item.id} icon={<AppIcon id={item.id} name={item.name} />} title={item.name} detail={detailOf(item, download)}
         detailLines={1} onPress={() => state.go({ app: item.id })}
-        right={busy || item.step === 'none' ? undefined : <Pill filled={item.step !== 'get'} onPress={() => act(item)}
-          label={t(item.step === 'get' ? 'apps.get' : item.step === 'update' ? 'app.tagUpdate' : 'app.tagInstall')} />}>
+        right={busy ? undefined : item.wait ? <Pill dim onPress={() => setWaiting(item)}
+          label={t(item.onCar ? 'app.tagUpdate' : 'apps.get')} />
+          : item.step === 'none' ? undefined : <Pill filled={item.step !== 'get'} onPress={() => act(item)}
+            label={t(item.step === 'get' ? 'apps.get' : item.step === 'update' ? 'app.tagUpdate' : 'app.tagInstall')} />}>
         {busy ? <Progress value={download.fraction} /> : null}
       </Row>
     );
@@ -99,10 +135,15 @@ export function AppsScreen({ state }: { state: AppState }) {
         </Pressable> : null}
       </View>
       {!car ? <Panel>
-        <Heading>{t('apps.pairTitle')}</Heading>
-        <Body muted>{t('apps.pairBody')}</Body>
-        <Button label={t('common.pairCar')} onPress={() => state.go({ tab: 'car', page: 'pairing' })} />
+        <Label>{t('apps.setupEyebrow')}</Label>
+        <Heading>{t('apps.setupTitle')}</Heading>
+        <Body muted>{t('apps.setupBody')}</Body>
+        <Button label={t('apps.goToCar')} onPress={() => state.go({ tab: 'car' })} />
       </Panel> : null}
+      {!car && managerItem && (managerItem.entry || managerItem.held) ? <View>
+        <Label>{t('apps.forInstaller')}</Label>
+        {managerRow(managerItem)}
+      </View> : null}
       {list.updates.length ? <View>
         <Label>{tn('apps.updates', list.updates.length)}</Label>
         {list.updates.map(row)}
@@ -116,9 +157,9 @@ export function AppsScreen({ state }: { state: AppState }) {
       </View> : null}
       {list.more.length || list.betaOnly ? <View>
         <Label>{t('apps.more')}</Label>
-        {list.more.map(row)}
-        {list.betaOnly ? <Row icon={<IconTile name="flask" />} title={tn('betas.hidden', list.betaOnly)}
-          detail={t('betas.hiddenDetail')} onPress={() => setAskingBetas(true)} /> : null}
+        {list.more.map(item => (car ? row(item) : dimmedRow(item)))}
+        {list.betaOnly ? <Row dimmed={!car} icon={<IconTile name="flask" />} title={tn('betas.hidden', list.betaOnly)}
+          detail={t('betas.hiddenDetail')} onPress={() => (car ? setAskingBetas(true) : setSetupPrompt(true))} /> : null}
       </View> : null}
       {catalog ? <View style={styles.footer}>
         <Body muted>{t('apps.checked', { time: formatWhen(catalog.fetchedAt) })}</Body>
@@ -131,6 +172,12 @@ export function AppsScreen({ state }: { state: AppState }) {
       {problem ? <Body>{problem}</Body> : null}
       {following !== undefined ? <ActivityDialog id={following} onClose={() => setFollowing(undefined)} /> : null}
       {askingBetas ? <BetaOptIn onClose={() => setAskingBetas(false)} /> : null}
+      {setupPrompt ? <Dialog title={t('apps.setupTitle')} onClose={() => setSetupPrompt(false)}>
+        <Body>{t('apps.setupDialogBody')}</Body>
+        <Button label={t('apps.goToCar')} onPress={() => { setSetupPrompt(false); state.go({ tab: 'car' }); }} />
+      </Dialog> : null}
+      {waiting ? <WaitDialog state={state} car={car} item={waiting} onClose={() => setWaiting(undefined)}
+        onRead={() => void readCar()} /> : null}
     </ScrollView>
   );
 }

@@ -54,7 +54,9 @@ newer version, shows a bar: Open store (Google Play's page of the app) or Dismis
 until a newer build is listed, `storeDismissed` in the preferences). Debug and kit builds
 never show it. The catalog's Pages run lists a new build by itself: the newest on the widest
 Play track that serves one, with its runtime from Expo, 12 hours after it first sees it (it may
-still be in review). `phone` in `apps.json` only matters when Play cannot be read; by hand:
+still be in review). Meanwhile it is in the catalog's `phoneNext` with the time it was first
+seen, and the phone offers it itself once the 12 hours have passed (`newestStoreBuild`), since
+GitHub can skip the scheduled Pages runs for hours. `phone` in `apps.json` only matters when Play cannot be read; by hand:
 
 ```sh
 node -p "require('./plugins/runtimeVersion').runtimeVersion('.')"   # at the build's commit

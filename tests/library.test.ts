@@ -118,7 +118,7 @@ describe('managerChoice', () => {
     info: { app: 'manager', version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [], format: 3 },
   });
   const full = entry('dev126', '126');
-  const car = { version: 'dev123', sequence: '123', formats: [1, 2, 3] };
+  const car = { version: 'dev123', sequence: '123', formats: [1, 2, 3], packages: [1] };
 
   it('sends the newest release when it is newer than the car runs', () => {
     expect(managerChoice([entry('dev120', '120'), full], car)).toBe(full);

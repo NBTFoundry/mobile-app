@@ -4,15 +4,16 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppState } from '../App';
-import { useConnection } from '../car/connection';
+import { useConnection, useHttpActivity } from '../car/connection';
 import { refreshApps } from '../car/operations';
 import { appItem } from '../store/appList';
 import { listsNewest } from '../store/catalog';
 import { useBetas } from '../store/preferences';
 import { AppIcon } from '../ui/AppIcon';
 import { CarHero } from '../ui/CarHero';
-import { Body, Button, Heading, IconTile, Label, Panel, Row, Section, Title, useColors, useStyles } from '../ui/kit';
-import { LinkDot, type LinkState } from '../ui/motion';
+import { Icon } from '../ui/icons';
+import { Body, Button, Heading, IconTile, Label, Panel, Row, Section, Strong, Title, useColors, useStyles } from '../ui/kit';
+import type { LinkState } from '../ui/motion';
 import { formatWhen, t, tn } from '../i18n';
 import { CarDetails } from './CarsScreen';
 import { installerAvailable } from '../../modules/car-install';
@@ -22,6 +23,7 @@ export function CarScreen({ state }: { state: AppState }) {
   const styles = useStyles(makeStyles);
   const { car } = state;
   const connection = useConnection();
+  const http = useHttpActivity();
   const betas = useBetas();
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -29,17 +31,39 @@ export function CarScreen({ state }: { state: AppState }) {
   const [opened] = useState(() => Date.now());
   if (!car) return (
     <ScrollView contentContainerStyle={styles.page}>
-      <Title>{t('car.title')}</Title>
-      <Panel>
+      <View>
+        <Label>{t('car.setupEyebrow')}</Label>
+        <Title>{t('car.title')}</Title>
+      </View>
+      <Panel style={styles.heroPanel}>
         <CarHero state="off" />
-        <Heading>{t('car.welcome')}</Heading>
-        <Body muted>{t('car.welcomeBody')}</Body>
-        <Button label={t('common.pairCar')} onPress={() => state.go({ page: 'pairing' })} />
+        <Heading center>{t('car.welcome')}</Heading>
+        <Body muted center>{t('car.setupIntro')}</Body>
       </Panel>
       {installerAvailable ? (
-        <Row icon={<IconTile name="plug" />} title={t('common.installNbt')} detail={t('car.installDetail')}
-          onPress={() => state.go({ page: 'installer' })} />
+        <Panel>
+          <View style={styles.cardHeader}>
+            <IconTile name="plug" />
+            <View style={styles.cardTitle}>
+              <Label>{t('car.stepInstall')}</Label>
+              <Strong>{t('installer.title')}</Strong>
+            </View>
+          </View>
+          <Body muted>{t('car.installDetail')}</Body>
+          <Button label={t('car.startInstall')} onPress={() => state.go({ page: 'installer' })} />
+        </Panel>
       ) : null}
+      <Panel>
+        <View style={styles.cardHeader}>
+          <IconTile name="qr" />
+          <View style={styles.cardTitle}>
+            <Label>{t('car.stepPair')}</Label>
+            <Strong>{t('common.pairCar')}</Strong>
+          </View>
+        </View>
+        <Body muted>{t('car.pairDetail')}</Body>
+        <Button label={t('common.pairCar')} kind="secondary" onPress={() => state.go({ page: 'pairing' })} />
+      </Panel>
       {__DEV__ ? <Row title={t('car.development')} onPress={() => state.go({ page: 'cars' })} /> : null}
     </ScrollView>
   );
@@ -52,29 +76,35 @@ export function CarScreen({ state }: { state: AppState }) {
     setRefreshing(false);
   };
   const ours = connection.carId === car.id;
-  const link: LinkState = refreshing || (ours && connection.state === 'joining') ? 'busy'
-    : car.desk || (ours && connection.state === 'connected') ? 'on' : 'off';
+  const connected = !!car.desk || (ours && connection.state === 'connected');
+  const joining = (ours && connection.state === 'joining') || (refreshing && !connected);
+  const link: LinkState = joining ? 'busy' : connected ? 'on' : 'off';
+  const requesting = (http.active && http.carId === car.id) || (refreshing && connected);
   const status = car.desk ? t('car.desk') : link === 'busy' ? t('common.connecting') : link === 'on' ? t('car.connected')
     : ours && connection.problem ? connection.problem : t('car.notConnected');
   const manager = appItem('manager', car, state.library, state.catalog, betas);
   const { selfTest, crashes } = car.health ?? {};
+  const actionLabel = t(car.apps === undefined ? 'car.readApps' : 'car.refresh');
+  const statusLine = car.appsSeenAt ? `${status} · ${t('car.readAt', { time: formatWhen(car.appsSeenAt) })}` : status;
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Pressable accessibilityRole="button" accessibilityHint={t('car.switch')} onPress={() => state.go({ page: 'cars' })}>
         <Label>{t('car.title')}</Label>
         <View style={styles.name}><Title>{car.name}</Title><Text style={styles.caret}>▾</Text></View>
       </Pressable>
-      <Panel>
-        <CarHero state={link} />
-        <View style={styles.status}>
-          <LinkDot state={link} />
-          <Text style={styles.statusText}>
-            {car.appsSeenAt ? `${status} · ${t('car.readAt', { time: formatWhen(car.appsSeenAt) })}` : status}
-          </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${actionLabel}. ${statusLine}`}
+        accessibilityState={{ disabled: refreshing, busy: refreshing }} disabled={refreshing}
+        onPress={() => void refresh()}
+        style={({ pressed }) => [styles.heroCard, pressed && styles.heroPressed]}>
+        <CarHero state={link} requesting={requesting} />
+        <View style={styles.heroFooter}>
+          <Text style={[styles.statusText, link === 'busy' && styles.statusBusy]}>{statusLine}</Text>
+          <View style={[styles.heroAction, refreshing && styles.heroActionBusy]}>
+            <Icon name="refresh" size={14} color={colors.accent} />
+            <Text style={styles.heroActionText}>{actionLabel}</Text>
+          </View>
         </View>
-        <Button label={t(car.apps === undefined ? 'car.readApps' : 'car.refresh')} kind={car.apps === undefined ? 'primary' : 'plain'}
-          disabled={refreshing} onPress={() => void refresh()} />
-      </Panel>
+      </Pressable>
       {failed ? <Row title={t('car.readFailed')} detail={t('car.readFailedDetail')} onPress={() => state.go({ page: 'activity' })} /> : null}
       <Row icon={<AppIcon id="manager" />} title={manager.name} detail={manager.installed?.version}
         tag={manager.step !== 'none' ? t('car.updateAvailable') : listsNewest(state.catalog, 'manager', opened) && manager.installed
@@ -90,6 +120,10 @@ export function CarScreen({ state }: { state: AppState }) {
       </Section>
       <Section title={t('car.tools')}>
         <Row icon={<IconTile name="key" />} title={t('keys.title')} onPress={() => state.go({ page: 'keys' })} />
+        {installerAvailable ? (
+          <Row icon={<IconTile name="plug" />} title={t('common.installNbt')} detail={t('car.installShort')}
+            onPress={() => state.go({ page: 'installer' })} />
+        ) : null}
         <Row icon={<IconTile name="pen" />} title={t('car.rename')} onPress={() => setEditing(true)} />
       </Section>
       {editing ? <CarDetails car={car} state={state} onDone={() => setEditing(false)} /> : null}
@@ -99,8 +133,20 @@ export function CarScreen({ state }: { state: AppState }) {
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   page: { flexGrow: 1, padding: 20, paddingBottom: 32, gap: 20 },
+  heroPanel: { paddingVertical: 14, paddingHorizontal: 16, gap: 8, alignItems: 'center' },
+  heroCard: {
+    backgroundColor: colors.panel, borderRadius: colors.card, borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line, paddingVertical: 14, paddingHorizontal: 16, gap: 8, alignItems: 'center',
+  },
+  heroPressed: { opacity: 0.75 },
+  heroFooter: { alignItems: 'center', gap: 4 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  cardTitle: { flex: 1, gap: 2 },
   name: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   caret: { color: colors.muted, fontSize: 16 },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statusText: { flex: 1, color: colors.muted, fontSize: 14 },
+  statusText: { color: colors.muted, fontSize: 13, textAlign: 'center' },
+  statusBusy: { color: colors.text },
+  heroAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  heroActionBusy: { opacity: 0.35 },
+  heroActionText: { color: colors.accent, fontSize: 14, fontWeight: '600', textAlign: 'center' },
 });

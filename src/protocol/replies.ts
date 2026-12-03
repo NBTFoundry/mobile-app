@@ -98,17 +98,44 @@ export function parseWake(text: string): WakeState {
   return state;
 }
 
-/** The car's NBT Manager (`GET /v1/manager`): its release, and the release formats
- * (`NBTRLS<n>`) an update from the phone can use now. */
-export type CarManager = { version: string; sequence: string; formats: number[] };
+/** The car's NBT Manager (`GET /v1/manager`): its release, the release formats (`NBTRLS<n>`) an
+ * update from the phone can use now and the package formats (`NBTMGR<n>`) it installs. */
+export type CarManager = { version: string; sequence: string; formats: number[]; packages: number[] };
+
+/** Formats of a kind (`NBTRLS`, `NBTMGR`) among the listed ones. */
+const formatsOf = (tokens: string[], kind: string) =>
+  tokens.filter(f => f.length === 7 && f.startsWith(kind)).map(f => Number(f.slice(6)));
 
 export function parseManager(text: string): CarManager {
   const head = lines(text, 1)[0]!.split('\t');
-  const formats = (head[3] ?? '').split(',');
+  const tokens = (head[3] ?? '').split(',');
+  // Formats a later manager adds are left out, not refused.
   if (head.length !== 4 || head[0] !== 'MANAGER' || !VERSION.test(head[1]!) || !isU64(head[2]!, true)
-    || formats.some(f => !/^NBTRLS[1-9]$/.test(f)) || new Set(formats).size !== formats.length) bad();
-  return { version: head[1]!, sequence: head[2]!, formats: formats.map(f => Number(f.slice(6))) };
+    || tokens.some(f => !/^[A-Z]{3,8}[1-9]$/.test(f)) || new Set(tokens).size !== tokens.length) bad();
+  const formats = formatsOf(tokens, 'NBTRLS');
+  const packages = formatsOf(tokens, 'NBTMGR');
+  if (!formats.length) bad();
+  // A manager that lists no package format installs NBTMGR1 only.
+  return { version: head[1]!, sequence: head[2]!, formats, packages: packages.length ? packages : [1] };
 }
+
+/** Whether the car's manager reads a file of `format` (`NBTRLS<n>` for its own releases, `NBTMGR<n>`
+ * for packages); null: a manager before `GET /v1/manager` (releases up to NBTRLS2, NBTMGR1);
+ * undefined (not read) or no format named: left to the car. */
+export function managerReads(manager: CarManager | null | undefined, format: string | undefined): boolean {
+  if (manager === undefined || format === undefined) return true;
+  const n = Number(format.slice(6));
+  if (format.length !== 7 || !(n >= 1)) return false;
+  if (format.startsWith('NBTRLS')) return manager ? manager.formats.includes(n) : n <= 2;
+  if (format.startsWith('NBTMGR')) return manager ? manager.packages.includes(n) : n === 1;
+  return false;
+}
+
+/** The first NBT Manager release that reads each newer format (see `managerReads`). */
+const FIRST_READER = new Map([['NBTMGR2', '0.20.1'], ['NBTRLS4', '0.20.1']]);
+/** The NBT Manager version a file of `format` needs; undefined when this phone does not know it. */
+export const managerReading = (format: string | undefined): string | undefined =>
+  (format === undefined ? undefined : FIRST_READER.get(format));
 
 /** The theme the car's screen shows: its make, or the one chosen in its Settings
  * (PROTOCOL.md, "Manager settings"). */

@@ -3,14 +3,14 @@
  * while something runs with the car, which a restart would cut; Later hides it until the app
  * opens again, when the update starts anyway); or a newer build is on Google Play, which only
  * the store brings (Dismiss hides it until a newer one; Android only). */
-import { useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
 import { runningCount, useActivities } from '../store/activity';
 import { restartForUpdate, runningRuntime, useAppUpdate } from '../store/appUpdate';
 import type { Catalog } from '../store/catalog';
 import { dismissStoreBuild, usePreferences } from '../store/preferences';
-import { STORE_URL, STORE_WEB_URL, storeBuildToOffer } from '../store/storeBuild';
+import { newestStoreBuild, STORE_URL, STORE_WEB_URL, storeBuildToOffer } from '../store/storeBuild';
 import { Button, useColors, useStyles } from '../ui/kit';
 
 export function UpdateBar() {
@@ -33,7 +33,15 @@ export function UpdateBar() {
 
 export function StoreBar({ catalog }: { catalog?: Catalog }) {
   const styles = useStyles(makeStyles);
-  const offer = storeBuildToOffer(catalog?.phone, runningRuntime(), usePreferences().storeDismissed, Platform.OS);
+  // The time, for a build the catalog holds back: when the bar came, the catalog was read or the
+  // app came back to the front.
+  const [shown, setShown] = useState(() => Date.now());
+  useEffect(() => {
+    const listening = AppState.addEventListener('change', state => { if (state === 'active') setShown(Date.now()); });
+    return () => listening.remove();
+  }, []);
+  const newest = newestStoreBuild(catalog?.phone, catalog?.phoneNext, Math.max(shown, catalog?.fetchedAt ?? 0));
+  const offer = storeBuildToOffer(newest, runningRuntime(), usePreferences().storeDismissed, Platform.OS);
   if (!offer) return null;
   const open = () => void Linking.openURL(STORE_URL).catch(() => Linking.openURL(STORE_WEB_URL)).catch(() => undefined);
   return (

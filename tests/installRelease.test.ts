@@ -17,10 +17,11 @@ const held = (app: string, version: string, sequence: string): LibraryEntry => (
 const fileOf = (entry: LibraryEntry) => `file:///library/${entry.sha256}.nbt`;
 const accepts = (version: string, sequence: number) => () => ({ available: true, version, sequence });
 const refuses = () => ({ available: false, version: '', sequence: 0 });
-const catalog = (...releases: [string, string, boolean?][]): Catalog => ({ generated: 0, fetchedAt: 0, apps: [{
+const catalog = (...releases: [string, string, boolean?, string?][]): Catalog => ({ generated: 0, fetchedAt: 0, apps: [{
   id: 'manager', name: 'NBT Manager', summary: '', repo: 'NBTFoundry/manager', license: 'MPL-2.0', category: 'system',
-  releases: releases.map(([version, sequence, prerelease]) => ({ version, sequence, prerelease: !!prerelease, compat: '',
-    properties: [], text: [], notes: [], files: [] })),
+  releases: releases.map(([version, sequence, prerelease, format]) => ({ version, sequence, prerelease: !!prerelease,
+    compat: '', properties: [], text: [], notes: [],
+    files: format ? [{ name: 'f.nbtr', url: 'u', size: 1, sha256: '', version, sequence, format }] : [] })),
 }] });
 
 const sent = (b: BuiltIn) => ({ available: b.available, version: b.version, sequence: b.sequence, file: null });
@@ -84,5 +85,13 @@ describe('the release to download', () => {
     expect(newerOnline(both, true, store, sent(store))?.release.version).toBe('0.9.0');
     const none: BuiltIn = { ...store, files: false };
     expect(newerOnline(both, true, none, sent(none))).toBeUndefined();
+  });
+
+  it('is one the phone\'s installer core reads', () => {
+    const both = catalog(['0.20.0', '200', false, 'NBTRLS3'], ['0.21.0', '210', false, 'NBTRLS4']);
+    // A build from before NBTRLS4 does not say: up to NBTRLS3.
+    expect(newerOnline(both, false, store, sent(store))?.release.version).toBe('0.20.0');
+    const current: BuiltIn = { ...store, formats: ['NBTRLS1', 'NBTRLS2', 'NBTRLS3', 'NBTRLS4'] };
+    expect(newerOnline(both, false, current, sent(current))?.release.version).toBe('0.21.0');
   });
 });
