@@ -7,7 +7,8 @@ in the colours of the website. Renders each image with headless Chromium.
 
 <captures> holds full-screen PNGs of the app (1080x2400, Pixel 6 emulator with the desk car,
 scripts/host_car.py --manager <a real version>): apps-dark, apps-light, car-dark, confirm-dark,
-gauges-settings-dark, theme-BMW, theme-MINI and theme-Supra, plus the same Apps tab captures with
+gauges-settings-dark, theme-BMW, theme-MINI and theme-Supra (the car renamed My BMW, My MINI,
+My Supra in Car › Rename), plus the same Apps tab captures with
 Beta releases off, suffixed -stable (the iPhone set: no beta-only apps listed). The status bar is
 painted over with the app's own background, so neither set shows Android's.
 
