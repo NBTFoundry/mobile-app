@@ -17,14 +17,18 @@ it('reads the newest Play build from the catalog, and leaves a malformed one out
 
 it('offers a build on another runtime, not an older version, until it is dismissed', () => {
   // Build 1013 (another runtime of 0.4.0), and 0.3.0: offered.
-  expect(storeBuildToOffer(phone, '0.4.0-6bd4c6d01a0e', undefined)).toEqual(phone);
-  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', undefined)).toEqual(phone);
+  expect(storeBuildToOffer(phone, '0.4.0-6bd4c6d01a0e', undefined, 'android')).toEqual(phone);
+  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', undefined, 'android')).toEqual(phone);
   // This build, a newer version than the catalog knows, a debug or kit build: nothing.
-  expect(storeBuildToOffer(phone, phone.runtime, undefined)).toBeUndefined();
-  expect(storeBuildToOffer(phone, '0.5.0-0123456789ab', undefined)).toBeUndefined();
-  expect(storeBuildToOffer(phone, undefined, undefined)).toBeUndefined();
-  expect(storeBuildToOffer(undefined, '0.3.0-0123456789ab', undefined)).toBeUndefined();
+  expect(storeBuildToOffer(phone, phone.runtime, undefined, 'android')).toBeUndefined();
+  expect(storeBuildToOffer(phone, '0.5.0-0123456789ab', undefined, 'android')).toBeUndefined();
+  expect(storeBuildToOffer(phone, undefined, undefined, 'android')).toBeUndefined();
+  expect(storeBuildToOffer(undefined, '0.3.0-0123456789ab', undefined, 'android')).toBeUndefined();
   // Dismissed: hidden until a newer build.
-  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', 1014)).toBeUndefined();
-  expect(storeBuildToOffer({ ...phone, build: 1015 }, '0.3.0-0123456789ab', 1014)).toMatchObject({ build: 1015 });
+  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', 1014, 'android')).toBeUndefined();
+  expect(storeBuildToOffer({ ...phone, build: 1015 }, '0.3.0-0123456789ab', 1014, 'android')).toMatchObject({ build: 1015 });
+});
+
+it('offers no Google Play build on iOS, whose runtime never matches it', () => {
+  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', undefined, 'ios')).toBeUndefined();
 });

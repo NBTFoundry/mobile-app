@@ -60,8 +60,6 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 ## Differences to settle
 
 - No back button on the phone: every page has Back; a swipe from the edge is to add.
-- The permission texts (camera, local network) in the seven languages: `locales` in
-  `app.config.ts`.
 - The QR scanner is the system's, not Google's ML Kit: the privacy page gets an iOS part.
 - App Store Connect asks what Play's Data safety form asks (`store/listing.md`), and about
   encryption (the installer core carries SSH): the account owner's answers.
@@ -71,7 +69,9 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 
 - `app.config.ts`: `ios` in `platforms` and the `ios` block (bundle identifier
   `org.nbtfoundry.manager`, the local network text, the Hotspot Configuration entitlement);
-  no Face ID text (SecureStore without authentication).
+  no Face ID text (SecureStore without authentication); the permission texts in the seven
+  languages (`locales`).
+- The Google Play bar (`StoreBar`) stays off on iOS: the catalog's `phone` is the Play build.
 - `plugins/runtimeVersion.js`: a runtime version per platform, so that Swift work does not
   cut Android phones off from updates.
 - `eas.json`: the `simulator` build profile (`npx eas-cli build -p ios --profile simulator`).

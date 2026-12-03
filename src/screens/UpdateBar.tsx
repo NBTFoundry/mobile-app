@@ -2,9 +2,9 @@
 /** Over the tabs: an update of this app is downloaded, with a button that starts it now (not
  * while something runs with the car, which a restart would cut; Later hides it until the app
  * opens again, when the update starts anyway); or a newer build is on Google Play, which only
- * the store brings (Dismiss hides it until a newer one). */
+ * the store brings (Dismiss hides it until a newer one; Android only). */
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
 import { runningCount, useActivities } from '../store/activity';
 import { restartForUpdate, runningRuntime, useAppUpdate } from '../store/appUpdate';
@@ -33,7 +33,7 @@ export function UpdateBar() {
 
 export function StoreBar({ catalog }: { catalog?: Catalog }) {
   const styles = useStyles(makeStyles);
-  const offer = storeBuildToOffer(catalog?.phone, runningRuntime(), usePreferences().storeDismissed);
+  const offer = storeBuildToOffer(catalog?.phone, runningRuntime(), usePreferences().storeDismissed, Platform.OS);
   if (!offer) return null;
   const open = () => void Linking.openURL(STORE_URL).catch(() => Linking.openURL(STORE_WEB_URL)).catch(() => undefined);
   return (

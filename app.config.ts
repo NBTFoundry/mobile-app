@@ -37,9 +37,26 @@ const config: ExpoConfig = {
     bundleIdentifier: 'org.nbtfoundry.manager',
     supportsTablet: false,
     runtimeVersion: runtimeVersion(__dirname, 'ios'),
-    infoPlist: { NSLocalNetworkUsageDescription: 'Reach your car over its Wi-Fi.' },
+    // Mixed localizations: iOS shows the permission texts of `locales` in the phone's language.
+    infoPlist: { NSLocalNetworkUsageDescription: 'Reach your car over its Wi-Fi.',
+      CFBundleAllowMixedLocalizations: true },
     // Joining the car's Wi-Fi: a capability of the Apple Developer Program.
     entitlements: { 'com.apple.developer.networking.HotspotConfiguration': true },
+  },
+  // iOS permission texts (Info.plist), worded as src/i18n's pair.cameraWhy and common.joining.
+  locales: {
+    fr: { ios: { NSCameraUsageDescription: 'Scannez le code Wi-Fi de la voiture.',
+      NSLocalNetworkUsageDescription: 'Communiquer avec la voiture par son Wi-Fi.' } },
+    de: { ios: { NSCameraUsageDescription: 'Scannen Sie den WLAN-Code des Fahrzeugs.',
+      NSLocalNetworkUsageDescription: 'Mit dem Fahrzeug über sein WLAN kommunizieren.' } },
+    it: { ios: { NSCameraUsageDescription: 'Scansiona il codice Wi-Fi dell’auto.',
+      NSLocalNetworkUsageDescription: 'Comunicare con l’auto tramite il suo Wi-Fi.' } },
+    es: { ios: { NSCameraUsageDescription: 'Escanea el código Wi-Fi del coche.',
+      NSLocalNetworkUsageDescription: 'Comunicarse con el coche a través de su Wi-Fi.' } },
+    'zh-Hans': { ios: { NSCameraUsageDescription: '扫描车辆的 Wi-Fi 码。',
+      NSLocalNetworkUsageDescription: '通过车辆的 Wi-Fi 与车辆通信。' } },
+    ja: { ios: { NSCameraUsageDescription: '車両の Wi-Fi コードをスキャンします。',
+      NSLocalNetworkUsageDescription: '車両の Wi-Fi を通じて車両と通信します。' } },
   },
   // The Expo project (expo.dev/accounts/nbtfoundry/projects/manager) that cloud builds use (eas.json).
   extra: { eas: { projectId: PROJECT } },
