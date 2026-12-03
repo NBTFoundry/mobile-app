@@ -11,10 +11,6 @@ then `yarn expo run:ios --device` (or Xcode, with a team of the Apple Developer 
 accounts lack the Hotspot Configuration capability) and `yarn start` for Metro. Built on an
 iPhone and on EAS (`--profile simulator`, 3 Dec).
 
-Follow-ups: `CarLinkModule.network` is a `lazy var` reached from several queues (a lock
-would make its first use safe); the desk car is off in the simulator (no provisioning
-profile there, so `get-task-allow` reads false).
-
 ## Already shared
 
 Screens, texts, stores, the protocol and the action runner are plain TypeScript. The
@@ -27,7 +23,7 @@ iOS sides. The one Android call in shared code, the Wi-Fi permission
 | Module | On iOS |
 | --- | --- |
 | `device-key` | Done: a P-256 key per car in the Secure Enclave (Keychain, this device only, while unlocked; reported as `strongbox`); the public key (04‖X‖Y) and DER signatures as on Android |
-| `car-link` | Done: joins with `NEHotspotConfiguration` (`joinOnce`), or uses the car's network when the phone is already on it; the allow-listed HTTP (`RouteGuard`, `HttpWire`) on BSD sockets bound to the car's interface (`IP_BOUND_IF`); hashing, saved logs, the installed version. The desk car only in development-signed builds (`get-task-allow`) |
+| `car-link` | Done: joins with `NEHotspotConfiguration` (`joinOnce`), or uses the car's network when the phone is already on it; the allow-listed HTTP (`RouteGuard`, `HttpWire`) on BSD sockets bound to the car's interface (`IP_BOUND_IF`); hashing, saved logs, the installed version. The desk car only in development-signed builds (`get-task-allow`) and the simulator |
 | `car-install` | To write: the installer core (`../installer`, Rust) built for iOS with its UniFFI Swift binding; the adapter's Wi-Fi held while mobile data stays up |
 
 ## Wi-Fi and Ethernet on iOS
