@@ -36,7 +36,8 @@ native module. Test fixtures do not establish compatibility with a car.
   log no car, package or file data in them), on until turned off in More,
   and scrubbed car crash reports (no personal data or installation id), on
   until turned off in More. Connecting to the car when the app opens is off
-  until chosen.
+  until chosen. On Android it also asks the Play Store app on the phone
+  whether Play has a newer build (In-App Updates, `modules/play-update`).
   The app's texts say "updates" and "analytics", never Expo.
   The privacy page (NBTFoundry.github.io `site/privacy.html`) and
   `store/listing.md` must say what the app sends: change them with it.

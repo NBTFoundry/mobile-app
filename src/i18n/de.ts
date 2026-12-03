@@ -684,7 +684,7 @@ export const de: Messages = {
   'update.barRestart': "Neu starten",
   'storeBuild.title': 'Eine neue Version ist bei Google Play',
   'storeBuild.detail': 'Installieren Sie sie aus dem Play Store: Sie bringt Änderungen, die nicht als Update kommen können.',
-  'storeBuild.open': 'Store öffnen',
+  'storeBuild.update': 'Aktualisieren',
   'storeBuild.dismiss': 'Ausblenden',
   'whatsNew.layout': "Drei Tabs: Anwendungen zeigt, was Ihr Fahrzeug ausführt und was Sie hinzufügen können, Fahrzeug seine Verbindung, seinen Zustand und Werkzeuge, Mehr den Rest.",
   'whatsNew.settings': "Einstellungen unter Mehr: hell oder dunkel, Design, Sprache und was die App beim Öffnen tut.",

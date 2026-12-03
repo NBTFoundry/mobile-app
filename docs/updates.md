@@ -47,16 +47,24 @@ yarn ota "What changed" --dry-run  # what it would do, nothing published
 
 ## New store builds
 
-An update cannot reach a build on another runtime: such phones need the store. The catalog
-says which Google Play build is newest (`phone` in NBTFoundry.github.io's `apps.json`: its
-version, version code and runtime). A phone from the store on another runtime, and not on a
-newer version, shows a bar: Open store (Google Play's page of the app) or Dismiss (hidden
-until a newer build is listed, `storeDismissed` in the preferences). Debug and kit builds
-never show it. The catalog's Pages run lists a new build by itself: the newest on the widest
-Play track that serves one, with its runtime from Expo, 12 hours after it first sees it (it may
-still be in review). Meanwhile it is in the catalog's `phoneNext` with the time it was first
-seen, and the phone offers it itself once the 12 hours have passed (`newestStoreBuild`), since
-GitHub can skip the scheduled Pages runs for hours. `phone` in `apps.json` only matters when Play cannot be read; by hand:
+An update cannot reach a build on another runtime: such phones need the store. A phone from
+the store shows a bar over the tabs when there is a newer build for it: Update (Google Play's
+own update screen, or the app's store page when Play would not install it from there) or
+Dismiss (hidden until a newer build, `storeDismissed` in the preferences). Debug and kit
+builds never show it. Two sources, the newer build wins (`storeOffer`):
+
+- Google Play itself (`modules/play-update`, Play's In-App Updates, store builds from 0.6.4):
+  asked on the phone when the app opens and each time it comes back to the front; it knows the
+  phone's testing track and whether a build passed review, so its build shows at once.
+- The catalog, for builds before the module and when Play cannot answer: `phone` in
+  NBTFoundry.github.io's `apps.json` (version, version code and runtime). A phone on another
+  runtime, and not on a newer version, offers it. The catalog's Pages run lists a new build by
+  itself: the newest on the widest Play track that serves one, with its runtime from Expo,
+  3 hours after it first sees it (it may still be in review: Play's API does not say).
+  Meanwhile it is in the catalog's `phoneNext` with the time it was first seen, and the phone
+  offers it itself once the 3 hours have passed (`newestStoreBuild`), since GitHub can skip the
+  scheduled Pages runs for hours. `phone` in `apps.json` only matters when Play cannot be read;
+  by hand:
 
 ```sh
 node -p "require('./plugins/runtimeVersion').runtimeVersion('.')"   # at the build's commit

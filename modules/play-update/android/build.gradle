@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: MPL-2.0
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'net.cornera.nbtmgr'
+version = '0.1.0'
+
+android {
+  namespace "net.cornera.nbtmgr.playupdate"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // Google Play In-App Updates: whether Play serves this phone a newer build of the app.
+  implementation 'com.google.android.play:app-update:2.1.0'
+}

@@ -684,7 +684,7 @@ export const es: Messages = {
   'update.barRestart': "Reiniciar",
   'storeBuild.title': 'Hay una nueva versión en Google Play',
   'storeBuild.detail': 'Instálala desde Play Store: trae cambios que no pueden llegar como actualización.',
-  'storeBuild.open': 'Abrir la tienda',
+  'storeBuild.update': 'Actualizar',
   'storeBuild.dismiss': 'Descartar',
   'whatsNew.layout': "Tres pestañas: Aplicaciones lista lo que ejecuta tu coche y lo que puedes añadir, Coche reúne su conexión, estado y herramientas, Más el resto.",
   'whatsNew.settings': "Ajustes en Más: claro u oscuro, tema, idioma y lo que hace la app al abrirse.",

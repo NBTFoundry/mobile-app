@@ -66,10 +66,11 @@ moves when the installer core changed (its commit). A new NBT Manager release
 needs nothing here: no pin, build or update, since the app downloads the
 catalog's release and the core checks it against `eas/manager-public.pem`.
 Testers and production are the user's, in Play Console.
-The catalog lists a new Play build by itself (`phone`, from Google Play and
-Expo, 12 hours after Play first shows it: `docs/updates.md`, "New store
-builds"); phones on older builds then offer to open the store. Nothing to do,
-unless its Pages run logs "Google Play not read".
+Phones from 0.6.4 ask Google Play itself (In-App Updates) and offer a new
+build as soon as Play serves it to them. The catalog lists it by itself too, for
+older builds (`phone`, from Google Play and Expo, 3 hours after Play first shows
+it: `docs/updates.md`, "New store builds"). Nothing to do, unless its Pages run
+logs "Google Play not read".
 
 ## Updates between store builds
 

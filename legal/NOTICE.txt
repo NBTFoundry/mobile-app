@@ -16530,6 +16530,83 @@ File: image-1.0.0-beta1.pom
 
 ========================================================================
 
+com.google.android.play:app-update 2.1.0
+
+com.google.android.play:app-update 2.1.0
+License: LicenseRef-Google-Play-Core-SDK
+Source: 
+File: app-update-2.1.0.pom
+
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.google.android.play</groupId>
+  <artifactId>app-update</artifactId>
+  <version>2.1.0</version>
+  <packaging>aar</packaging>
+  <dependencies>
+    <dependency>
+      <groupId>com.google.android.gms</groupId>
+      <artifactId>play-services-basement</artifactId>
+      <version>18.1.0</version>
+      <scope>compile</scope>
+      <type>aar</type>
+    </dependency>
+    <dependency>
+      <groupId>com.google.android.gms</groupId>
+      <artifactId>play-services-tasks</artifactId>
+      <version>18.0.2</version>
+      <scope>compile</scope>
+      <type>aar</type>
+    </dependency>
+    <dependency>
+      <groupId>com.google.android.play</groupId>
+      <artifactId>core-common</artifactId>
+      <version>2.0.3</version>
+      <scope>compile</scope>
+      <type>aar</type>
+    </dependency>
+  </dependencies>
+  <name>app-update</name>
+  <licenses>
+    <license>
+      <name>Play Core Software Development Kit Terms of Service</name>
+      <url>https://developer.android.com/guide/playcore/license</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+</project>
+
+
+
+========================================================================
+
+com.google.android.play:core-common 2.0.3
+
+com.google.android.play:core-common 2.0.3
+License: LicenseRef-Google-Play-Core-SDK
+Source: 
+File: core-common-2.0.3.pom
+
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.google.android.play</groupId>
+  <artifactId>core-common</artifactId>
+  <version>2.0.3</version>
+  <packaging>aar</packaging>
+  <name>core-common</name>
+  <licenses>
+    <license>
+      <name>Play Core Software Development Kit Terms of Service</name>
+      <url>https://developer.android.com/guide/playcore/license</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+</project>
+
+
+
+========================================================================
+
 com.google.auto.value:auto-value-annotations 1.6.3
 
 com.google.auto.value:auto-value-annotations 1.6.3

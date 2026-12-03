@@ -12,6 +12,7 @@ import { HOME, back, depth, screenKey, type Route, type Tab } from './route';
 import { refreshApps } from './car/operations';
 import { loadCars, selectCar, type CarRecord } from './store/cars';
 import { followAppUpdates } from './store/appUpdate';
+import { followPlayUpdates } from './store/playUpdate';
 import { currentCatalog, fetchCatalog, loadCachedCatalog, setLatestCatalog, type Catalog } from './store/catalog';
 import { flushOutbox, followCrashUploads } from './crash/upload';
 import { bindLibrary } from './store/downloads';
@@ -169,6 +170,8 @@ function App() {
   }, [ready, markInteractive]);
   // The app's own update: looked for with no switch, downloaded, started the next time.
   useEffect(() => (ready ? followAppUpdates() : undefined), [ready]);
+  // A new store build: Google Play says when it would install one on this phone.
+  useEffect(() => (ready ? followPlayUpdates() : undefined), [ready]);
   // Scrubbed car crash reports: uploaded later on the phone's internet connection.
   useEffect(() => (ready ? followCrashUploads(currentCatalog) : undefined), [ready]);
 

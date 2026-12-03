@@ -95,9 +95,10 @@ flowchart TD
   ([updates.md](updates.md)). Nothing else goes online by itself.
 - An app update that is downloaded shows a bar over the tabs (`UpdateBar`): Later, or Restart,
   which starts it now. Not while something runs with the car.
-- A newer build on Google Play than the one running (the catalog's `phone`, another runtime)
-  shows a bar over the tabs (`StoreBar`): Open store, or Dismiss, which hides it until a newer
-  build (`store/storeBuild.ts`).
+- A newer build on Google Play than the one running (what Play would install now, or the
+  catalog's `phone` on another runtime) shows a bar over the tabs (`StoreBar`): Update (Play's
+  update screen, else the store page), or Dismiss, which hides it until a newer build
+  (`store/storeBuild.ts`, `store/playUpdate.ts`).
 - The car: opening the app makes no connection. Reading its applications, an install, a
   setting or a tool page requests the network; Connect at start-up is the user's choice.
 - A package's details list its permissions as the car's review does: "Uses: …" and

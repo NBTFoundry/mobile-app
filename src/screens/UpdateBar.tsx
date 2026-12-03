@@ -2,7 +2,8 @@
 /** Over the tabs: an update of this app is downloaded, with a button that starts it now (not
  * while something runs with the car, which a restart would cut; Later hides it until the app
  * opens again, when the update starts anyway); or a newer build is on Google Play, which only
- * the store brings (Dismiss hides it until a newer one; Android only). */
+ * the store brings: Update opens Play's update screen, or the app's store page when Play would not
+ * install it from there (Dismiss hides it until a newer one; Android only). */
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
@@ -10,7 +11,9 @@ import { runningCount, useActivities } from '../store/activity';
 import { restartForUpdate, runningRuntime, useAppUpdate } from '../store/appUpdate';
 import type { Catalog } from '../store/catalog';
 import { dismissStoreBuild, usePreferences } from '../store/preferences';
-import { newestStoreBuild, STORE_URL, STORE_WEB_URL, storeBuildToOffer } from '../store/storeBuild';
+import { startPlayUpdate } from '../../modules/play-update';
+import { usePlayAnswer } from '../store/playUpdate';
+import { newestStoreBuild, STORE_URL, STORE_WEB_URL, storeBuildToOffer, storeOffer } from '../store/storeBuild';
 import { Button, useColors, useStyles } from '../ui/kit';
 
 export function UpdateBar() {
@@ -40,17 +43,24 @@ export function StoreBar({ catalog }: { catalog?: Catalog }) {
     const listening = AppState.addEventListener('change', state => { if (state === 'active') setShown(Date.now()); });
     return () => listening.remove();
   }, []);
+  const play = usePlayAnswer();
+  const dismissed = usePreferences().storeDismissed;
   const newest = newestStoreBuild(catalog?.phone, catalog?.phoneNext, Math.max(shown, catalog?.fetchedAt ?? 0));
-  const offer = storeBuildToOffer(newest, runningRuntime(), usePreferences().storeDismissed, Platform.OS);
-  if (!offer) return null;
-  const open = () => void Linking.openURL(STORE_URL).catch(() => Linking.openURL(STORE_WEB_URL)).catch(() => undefined);
+  const offer = storeOffer(play, storeBuildToOffer(newest, runningRuntime(), dismissed, Platform.OS), dismissed,
+    Platform.OS);
+  if (offer === undefined) return null;
+  const update = () => void startPlayUpdate().then(started => {
+    if (started === 'unavailable' || started === 'failed') {
+      return Linking.openURL(STORE_URL).catch(() => Linking.openURL(STORE_WEB_URL));
+    }
+  }).catch(() => undefined);
   return (
     <View style={styles.bar} accessibilityLiveRegion="polite">
       <Text style={styles.title}>{t('storeBuild.title')}</Text>
       <Text style={styles.detail}>{t('storeBuild.detail')}</Text>
       <View style={styles.buttons}>
-        <Button label={t('storeBuild.dismiss')} kind="plain" onPress={() => void dismissStoreBuild(offer.build)} />
-        <Button label={t('storeBuild.open')} onPress={open} />
+        <Button label={t('storeBuild.dismiss')} kind="plain" onPress={() => void dismissStoreBuild(offer)} />
+        <Button label={t('storeBuild.update')} onPress={update} />
       </View>
     </View>
   );
