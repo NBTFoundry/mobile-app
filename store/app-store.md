@@ -3,7 +3,8 @@
 
 Paste into App Store Connect. Screenshots, in order, `1-apps.png` to `6-light-dark.png`: the
 iPhone 6.1"/6.3" slot takes `app-store/6.3/` (1206×2622), the 6.9" slot `app-store/6.9/`
-(1320×2868). No iPad set: `supportsTablet` is false. `scripts/store_screens.py` makes them and the
+(1320×2868). Header and Search Results (iOS 27 App Store): `app-store/header.png` (3840×1646)
+and `app-store/search.png` (3840×2560), from `scripts/store_art.py`. No iPad set: `supportsTablet` is false. `scripts/store_screens.py` makes them and the
 Play set from emulator captures. The iPhone set lists no beta-only apps (Beta releases off), so
 no Android Auto: Apple refuses screenshots and text that name another mobile platform
 (guideline 2.3.10). The listing below doesn't name one either.
