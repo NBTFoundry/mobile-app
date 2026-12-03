@@ -2,7 +2,7 @@
 /** The Google Play bar: offered on another build than the catalog's newest, until dismissed. */
 import { checkPlayUpdate, parsePlayAnswer, startPlayUpdate } from '../modules/play-update';
 import { parsePhone, parsePhoneNext } from '../src/store/catalog';
-import { newestStoreBuild, STORE_HOLD_MS, storeBuildToOffer, storeOffer } from '../src/store/storeBuild';
+import { catalogStoreBuild, newestStoreBuild, STORE_HOLD_MS, storeBuildToOffer, storeOffer } from '../src/store/storeBuild';
 
 jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
 jest.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
@@ -19,20 +19,30 @@ it('reads the newest Play build from the catalog, and leaves a malformed one out
 
 it('offers a build on another runtime, not an older version, until it is dismissed', () => {
   // Build 1013 (another runtime of 0.4.0), and 0.3.0: offered.
-  expect(storeBuildToOffer(phone, '0.4.0-6bd4c6d01a0e', undefined, 'android')).toEqual(phone);
-  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', undefined, 'android')).toEqual(phone);
+  expect(storeBuildToOffer(phone, '0.4.0-6bd4c6d01a0e', undefined)).toEqual(phone);
+  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', undefined)).toEqual(phone);
   // This build, a newer version than the catalog knows, a debug or kit build: nothing.
-  expect(storeBuildToOffer(phone, phone.runtime, undefined, 'android')).toBeUndefined();
-  expect(storeBuildToOffer(phone, '0.5.0-0123456789ab', undefined, 'android')).toBeUndefined();
-  expect(storeBuildToOffer(phone, undefined, undefined, 'android')).toBeUndefined();
-  expect(storeBuildToOffer(undefined, '0.3.0-0123456789ab', undefined, 'android')).toBeUndefined();
+  expect(storeBuildToOffer(phone, phone.runtime, undefined)).toBeUndefined();
+  expect(storeBuildToOffer(phone, '0.5.0-0123456789ab', undefined)).toBeUndefined();
+  expect(storeBuildToOffer(phone, undefined, undefined)).toBeUndefined();
+  expect(storeBuildToOffer(undefined, '0.3.0-0123456789ab', undefined)).toBeUndefined();
   // Dismissed: hidden until a newer build.
-  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', 1014, 'android')).toBeUndefined();
-  expect(storeBuildToOffer({ ...phone, build: 1015 }, '0.3.0-0123456789ab', 1014, 'android')).toMatchObject({ build: 1015 });
+  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', 1014)).toBeUndefined();
+  expect(storeBuildToOffer({ ...phone, build: 1015 }, '0.3.0-0123456789ab', 1014)).toMatchObject({ build: 1015 });
 });
 
-it('offers no Google Play build on iOS, whose runtime never matches it', () => {
-  expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', undefined, 'ios')).toBeUndefined();
+it('offers the Google Play build on Android and the TestFlight build on iOS', () => {
+  const ios = { version: '0.6.3', build: 5, runtime: '0.6.3-9f2a71cc1825' };
+  const catalog = { phone, ios };
+  expect(catalogStoreBuild(catalog, 'android', Date.now())).toEqual(phone);
+  expect(catalogStoreBuild(catalog, 'ios', Date.now())).toEqual(ios);
+  expect(catalogStoreBuild({ phone }, 'ios', Date.now())).toBeUndefined();
+  expect(catalogStoreBuild(catalog, 'web', Date.now())).toBeUndefined();
+  expect(catalogStoreBuild(undefined, 'android', Date.now())).toBeUndefined();
+  // An iPhone on build 4 (another runtime of 0.6.3) is offered 5; on 5 itself, nothing.
+  expect(storeOffer(undefined, storeBuildToOffer(ios, '0.6.3-0123456789ab', undefined), undefined)).toBe(5);
+  expect(storeOffer(undefined, storeBuildToOffer(ios, ios.runtime, undefined), undefined)).toBeUndefined();
+  expect(storeOffer(undefined, storeBuildToOffer(ios, '0.6.3-0123456789ab', 5), 5)).toBeUndefined();
 });
 
 it('offers a build the catalog holds back once its hold has passed', () => {
@@ -66,17 +76,16 @@ it('reads what Google Play would install, and leaves anything else out', async (
 it('offers what Google Play would install at once, beside the catalog, until it is dismissed', () => {
   const play = { state: 'available', build: 1019 } as const;
   // Google Play serves 1019 while the catalog still holds it back: offered.
-  expect(storeOffer(play, undefined, undefined, 'android')).toBe(1019);
-  expect(storeOffer({ state: 'started', build: 1019 }, undefined, undefined, 'android')).toBe(1019);
+  expect(storeOffer(play, undefined, undefined)).toBe(1019);
+  expect(storeOffer({ state: 'started', build: 1019 }, undefined, undefined)).toBe(1019);
   // The newer of the two.
-  expect(storeOffer(play, phone, undefined, 'android')).toBe(1019);
-  expect(storeOffer(play, { ...phone, build: 1020 }, undefined, 'android')).toBe(1020);
+  expect(storeOffer(play, phone, undefined)).toBe(1019);
+  expect(storeOffer(play, { ...phone, build: 1020 }, undefined)).toBe(1020);
   // Play has nothing, or could not be asked: the catalog's.
-  expect(storeOffer({ state: 'none', build: 0 }, phone, undefined, 'android')).toBe(1014);
-  expect(storeOffer(undefined, phone, undefined, 'android')).toBe(1014);
-  expect(storeOffer(undefined, undefined, undefined, 'android')).toBeUndefined();
-  // Dismissed (the catalog's offer comes already filtered), and never on iOS.
-  expect(storeOffer(play, undefined, 1019, 'android')).toBeUndefined();
-  expect(storeOffer(play, undefined, 1018, 'android')).toBe(1019);
-  expect(storeOffer(play, phone, undefined, 'ios')).toBeUndefined();
+  expect(storeOffer({ state: 'none', build: 0 }, phone, undefined)).toBe(1014);
+  expect(storeOffer(undefined, phone, undefined)).toBe(1014);
+  expect(storeOffer(undefined, undefined, undefined)).toBeUndefined();
+  // Dismissed (the catalog's offer comes already filtered).
+  expect(storeOffer(play, undefined, 1019)).toBeUndefined();
+  expect(storeOffer(play, undefined, 1018)).toBe(1019);
 });

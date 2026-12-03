@@ -684,6 +684,8 @@ export const zh: Messages = {
   'update.barRestart': "重启",
   'storeBuild.title': 'Google Play 上有新版本',
   'storeBuild.detail': '请从应用商店安装：它包含无法通过更新获得的更改。',
+  'storeBuild.titleIos': 'TestFlight 上有新版本',
+  'storeBuild.detailIos': '请从 TestFlight 安装：它包含无法通过更新获得的更改。',
   'storeBuild.update': '更新',
   'storeBuild.dismiss': '忽略',
   'whatsNew.layout': "三个标签页：“应用”列出车辆上运行的和可以添加的应用，“车辆”包含连接、状态和工具，“更多”包含其余内容。",

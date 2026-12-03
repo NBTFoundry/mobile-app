@@ -35,7 +35,9 @@ export type CatalogPhone = { version: string; build: number; runtime: string };
 /** A newer Play build the catalog saw first at `seen` (ms) and holds back while it may be in review. */
 export type CatalogPhoneNext = CatalogPhone & { seen: number };
 export type Catalog = { generated: number; fetchedAt: number; crashIntake?: string; phone?: CatalogPhone;
-  phoneNext?: CatalogPhoneNext; apps: CatalogApp[] };
+  phoneNext?: CatalogPhoneNext;
+  /** This app's newest iPhone build on TestFlight (its build number, not a Play version code). */
+  ios?: CatalogPhone; apps: CatalogApp[] };
 
 const CRASH_INTAKE = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+functions\.fnc\.fr-par\.scw\.cloud$/;
 
@@ -167,8 +169,9 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
   const crashIntake = parseCrashIntake(c.crashIntake);
   const phone = parsePhone(c.phone);
   const phoneNext = parsePhoneNext(c.phoneNext);
+  const ios = parsePhone(c.ios);
   return { generated: time(c.generated), fetchedAt, ...(crashIntake ? { crashIntake } : {}), ...(phone ? { phone } : {}),
-    ...(phoneNext ? { phoneNext } : {}), apps };
+    ...(phoneNext ? { phoneNext } : {}), ...(ios ? { ios } : {}), apps };
 }
 
 /** The release to offer: the newest, or the newest stable one without betas. */

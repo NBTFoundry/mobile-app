@@ -64,10 +64,19 @@ builds never show it. Two sources, the newer build wins (`storeOffer`):
   Meanwhile it is in the catalog's `phoneNext` with the time it was first seen, and the phone
   offers it itself once the 3 hours have passed (`newestStoreBuild`), since GitHub can skip the
   scheduled Pages runs for hours. `phone` in `apps.json` only matters when Play cannot be read;
-  by hand:
+  by hand (below).
+
+On iOS the catalog's `ios` names the newest build TestFlight gives external testers (App Store
+Connect: Beta App Review passed, so no hold). An iPhone on another runtime, not on a newer
+version, shows the bar with TestFlight's text; Update opens the public TestFlight link
+(`TESTFLIGHT_URL`), where TestFlight shows its own Update button. iPhones get it from build
+0.6.4 on (no updates between iOS store builds yet).
+
+The runtime of a build, by hand:
 
 ```sh
-node -p "require('./plugins/runtimeVersion').runtimeVersion('.')"   # at the build's commit
+node -p "require('./plugins/runtimeVersion').runtimeVersion('.')"          # at the build's commit
+node -p "require('./plugins/runtimeVersion').runtimeVersion('.', 'ios')"   # an iPhone build's
 ```
 
 ## Analytics (Expo Observe)

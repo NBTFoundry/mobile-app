@@ -684,6 +684,8 @@ export const ja: Messages = {
   'update.barRestart': "再起動",
   'storeBuild.title': 'Google Play に新しいバージョンがあります',
   'storeBuild.detail': 'ストアからインストールしてください：アップデートでは届かない変更が含まれています。',
+  'storeBuild.titleIos': 'TestFlight に新しいバージョンがあります',
+  'storeBuild.detailIos': 'TestFlight からインストールしてください：アップデートでは届かない変更が含まれています。',
   'storeBuild.update': 'アップデート',
   'storeBuild.dismiss': '閉じる',
   'whatsNew.layout': "タブは 3 つ：「アプリ」は車両にあるアプリと追加できるアプリ、「車両」は接続・状態・ツール、「その他」はそれ以外です。",

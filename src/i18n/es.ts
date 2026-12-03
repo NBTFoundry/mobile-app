@@ -684,6 +684,8 @@ export const es: Messages = {
   'update.barRestart': "Reiniciar",
   'storeBuild.title': 'Hay una nueva versión en Google Play',
   'storeBuild.detail': 'Instálala desde Play Store: trae cambios que no pueden llegar como actualización.',
+  'storeBuild.titleIos': 'Hay una nueva versión en TestFlight',
+  'storeBuild.detailIos': 'Instálala desde TestFlight: trae cambios que no pueden llegar como actualización.',
   'storeBuild.update': 'Actualizar',
   'storeBuild.dismiss': 'Descartar',
   'whatsNew.layout': "Tres pestañas: Aplicaciones lista lo que ejecuta tu coche y lo que puedes añadir, Coche reúne su conexión, estado y herramientas, Más el resto.",

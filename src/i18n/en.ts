@@ -686,6 +686,8 @@ export const en = {
   'update.barRestart': "Restart",
   'storeBuild.title': 'A new version is on Google Play',
   'storeBuild.detail': 'Install it from the store: it brings changes that can’t arrive as an update.',
+  'storeBuild.titleIos': 'A new version is on TestFlight',
+  'storeBuild.detailIos': 'Install it from TestFlight: it brings changes that can’t arrive as an update.',
   'storeBuild.update': 'Update',
   'storeBuild.dismiss': 'Dismiss',
   'whatsNew.layout': "Three tabs: Apps lists what your car runs and what you can add, Car has its link, health and tools, More has the rest.",

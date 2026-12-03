@@ -684,6 +684,8 @@ export const fr: Messages = {
   'update.barRestart': "Redémarrer",
   'storeBuild.title': 'Une nouvelle version est sur Google Play',
   'storeBuild.detail': 'Installez-la depuis le Play Store : elle apporte des changements qu’une mise à jour ne peut pas apporter.',
+  'storeBuild.titleIos': 'Une nouvelle version est sur TestFlight',
+  'storeBuild.detailIos': 'Installez-la depuis TestFlight : elle apporte des changements qu’une mise à jour ne peut pas apporter.',
   'storeBuild.update': 'Mettre à jour',
   'storeBuild.dismiss': 'Ignorer',
   'whatsNew.layout': "Trois onglets : Applications liste ce que votre voiture exécute et ce que vous pouvez ajouter, Voiture regroupe sa liaison, son état et ses outils, Plus contient le reste.",

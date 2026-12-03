@@ -684,6 +684,8 @@ export const it: Messages = {
   'update.barRestart': "Riavvia",
   'storeBuild.title': 'Una nuova versione è su Google Play',
   'storeBuild.detail': 'Installala dal Play Store: porta modifiche che non possono arrivare come aggiornamento.',
+  'storeBuild.titleIos': 'Una nuova versione è su TestFlight',
+  'storeBuild.detailIos': 'Installala da TestFlight: porta modifiche che non possono arrivare come aggiornamento.',
   'storeBuild.update': 'Aggiorna',
   'storeBuild.dismiss': 'Ignora',
   'whatsNew.layout': "Tre schede: Applicazioni elenca ciò che l’auto esegue e ciò che puoi aggiungere, Auto raccoglie collegamento, stato e strumenti, Altro il resto.",
