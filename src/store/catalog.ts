@@ -32,7 +32,10 @@ export type CatalogApp = { id: string; name: string; summary: string; repo: stri
   category: string; releases: CatalogRelease[] };
 /** This app's newest build on Google Play: its version, version code and runtime (its native side). */
 export type CatalogPhone = { version: string; build: number; runtime: string };
-export type Catalog = { generated: number; fetchedAt: number; crashIntake?: string; phone?: CatalogPhone; apps: CatalogApp[] };
+/** A newer Play build the catalog saw first at `seen` (ms) and holds back while it may be in review. */
+export type CatalogPhoneNext = CatalogPhone & { seen: number };
+export type Catalog = { generated: number; fetchedAt: number; crashIntake?: string; phone?: CatalogPhone;
+  phoneNext?: CatalogPhoneNext; apps: CatalogApp[] };
 
 const CRASH_INTAKE = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+functions\.fnc\.fr-par\.scw\.cloud$/;
 
@@ -54,6 +57,16 @@ export function parsePhone(value: unknown): CatalogPhone | undefined {
     && typeof runtime === 'string' && runtime.length <= 40 && runtime.startsWith(`${version}-`)
     && /^[0-9a-f]{12}$/.test(runtime.slice(version.length + 1))
     ? { version, build, runtime } : undefined;
+}
+
+const SEEN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+
+/** The catalog's `phoneNext` (a build with the time it was first seen), or undefined. */
+export function parsePhoneNext(value: unknown): CatalogPhoneNext | undefined {
+  const phone = parsePhone(value);
+  const seen = (value as { seen?: unknown } | undefined)?.seen;
+  const at = typeof seen === 'string' && SEEN.test(seen) ? Date.parse(seen) : NaN;
+  return phone && Number.isFinite(at) ? { ...phone, seen: at } : undefined;
 }
 
 export class CatalogError extends Error {
@@ -153,7 +166,9 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
   }
   const crashIntake = parseCrashIntake(c.crashIntake);
   const phone = parsePhone(c.phone);
-  return { generated: time(c.generated), fetchedAt, ...(crashIntake ? { crashIntake } : {}), ...(phone ? { phone } : {}), apps };
+  const phoneNext = parsePhoneNext(c.phoneNext);
+  return { generated: time(c.generated), fetchedAt, ...(crashIntake ? { crashIntake } : {}), ...(phone ? { phone } : {}),
+    ...(phoneNext ? { phoneNext } : {}), apps };
 }
 
 /** The release to offer: the newest, or the newest stable one without betas. */

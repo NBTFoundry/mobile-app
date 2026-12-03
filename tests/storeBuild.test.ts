@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** The Google Play bar: offered on another build than the catalog's newest, until dismissed. */
-import { parsePhone } from '../src/store/catalog';
-import { storeBuildToOffer } from '../src/store/storeBuild';
+import { parsePhone, parsePhoneNext } from '../src/store/catalog';
+import { newestStoreBuild, STORE_HOLD_MS, storeBuildToOffer } from '../src/store/storeBuild';
 
 jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
 
@@ -27,4 +27,19 @@ it('offers a build on another runtime, not an older version, until it is dismiss
   // Dismissed: hidden until a newer build.
   expect(storeBuildToOffer(phone, '0.3.0-0123456789ab', 1014)).toBeUndefined();
   expect(storeBuildToOffer({ ...phone, build: 1015 }, '0.3.0-0123456789ab', 1014)).toMatchObject({ build: 1015 });
+});
+
+it('offers a build the catalog holds back once its hold has passed', () => {
+  const next = { version: '0.5.0', build: 1015, runtime: '0.5.0-e0ba4cead921' };
+  const waiting = parsePhoneNext({ ...next, seen: '2026-12-02T14:17:38Z' })!;
+  expect(waiting).toEqual({ ...next, seen: Date.UTC(2026, 11, 2, 14, 17, 38) });
+  for (const bad of [{ ...next }, { ...next, seen: 'soon' }, { ...next, seen: 1 }, { ...next, build: 0, seen: '2026-12-02T14:17:38Z' }]) {
+    expect(parsePhoneNext(bad)).toBeUndefined();
+  }
+  // Held: the published build; once the hold has passed: the waiting one, never an older one.
+  expect(newestStoreBuild(phone, waiting, waiting.seen + STORE_HOLD_MS - 1)).toEqual(phone);
+  expect(newestStoreBuild(phone, waiting, waiting.seen + STORE_HOLD_MS)).toEqual(next);
+  expect(newestStoreBuild(undefined, waiting, waiting.seen + STORE_HOLD_MS)).toEqual(next);
+  expect(newestStoreBuild({ ...next, build: 1016 }, waiting, waiting.seen + STORE_HOLD_MS)).toMatchObject({ build: 1016 });
+  expect(newestStoreBuild(phone, undefined, Date.now())).toEqual(phone);
 });
