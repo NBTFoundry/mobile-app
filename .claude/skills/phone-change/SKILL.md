@@ -28,18 +28,19 @@ Rules:
 - Effects: the lint rule `react-hooks/set-state-in-effect` refuses a
   synchronous `setState` in an effect: start the state from a `useState`
   initializer and set it only in promise callbacks.
-- Nothing goes to the car on its own, and only three things go online on
+- Nothing goes to the car on its own, and only four things go online on
   their own: the app's own update and the catalog when the app opens (no
-  switch), and analytics, on until turned off in More. User-visible texts say "updates" and "analytics",
+  switch), analytics, and scrubbed car crash reports (both on until turned off
+  in More). User-visible texts say "updates" and "analytics",
   never Expo. Anything new the app sends goes in the privacy page and
   `store/listing.md` first (`AGENTS.md`).
 - A setting is a line of `preferences.ts` (validated when read, a default not
   written) and a row in `MoreScreen`. Keep them few.
 - An action shows what it is at: set the activity's `stage` (`connect`,
   `transfer`, `confirm`, `working`) and its `progress` when it can be measured.
-- Native code, a native dependency, `plugins/`, `assets/` or `app.config.ts`
-  changed: the runtime version changes, and the next release must be a store
-  build, not `yarn ota` (`docs/updates.md`).
+- Native code, the Rust installer core (`eas/pins.env`), a native dependency,
+  `plugins/`, `assets/` or `app.config.ts` changed: the runtime version changes,
+  and the next release must be a store build, not `yarn ota` (`docs/updates.md`).
 - `yarn ota` also sends the JavaScript to the previous store build: code that
   needs native code it lacks checks for it, or raises `updates.oldestBuild`.
 - Every user-visible text in all seven languages (`gui-text`).

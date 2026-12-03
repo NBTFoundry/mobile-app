@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-/** About: every version in play (this app, the update it runs, the NBT Manager it carries for
- * a first install, the one on the selected car), the app's own update, and where it comes from. */
+/** About: every version in play (this app, its installer core, the update it runs,
+ * the NBT Manager it carries for a first install, the one on the selected car),
+ * the app's own update, and where it comes from. */
 import { useState } from 'react';
 import { Linking, Share, StyleSheet, Text, View } from 'react-native';
 import type { AppState } from '../App';
@@ -26,7 +27,9 @@ export function AboutCard({ state }: { state: AppState }) {
   const code = !updatesEnabled() ? t('update.off') : running.embedded || !running.createdAt ? t('update.builtIn')
     : t('update.dated', { date: formatDate(running.createdAt) });
   const onCar = car?.manager ? tn('about.carValue', car.apps?.length ?? 0, { version: car.manager.version }) : undefined;
-  const lines: [string, string][] = [[t('about.app'), app], [t('about.update'), code]];
+  const lines: [string, string][] = [[t('about.app'), app]];
+  if (inside.installerVersion) lines.push([t('about.installer'), inside.installerVersion]);
+  lines.push([t('about.update'), code]);
   if (inside.available) lines.push([t('about.inside'), inside.version]);
   if (car && onCar) lines.push([t('about.onCar', { car: car.name }), onCar]);
   const share = () => void Share.share({ message: ['NBT Manager', ...lines.map(([label, value]) => `${label}: ${value}`),

@@ -17,6 +17,7 @@ import net.cornera.nbtmgr.install.core.Session
 import net.cornera.nbtmgr.install.core.Tool
 import net.cornera.nbtmgr.install.core.bundledRelease
 import net.cornera.nbtmgr.install.core.controllerConfigExample
+import net.cornera.nbtmgr.install.core.coreVersion
 import net.cornera.nbtmgr.install.core.defaultConnection
 import net.cornera.nbtmgr.install.core.releaseFile
 import net.cornera.nbtmgr.install.core.releaseFormats
@@ -74,6 +75,7 @@ class CarInstallModule : Module() {
         "controllerExample" to controllerConfigExample(),
         "files" to takesReleaseFiles(),
         "formats" to releaseFormats(),
+        "installerVersion" to coreVersion(),
       )
     }
 

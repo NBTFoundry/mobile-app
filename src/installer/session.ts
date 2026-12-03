@@ -53,7 +53,7 @@ export function useInstaller(): InstallerState {
 }
 
 const NOTHING_BUILT_IN = { available: false, version: '', sequence: 0, message: '', testApp: false,
-  controllerExample: '', files: false };
+  controllerExample: '', files: false, installerVersion: '' };
 
 /** The release built into this app; none where the installer is missing (iOS for now). */
 export function bundled() {

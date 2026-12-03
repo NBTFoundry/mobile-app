@@ -664,6 +664,7 @@ export const en = {
   'crashUpload.detail': "Without personal data, to fix bugs",
   'about.tagline': "NBTFoundry · open source",
   'about.app': "This app",
+  'about.installer': "Installer",
   'about.update': "App update",
   'about.inside': "NBT Manager inside",
   'about.onCar': "On {car}",

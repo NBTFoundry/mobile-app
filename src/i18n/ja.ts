@@ -662,6 +662,7 @@ export const ja: Messages = {
   'crashUpload.detail': "個人情報なしで不具合修正に使用",
   'about.tagline': "NBTFoundry · オープンソース",
   'about.app': "このアプリ",
+  'about.installer': "インストーラー",
   'about.update': "アプリのアップデート",
   'about.inside': "同梱の NBT Manager",
   'about.onCar': "{car}",
