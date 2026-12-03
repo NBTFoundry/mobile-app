@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # App Store listing (iPhone)
 
-Paste into App Store Connect. Screenshots (iPhone 6.9", 1320×2868, in order):
-`app-store/1-apps.png` to `6-light-dark.png`; App Store Connect scales them for smaller
-iPhones. No iPad set: `supportsTablet` is false. `scripts/store_screens.py` makes them and the
+Paste into App Store Connect. Screenshots, in order, `1-apps.png` to `6-light-dark.png`: the
+iPhone 6.1"/6.3" slot takes `app-store/6.3/` (1206×2622), the 6.9" slot `app-store/6.9/`
+(1320×2868). No iPad set: `supportsTablet` is false. `scripts/store_screens.py` makes them and the
 Play set from emulator captures. The iPhone set lists no beta-only apps (Beta releases off), so
 no Android Auto: Apple refuses screenshots and text that name another mobile platform
 (guideline 2.3.10). The listing below doesn't name one either.

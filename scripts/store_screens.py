@@ -12,8 +12,9 @@ My Supra in Car › Rename), plus the same Apps tab captures with
 Beta releases off, suffixed -stable (the iPhone set: no beta-only apps listed). The status bar is
 painted over with the app's own background, so neither set shows Android's.
 
-Writes store/app-store/<n>-<name>.png (1320x2868, iPhone 6.9") and store/screenshots/<n>-<name>.png
-(1080x1920, Google Play), each with its .license file.
+Writes store/app-store/6.3/<n>-<name>.png (1206x2622, iPhone 6.3"), store/app-store/6.9/ (1320x2868,
+iPhone 6.9") and store/screenshots/<n>-<name>.png (1080x1920, Google Play), each with its .license
+file.
 """
 import argparse
 import html
@@ -24,8 +25,10 @@ from pathlib import Path
 
 APP_ROOT = Path(__file__).resolve().parents[1]
 STATUS_BAR = 130          # device pixels of the Android status bar at the top of a capture
-SIZES = {'ios': (1320, 2868), 'play': (1080, 1920)}
-OUT = {'ios': APP_ROOT / 'store/app-store', 'play': APP_ROOT / 'store/screenshots'}
+# Each set: the store its captures and camera follow, its size, its folder.
+SETS = {'ios-6.3': ('ios', (1206, 2622), APP_ROOT / 'store/app-store/6.3'),
+        'ios-6.9': ('ios', (1320, 2868), APP_ROOT / 'store/app-store/6.9'),
+        'play': ('play', (1080, 1920), APP_ROOT / 'store/screenshots')}
 LICENSE = 'SPDX-FileCopyrightText: 2026 Fabien Poussin\nSPDX-License-Identifier: MPL-2.0\n'
 
 # kind, name, eyebrow, title, subtitle, captures per store, how far down each capture shows (device
@@ -143,9 +146,9 @@ if (kind === 'single') {
 """
 
 
-def page(store, slide, shots, site):
+def page(store, size, slide, shots, site):
     kind, name, eyebrow, title, sub, captures, show, car = slide
-    w, h = SIZES[store]
+    w, h = size
     pad = round(w * 0.075)
     gap = round(w * 0.022)
     css = CSS % dict(w=w, h=h, pad=pad, top=round(w * 0.1), gap=gap, eyebrow=round(w * 0.031),
@@ -184,21 +187,21 @@ def main():
     parser.add_argument('--store', choices=('ios', 'play', 'both'), default='both')
     parser.add_argument('--site', type=Path, default=APP_ROOT.parent / 'NBTFoundry.github.io')
     args = parser.parse_args()
-    stores = ('ios', 'play') if args.store == 'both' else (args.store,)
+    sets = [name for name, (store, _, _) in SETS.items() if args.store in ('both', store)]
     with tempfile.TemporaryDirectory(prefix='nbt-store-') as temporary:
         tmp = Path(temporary)
         shots = {}
         for capture in sorted(args.captures.glob('*.png')):
             shots[capture.stem] = tmp / capture.name
             screen_png(capture, shots[capture.stem])
-        for store in stores:
-            out = OUT[store]
+        for name in sets:
+            store, size, out = SETS[name]
             out.mkdir(parents=True, exist_ok=True)
             for old in out.glob('*.png*'):
                 old.unlink()
             for n, slide in enumerate(SLIDES, 1):
                 dst = out / f'{n}-{slide[1]}.png'
-                render(page(store, slide, shots, args.site / 'site'), SIZES[store], dst, tmp)
+                render(page(store, size, slide, shots, args.site / 'site'), size, dst, tmp)
                 if shutil.which('pngquant'):
                     subprocess.run(['pngquant', '--force', '--skip-if-larger', '--output', str(dst), '--', str(dst)])
                 Path(f'{dst}.license').write_text(LICENSE)
