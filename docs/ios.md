@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # iOS
 
-In progress on branch `ios`. `device-key` and `car-link` have their iOS side (Swift under
+In progress, on main since 3 December 2026. `device-key` and `car-link` have their iOS side (Swift under
 `modules/<name>/ios/`): pairing, the apps, settings, logs and files work as on Android. The
 installer (`car-install`, the Rust core) is Android only for now: `installerAvailable` is false
 on iOS and its rows are hidden. Not yet run with a car.
@@ -76,5 +76,5 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
   languages (`locales`).
 - The Google Play bar (`StoreBar`) stays off on iOS: the catalog's `phone` is the Play build.
 - `plugins/runtimeVersion.js`: a runtime version per platform, so that Swift work does not
-  cut Android phones off from updates.
+  cut Android phones off from updates. `yarn ota` publishes for Android only.
 - `eas.json`: the `simulator` build profile (`npx eas-cli build -p ios --profile simulator`).
