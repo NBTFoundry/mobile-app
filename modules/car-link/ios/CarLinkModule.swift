@@ -28,11 +28,17 @@ public class CarLinkModule: Module {
   private var deskIp: String?
   /** Uploads to stop, by progress id: the next progress step ends the request ("stopped"). */
   private var stopped = Set<String>()
-  private lazy var network: CarNetwork = {
+  private var made: CarNetwork?
+  /** Made on first use, under the lock: join, release and requests reach it from different queues. */
+  private var network: CarNetwork {
+    lock.lock()
+    defer { lock.unlock() }
+    if let made { return made }
     let n = CarNetwork()
     n.onState = { [weak self] state in self?.sendEvent("onNetwork", ["state": state]) }
+    made = n
     return n
-  }()
+  }
 
   private static func fail(_ e: LinkError) -> Exception {
     Exception(name: "ERR_LINK", description: e.code, code: "ERR_LINK")
@@ -42,12 +48,17 @@ public class CarLinkModule: Module {
     promise.reject(fail(error as? LinkError ?? LinkError("io")))
   }
 
-  /** Development-signed builds only (get-task-allow): store and TestFlight builds never are. */
+  /** Development-signed builds only (get-task-allow): store and TestFlight builds never are. The
+   * simulator has no provisioning profile; nothing built for it reaches a phone. */
   private static let debuggable: Bool = {
+    #if targetEnvironment(simulator)
+    return true
+    #else
     guard let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"),
           let data = FileManager.default.contents(atPath: path) else { return false }
     let text = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\\s", with: "", options: .regularExpression)
     return text.contains("<key>get-task-allow</key><true/>")
+    #endif
   }()
 
   public func definition() -> ModuleDefinition {
