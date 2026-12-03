@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: MPL-2.0
+# The checks of .claude/skills/phone-build on every push and pull request: JavaScript,
+# the Android modules' tests and a debug build, and an iOS simulator build when
+# `platforms` in app.config.ts names iOS. No secrets: pull requests from forks run it too.
+# The contract test (yarn test:contract) needs the manager's host build and stays local.
+name: CI
+
+on:
+  push:
+    branches: [main, ios]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js:
+    name: JavaScript
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+      - run: yarn typecheck
+      - run: yarn lint
+      - run: yarn test
+      - name: Bundle for every platform in app.config.ts
+        run: yarn expo export --output-dir "$RUNNER_TEMP/export"
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: app
+      - name: Read the installer pins (eas/pins.env)
+        run: grep -E '^[A-Z_]+=' app/eas/pins.env >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NBTFoundry/installer
+          ref: ${{ env.INSTALLER_REF }}
+          path: installer
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/registry
+            app/build/installer-core
+          key: installer-core-${{ env.INSTALLER_REF }}-${{ env.RUST_TOOLCHAIN }}-${{ env.CARGO_NDK_VERSION }}
+      - name: Install Rust and cargo-ndk
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-linux-android
+          rustup default "$RUST_TOOLCHAIN"
+          command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked --version "$CARGO_NDK_VERSION"
+      - name: Install dependencies
+        working-directory: app
+        run: |
+          corepack enable
+          yarn install --immutable
+      - name: Build the installer core
+        working-directory: app
+        env:
+          NBT_INSTALLER_SOURCE: ${{ github.workspace }}/installer
+        run: yarn installer-core
+      - name: Generate the Android project
+        working-directory: app
+        run: yarn prebuild --no-install
+      - name: Module tests and the debug build
+        working-directory: app
+        run: ./android/gradlew -p android :car-link:testDebugUnitTest :device-key:testDebugUnitTest :car-install:testDebugUnitTest assembleDebug
+
+  platforms:
+    name: Platforms
+    runs-on: ubuntu-24.04
+    outputs:
+      ios: ${{ steps.config.outputs.ios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: config
+        name: Does app.config.ts build iOS?
+        run: |
+          if grep -Eq "^\s*platforms:.*'ios'" app.config.ts; then echo ios=true; else echo ios=false; fi >> "$GITHUB_OUTPUT"
+
+  ios:
+    name: iOS
+    needs: platforms
+    if: needs.platforms.outputs.ios == 'true'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+      - name: Generate the iOS project (with CocoaPods)
+        run: yarn expo prebuild --platform ios
+      - name: Build for the simulator, unsigned
+        run: |
+          xcodebuild -quiet -workspace ios/NBTManager.xcworkspace -scheme NBTManager \
+            -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
