@@ -36,6 +36,8 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: 'org.nbtfoundry.manager',
     supportsTablet: false,
+    // Dark and tinted home screens (iOS 18 and later): scripts/ios_icons.py draws them.
+    icon: { light: './assets/icon.png', dark: './assets/icon-dark.png', tinted: './assets/icon-tinted.png' },
     runtimeVersion: runtimeVersion(__dirname, 'ios'),
     // Mixed localizations: iOS shows the permission texts of `locales` in the phone's language.
     // No encryption of its own: HTTPS is the system's, and the car key only signs (owner's

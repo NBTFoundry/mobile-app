@@ -74,6 +74,8 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
   `org.nbtfoundry.manager`, the local network text, the Hotspot Configuration entitlement);
   no Face ID text (SecureStore without authentication); the permission texts in the seven
   languages (`locales`).
+- The home-screen icon in light, dark and tinted (iOS 18 and later; `scripts/ios_icons.py` draws
+  the last two from the website's mark).
 - The Google Play bar (`StoreBar`) stays off on iOS: the catalog's `phone` is the Play build.
 - `plugins/runtimeVersion.js`: a runtime version per platform, so that Swift work does not
   cut Android phones off from updates. `yarn ota` publishes for Android only.
