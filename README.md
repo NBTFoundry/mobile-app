@@ -8,7 +8,7 @@
 
 <h1 align="center">
   <img src="assets/icon.png" alt="" width="72"><br>
-  NBT Manager for Android
+  NBT Manager for Android and iPhone
 </h1>
 
 > **Warning: installing or modifying this software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided AS IS; use at your own risk, subject to applicable law.** [Read the risk and liability disclaimer](DISCLAIMER.md).
@@ -16,6 +16,12 @@
 <p align="center">
   <b>Your car's applications, from your phone.</b><br>
   Pair once, then install, update and configure; the driver approves on the car.
+</p>
+
+<p align="center">
+  <a href="https://play.google.com/store/apps/details?id=org.nbtfoundry.manager"><img src="https://img.shields.io/badge/Google_Play-Beta-1d5fa8?style=for-the-badge&logo=googleplay&logoColor=white" alt="Google Play (beta)" height="28"></a>
+  <a href="https://testflight.apple.com/join/qFBAC9W4"><img src="https://img.shields.io/badge/TestFlight-Beta-1d5fa8?style=for-the-badge&logo=apple&logoColor=white" alt="TestFlight (beta)" height="28"></a><br>
+  <sub>In testing, open to anyone: <a href="https://nbtfoundry.github.io/beta.html">how to join</a></sub>
 </p>
 
 <p align="center">
@@ -33,7 +39,7 @@ next step: download a signed release from the [NBTFoundry catalog](https://nbtfo
 install it, update it; picking a local file still works (More › Downloads). On a car
 without NBT Manager, **Install NBT Manager on a car** installs it over a Wi-Fi ENET adapter, or the ENET cable on a USB Ethernet adapter with Ethernet tethering on.
 
-Expo SDK 58, React Native 0.88, Android 10 and later, application id
+Expo SDK 58, React Native 0.88, Android 10 and later, iOS 16.4 and later ([docs/ios.md](docs/ios.md)), application id
 `org.nbtfoundry.manager`. In English, French, German, Italian, Spanish, Chinese and
 Japanese, following the phone's language (English for any other); More › Language
 chooses one ([docs/ui.md](docs/ui.md)). Small updates reach the app between store builds:
@@ -50,7 +56,8 @@ Part of [NBTFoundry](https://github.com/NBTFoundry):
 [nf-doom](https://github.com/NBTFoundry/nf-doom) (example application)
 
 Not affiliated with or endorsed by BMW AG or BlackBerry Limited. BMW, iDrive and
-NBT are trademarks of BMW AG; QNX is a trademark of BlackBerry Limited.
+NBT are trademarks of BMW AG; QNX is a trademark of BlackBerry Limited; Android and Google Play
+of Google LLC; iPhone, TestFlight and Apple of Apple Inc.
 
 ## In use
 
