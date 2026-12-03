@@ -81,7 +81,8 @@ def forward(lan: str, port: int, stop: threading.Event):
 
 
 class HostCar:
-    def __init__(self, build: Path, port: int, door_port: int, workdir: Path, verbose: bool = False):
+    def __init__(self, build: Path, port: int, door_port: int, workdir: Path, verbose: bool = False,
+                 manager: tuple[str, int] = ('v1', 1)):
         logs = None if verbose else subprocess.DEVNULL
         self.workdir = workdir
         self.root = workdir / 'managed'
@@ -96,7 +97,7 @@ class HostCar:
         openssl('pkey', '-in', self.key, '-pubout', '-out', public)
         # Applications' files: a folder of the workdir stands in for the car's hard disk.
         env = {**os.environ, 'NBT_TEST_APPS_KEY': str(public), 'NBT_TEST_FILES_ROOT': str(workdir / 'files')}
-        self.manager_release(build)
+        self.manager_release(build, *manager)
         parent, child = socket.socketpair()
         self.worker = subprocess.Popen([build / 'managerd-test', '--control-fd', str(child.fileno()), '--root', self.root],
                                        pass_fds=[child.fileno()], env=env, stdout=logs, stderr=logs)
@@ -114,7 +115,7 @@ class HostCar:
                                       '--port', str(door_port)], env=env, stdout=logs, stderr=logs)
         self.door_host = f'127.0.0.1:{door_port}'
 
-    def manager_release(self, build: Path):
+    def manager_release(self, build: Path, version: str, sequence: int):
         """An active signed NBT Manager release, as setup leaves on a car: a new application
         needing the bridge is checked against the bridge it serves."""
         key = self.workdir / 'manager-key.pem'
@@ -132,7 +133,7 @@ class HostCar:
             (parts / name).write_bytes(elf(name.encode()))
             args += [f'--{name}', parts / name]
         upload = self.root / 'state/manager/release.upload'
-        subprocess.run([sys.executable, *map(str, [MANAGER / 'tools/package_release.py', '--version', 'v1', '--sequence', 1,
+        subprocess.run([sys.executable, *map(str, [MANAGER / 'tools/package_release.py', '--version', version, '--sequence', sequence,
                                                    '--compat', 'demo-1', '--key', key, '--output', upload, *args,
                                                    '--plugin-dir', plugin])], check=True, capture_output=True)
         for path in (upload, self.root / 'trust/manager.pem', self.root / 'trust/manager.conf'):
@@ -192,12 +193,15 @@ def main():
     parser.add_argument('--door-port', type=int, default=8081)
     parser.add_argument('--lan', help='also listen on this workstation address for a debug build')
     parser.add_argument('--verbose', action='store_true', help="show the worker's and door's own output")
+    parser.add_argument('--manager', default='v1:1', metavar='VERSION:SEQUENCE',
+                        help='the NBT Manager release the car runs (store screenshots: a real one)')
     args = parser.parse_args()
     if not (args.build / 'managerd-test').exists():
         raise SystemExit(f'{args.build}/managerd-test is missing: build the manager host tests or set NBT_MANAGER_BUILD')
     stop = threading.Event()
     with tempfile.TemporaryDirectory(prefix='nbt-host-car-') as tmp:
-        car = HostCar(args.build, args.port, args.door_port, Path(tmp), args.verbose)
+        version, sequence = args.manager.rsplit(':', 1)
+        car = HostCar(args.build, args.port, args.door_port, Path(tmp), args.verbose, (version, int(sequence)))
         try:
             deadline = time.monotonic() + 5
             while True:
