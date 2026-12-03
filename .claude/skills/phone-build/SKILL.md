@@ -14,7 +14,7 @@ as Gradle or a script that needs it. Yarn 4: `yarn <script>`, never `yarn -s`.
 ```sh
 yarn typecheck && yarn lint && yarn test          # seconds; lint warnings in tests/i18n.test.ts are known
 ANDROID_HOME=… ./android/gradlew -p android -q \
-  :car-link:testDebugUnitTest :device-key:testDebugUnitTest assembleDebug   # minutes: run in the background
+  :car-link:testDebugUnitTest :device-key:testDebugUnitTest :car-install:testDebugUnitTest assembleDebug   # minutes: run in the background
 yarn test:contract                                # protocol against the manager's host worker (../manager build)
 ```
 
@@ -74,12 +74,18 @@ unless its Pages run logs "Google Play not read".
 ## Updates between store builds
 
 `yarn ota "What changed"` (channel `production`; `preview` as a second
-argument; `--dry-run`) publishes the committed JavaScript to the two newest
+argument; `--dry-run`) publishes the committed **JavaScript only** (including
+`src/installer/networkPolicy.ts` and the installer wizard UI) to the two newest
 store builds: clean tree, checks, then `eas update` per build, the older one
 with its own native side put back for the upload (`docs/updates.md`). It ends
-with what each build got. A native change gives another runtime: release it
-with `yarn play:closed` instead. Only when the user asks, like a store build. Phones take an update
-when their user asks (More › About), never by themselves (`docs/updates.md`).
+with what each build got. Changes to the **Rust installer core** (`eas/pins.env`
+/ `libnbt_installer.so`) or Kotlin/Swift native modules (`modules/*/android`,
+`modules/*/ios`) are native, give another runtime version, and require a store
+build (`yarn play:closed`), not `yarn ota`. Only when the user asks, like a
+store build. Phones check on open and on returning to the foreground an hour or
+more after the last check (`followAppUpdates`), download updates in the
+background, and start them on the next open or when Restart is tapped (plus
+manual check under More › About; `docs/updates.md`).
 Diagnostics: the Expo dashboard's Observe tab, `npx eas-cli observe:metrics-summary`.
 
 ## Release APK

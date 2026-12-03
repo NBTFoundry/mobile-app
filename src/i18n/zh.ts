@@ -662,6 +662,7 @@ export const zh: Messages = {
   'crashUpload.detail': "不含个人数据，用于修复问题",
   'about.tagline': "NBTFoundry · 开源",
   'about.app': "此应用",
+  'about.installer': "安装程序",
   'about.update': "应用更新",
   'about.inside': "内置 NBT Manager",
   'about.onCar': "{car} 上",

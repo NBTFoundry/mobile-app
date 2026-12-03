@@ -662,6 +662,7 @@ export const it: Messages = {
   'crashUpload.detail': "Senza dati personali, per correggere i bug",
   'about.tagline': "NBTFoundry · open source",
   'about.app': "Questa app",
+  'about.installer': "Installer",
   'about.update': "Aggiornamento dell’app",
   'about.inside': "NBT Manager incluso",
   'about.onCar': "Su {car}",
