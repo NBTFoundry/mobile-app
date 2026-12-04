@@ -16,6 +16,8 @@ test('core choice respects beta preference, native compatibility and rollback fl
   const otherHost = { ...core, version: '0.7.0', sequence: 7000, host: 2 };
   expect(chooseCore([core, beta, otherHost], false, 1, 0)).toBe(core);
   expect(chooseCore([core, beta, otherHost], true, 1, 0)).toBe(beta);
+  expect(chooseCore([beta], false, 1, 0)).toBe(beta);
+  expect(chooseCore([beta], false, 1, 6003)).toBeUndefined();
   expect(chooseCore([core, beta], false, 1, 6002)).toBeUndefined();
   expect(chooseCore([core, beta], true, 1, 6003)).toBeUndefined();
 });

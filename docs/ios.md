@@ -78,5 +78,5 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
   the last two from the website's mark).
 - The Google Play bar (`StoreBar`) stays off on iOS: the catalog's `phone` is the Play build.
 - `plugins/runtimeVersion.js`: a runtime version per platform, so that Swift work does not
-  cut Android phones off from updates. `yarn ota` publishes for Android only.
+  cut Android phones off from updates. `yarn ota` publishes for Android and iOS builds.
 - `eas.json`: the `simulator` build profile (`npx eas-cli build -p ios --profile simulator`).

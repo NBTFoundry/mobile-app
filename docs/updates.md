@@ -23,13 +23,15 @@ network and runs the installer core.
 Publishing, from a clean commit on `main`:
 
 ```sh
-yarn ota "What changed"            # channel production
+yarn ota "What changed"            # channel production, Android and iOS
 yarn ota "What changed" preview
+yarn ota "What changed" --platform ios
 yarn ota "What changed" --dry-run  # what it would do, nothing published
 ```
 
-- It goes to the two newest store builds (`updates.builds` in `package.json`), as a list at
-  the end says. A build on this commit's runtime takes it as it is.
+- It goes to the two newest store builds (`updates.builds` in `package.json`) of each target
+  platform (Android and iOS by default; `--platform android|ios|all`), as a list at the end
+  says. A build on this commit's runtime takes it as it is.
 - The older build takes this commit's JavaScript with its own native side, put back in the
   tree for the upload (`scripts/publishUpdate.js` checks it gives that build's runtime). It is
   skipped when its native libraries differ (`dependencies`, `expo`) or its app version is below
@@ -53,7 +55,7 @@ own update screen, or the app's store page when Play would not install it from t
 Dismiss (hidden until a newer build, `storeDismissed` in the preferences). Debug and kit
 builds never show it. Two sources, the newer build wins (`storeOffer`):
 
-- Google Play itself (`modules/play-update`, Play's In-App Updates, store builds from 0.6.4):
+- Google Play itself (`modules/play-update`, Play's In-App Updates, store builds from 0.7.0):
   asked on the phone when the app opens and each time it comes back to the front; it knows the
   phone's testing track and whether a build passed review, so its build shows at once.
 - The catalog, for builds before the module and when Play cannot answer: `phone` in
@@ -70,7 +72,7 @@ On iOS the catalog's `ios` names the newest build TestFlight gives external test
 Connect: Beta App Review passed, so no hold). An iPhone on another runtime, not on a newer
 version, shows the bar with TestFlight's text; Update opens the public TestFlight link
 (`TESTFLIGHT_URL`), where TestFlight shows its own Update button. iPhones get it from build
-0.6.4 on (no updates between iOS store builds yet).
+0.7.0 on.
 
 The runtime of a build, by hand:
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** `yarn ota`: which store builds an update goes to, and which changes it carries. */
-import { bundled, isNative, leadingJson, newestBuilds, versionBelow } from '../scripts/publishUpdate';
+import { PLATFORMS, bundled, hasPlatform, isNative, isNativeFor, leadingJson, newestBuilds, parsePlatforms, versionBelow } from '../scripts/publishUpdate';
 
 const build = (code: number, version: string, runtime: string, created: string) => ({
   appBuildVersion: String(code),
@@ -30,6 +30,16 @@ it('counts a module’s native side as native, its TypeScript as JavaScript', ()
   expect(isNative('app.config.ts')).toBe(true);
   expect(isNative('eas/pins.env')).toBe(true);
   expect(isNative('src/App.tsx')).toBe(false);
+  expect(isNativeFor('modules/car-link/ios/Module.swift', 'ios')).toBe(true);
+  expect(isNativeFor('modules/car-link/ios/Module.swift', 'android')).toBe(false);
+  expect(isNativeFor('modules/car-link/android/Module.kt', 'android')).toBe(true);
+  expect(isNativeFor('modules/car-link/android/Module.kt', 'ios')).toBe(false);
+  expect(isNativeFor('modules/car-install/expo-module.config.json', 'ios')).toBe(true);
+  expect(isNativeFor('modules/car-install/expo-module.config.json', 'android')).toBe(true);
+  expect(isNativeFor('app.config.ts', 'ios')).toBe(true);
+  expect(isNativeFor('app.config.ts', 'android')).toBe(true);
+  expect(isNativeFor('modules/car-install/index.ts', 'ios')).toBe(false);
+  expect(isNativeFor('modules/car-install/index.ts', 'android')).toBe(false);
 });
 
 it('sends what reaches the bundle, not docs, tests, scripts or the native side', () => {
@@ -49,4 +59,17 @@ it('compares app versions part by part', () => {
   expect(versionBelow('0.4.0', '0.5.0')).toBe(true);
   expect(versionBelow('0.5.0', '0.5.0')).toBe(false);
   expect(versionBelow('0.10.0', '0.9.1')).toBe(false);
+});
+
+it('parses target platforms and matches update platform lists', () => {
+  expect(parsePlatforms(['hello'])).toEqual([...PLATFORMS]);
+  expect(parsePlatforms(['hello', '--platform', 'all'])).toEqual([...PLATFORMS]);
+  expect(parsePlatforms(['hello', '--platform', 'ios'])).toEqual(['ios']);
+  expect(parsePlatforms(['hello', '--platform=android', '--dry-run'])).toEqual(['android']);
+  expect(() => parsePlatforms(['hello', '--platform', 'web'])).toThrow();
+  expect(() => parsePlatforms(['hello', '--platform'])).toThrow();
+  expect(hasPlatform({ platforms: 'android' }, 'android')).toBe(true);
+  expect(hasPlatform({ platforms: 'android' }, 'ios')).toBe(false);
+  expect(hasPlatform({ platforms: 'android, ios' }, 'ios')).toBe(true);
+  expect(hasPlatform({}, 'ios')).toBe(true);
 });

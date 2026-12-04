@@ -9,6 +9,7 @@ import { BackHandler, ScrollView, StyleSheet } from 'react-native';
 import type { AppState } from '../App';
 import { newerOnline } from '../installer/release';
 import { bundled, chosenRelease, clearInstalledOutcome, connect, defaults, disconnect, resetWizardOutcome, useInstaller } from '../installer/session';
+import { downloadableInstaller } from '../../modules/car-install';
 import { effectiveStep, previousStep, stepIndex, type ConnectionMethod, type WizardStep } from '../installer/wizard';
 import { ConnectionSettingsDialog, WizardHeader, WizardLogsDialog } from '../installer/WizardChrome';
 import { FinishStep, InstallStep } from '../installer/WizardConnected';
@@ -35,7 +36,7 @@ export function InstallerScreen({ app }: { app: AppState }) {
   const download = useDownloads().manager;
   // Nothing to send yet: the catalog says what to download, read now if the app has not.
   const { setCatalog } = app;
-  const lacking = built.files && !release.available;
+  const lacking = (built.files && !release.available) || (downloadableInstaller && !app.catalog?.installerCore?.length);
   useEffect(() => {
     if (lacking) void fetchCatalog().then(setCatalog, () => undefined);
   }, [lacking, setCatalog]);

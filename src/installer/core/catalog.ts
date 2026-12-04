@@ -19,6 +19,8 @@ export function parseInstallerCores(raw: unknown): InstallerCore[] {
   });
 }
 export function chooseCore(entries: InstallerCore[], betas: boolean, host: number, floor: number): InstallerCore | undefined {
-  return entries.filter(e => e.host === host && (betas || !e.prerelease) && e.sequence >= floor)
-    .sort((a, b) => b.sequence - a.sequence)[0];
+  const compatible = entries.filter(e => e.host === host && e.sequence >= floor);
+  const eligible = betas ? compatible : compatible.filter(e => !e.prerelease);
+  const pool = eligible.length ? eligible : (!betas && !entries.some(e => e.host === host && !e.prerelease) ? compatible : []);
+  return pool.sort((a, b) => b.sequence - a.sequence)[0];
 }

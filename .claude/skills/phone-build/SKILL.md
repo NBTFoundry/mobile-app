@@ -75,9 +75,9 @@ logs "Google Play not read".
 ## Updates between store builds
 
 `yarn ota "What changed"` (channel `production`; `preview` as a second
-argument; `--dry-run`) publishes the committed **JavaScript only** (including
+argument; `--platform android|ios|all`; `--dry-run`) publishes the committed **JavaScript only** (including
 `src/installer/networkPolicy.ts` and the installer wizard UI) to the two newest
-store builds: clean tree, checks, then `eas update` per build, the older one
+store builds of each platform: clean tree, checks, then `eas update` per build, the older one
 with its own native side put back for the upload (`docs/updates.md`). It ends
 with what each build got. Changes to the **Rust installer core** (`eas/pins.env`
 / `libnbt_installer.so`) or Kotlin/Swift native modules (`modules/*/android`,
