@@ -465,6 +465,7 @@ export const en = {
   'selfTest.check.swipe': 'swipe',
   'selfTest.check.firmware': 'software build',
   'selfTest.check.wifi': 'Wi-Fi',
+  'selfTest.check.headunit': 'head unit parts',
   'selfTest.takePart': 'Take part in the test',
   'selfTest.takingPart': 'Now start the self test on the car. Test pages answered: {count} of 3',
   'selfTest.tookPart': 'Test pages answered: {count} of 3. Refresh once the test has ended.',

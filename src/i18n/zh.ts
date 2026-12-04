@@ -463,6 +463,7 @@ export const zh: Messages = {
   'selfTest.check.swipe': '滑动',
   'selfTest.check.firmware': '软件版本',
   'selfTest.check.wifi': 'Wi-Fi',
+  'selfTest.check.headunit': '主机部件',
   'selfTest.takePart': '参与自检',
   'selfTest.takingPart': '现在请在车上开始自检。已应答的测试页面：{count}/3',
   'selfTest.tookPart': '已应答的测试页面：{count}/3。自检结束后请刷新。',

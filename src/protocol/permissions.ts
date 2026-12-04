@@ -28,7 +28,7 @@ function caps(line: string | undefined): string[] {
 
 function diagPermissions(policy: string): number {
   let out = 0;
-  for (const rule of policy.split(',').slice(0, 8)) {
+  for (const rule of policy.split(',').slice(0, 12)) {
     const classes = rule.slice(3).split('+').filter(c => DIAG_CLASSES.includes(c));
     if (classes.includes('read') || classes.includes('codes')) out |= PERM.engine;
     if (classes.includes('clear')) out |= PERM.clear;

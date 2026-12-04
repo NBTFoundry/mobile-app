@@ -463,6 +463,7 @@ export const de: Messages = {
   'selfTest.check.swipe': 'Wischen',
   'selfTest.check.firmware': 'Softwarestand',
   'selfTest.check.wifi': 'WLAN',
+  'selfTest.check.headunit': 'Headunit-Teile',
   'selfTest.takePart': 'Am Test teilnehmen',
   'selfTest.takingPart': 'Jetzt den Selbsttest im Auto starten. Beantwortete Testseiten: {count} von 3',
   'selfTest.tookPart': 'Beantwortete Testseiten: {count} von 3. Nach dem Test aktualisieren.',

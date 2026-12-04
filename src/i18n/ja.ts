@@ -463,6 +463,7 @@ export const ja: Messages = {
   'selfTest.check.swipe': 'スワイプ',
   'selfTest.check.firmware': 'ソフトバージョン',
   'selfTest.check.wifi': 'Wi-Fi',
+  'selfTest.check.headunit': 'ヘッドユニットのパーツ',
   'selfTest.takePart': 'テストに参加',
   'selfTest.takingPart': '車でセルフテストを開始してください。応答したテストページ：{count}/3',
   'selfTest.tookPart': '応答したテストページ：{count}/3。テスト終了後に更新してください。',

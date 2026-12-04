@@ -463,6 +463,7 @@ export const es: Messages = {
   'selfTest.check.swipe': 'deslizamiento',
   'selfTest.check.firmware': 'versión de software',
   'selfTest.check.wifi': 'Wi-Fi',
+  'selfTest.check.headunit': 'piezas de la unidad principal',
   'selfTest.takePart': 'Participar en la prueba',
   'selfTest.takingPart': 'Inicia ahora la autoprueba en el coche. Páginas de prueba respondidas: {count} de 3',
   'selfTest.tookPart': 'Páginas de prueba respondidas: {count} de 3. Actualiza cuando termine la prueba.',

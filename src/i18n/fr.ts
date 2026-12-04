@@ -463,6 +463,7 @@ export const fr: Messages = {
   'selfTest.check.swipe': 'balayage',
   'selfTest.check.firmware': 'version du logiciel',
   'selfTest.check.wifi': 'Wi-Fi',
+  'selfTest.check.headunit': "pièces de l'unité centrale",
   'selfTest.takePart': 'Participer au test',
   'selfTest.takingPart': 'Lancez maintenant l’autotest sur la voiture. Pages de test auxquelles le téléphone a répondu : {count} sur 3',
   'selfTest.tookPart': 'Pages de test auxquelles le téléphone a répondu : {count} sur 3. Actualisez une fois le test terminé.',

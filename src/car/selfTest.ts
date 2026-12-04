@@ -29,7 +29,7 @@ const CHECKS: Record<string, Key> = {
   denied: 'selfTest.check.denied',
   policy: 'selfTest.check.policy', obd: 'selfTest.check.obd', codes: 'selfTest.check.codes',
   units: 'selfTest.check.units', swipe: 'selfTest.check.swipe', firmware: 'selfTest.check.firmware',
-  wifi: 'selfTest.check.wifi',
+  wifi: 'selfTest.check.wifi', headunit: 'selfTest.check.headunit',
 };
 
 /** How often the panel asks the car whether a self test runs. */
