@@ -22,6 +22,7 @@
     "release": "scripts/build-release.sh",
     "play": "npx eas-cli build -p android --profile production --auto-submit --non-interactive --no-wait",
     "play:closed": "npx eas-cli build -p android --profile production --auto-submit-with-profile closed --non-interactive --no-wait",
+    "testflight": "npx eas-cli build -p ios --profile production --auto-submit --non-interactive --no-wait",
     "ota": "node scripts/publishUpdate.js",
     "icons": "node scripts/app-icons.mjs",
     "lottie": "node scripts/make-lottie.mjs",
