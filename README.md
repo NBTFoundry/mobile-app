@@ -280,7 +280,7 @@ iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.
 | `src/installer/` | Manager installer session, state, the release it sends, tools and log panels |
 | `modules/device-key/` | P-256 keys in the Android Keystore (Kotlin) |
 | `modules/car-link/` | Wi-Fi join, allow-listed HTTP on the car network, file hashing (Kotlin) |
-| `modules/car-install/` | The installer core through UniFFI; holds the adapter's Wi-Fi and mobile data (Kotlin) |
+| `modules/car-install/` | Rust transport through UniFFI and downloaded signed JS actions; holds the car network and mobile data (Kotlin) |
 | `plugins/` | `withCarApp.js`: backup off, network security config, Wi-Fi permissions; `runtimeVersion.js`: which builds an update reaches |
 | `scripts/` | Desk car, contract test, installer core, release build, README captures, application icons, Lottie animations, publishing an update |
 
@@ -291,3 +291,6 @@ Copyright (c) 2026 Fabien Poussin. Original code, tests, build scripts and docum
 Original NBTFoundry logos, artwork and screenshots are under **MPL-2.0**, including copies in other NBTFoundry repositories. Third-party code, fonts, game data and their notices retain their own terms. Copyright permission for artwork does not grant trademark rights or imply endorsement by BMW AG or id Software.
 
 See [legal/README.md](legal/README.md) for third-party license notices.
+
+The installer command flow and coding data are downloaded separately from the
+native transport: [downloaded installer actions](docs/installer-core.md).

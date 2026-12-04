@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MPL-2.0
+import type { CarInstallNative, InstallerEvent, LogKind } from './index';
+export type CodingValue = { function: string; target: string; value: string };
+export type CommandResult = { stdout: string; stderr: string; exit: number | null; signal: string | null; truncated: boolean };
+export type CorePackage = { source: string; version: string; sequence: number; host: number; sha256: string };
+export type ActionHost = Omit<CarInstallNative, 'install' | 'update' | 'tool'> & {
+  actionHostVersion?(): number;
+  execute(command: string, stdin: string, source: string, limit: number, seconds: number): Promise<CommandResult>;
+  prepareRelease(uri: string | null): Promise<{ version: string; sequence: number; compatibility: string; sha256: string;
+    size: number; launcherSize: number; keySize: number }>;
+  releasePrepared(): void;
+  nonce(): string;
+  parseCoding(output: string, fields: string[]): CodingValue[];
+  codingScript(values: CodingValue[], save: boolean): string;
+  testApp(): { compatibility: string; size: number; keySize: number; sha256: string } | null;
+  saveLog(kind: LogKind, text: string): Promise<InstallerEvent>;
+  corePackage(uri: string | null): Promise<CorePackage>;
+  acceptCore(uri: string, expected: string): Promise<void>;
+};
+export type Actions = {
+  connected(): Promise<void>;
+  install(uri: string | null): Promise<void>;
+  update(uri: string | null): Promise<void>;
+  tool(name: string, text: string | null): Promise<void>;
+};
+export type ProgramHost = Pick<ActionHost, 'execute' | 'prepareRelease' | 'releasePrepared' | 'nonce' | 'parseCoding' | 'codingScript' | 'testApp' | 'saveLog' | 'disconnect'>;
+export type Program = { host: number; create(host: ProgramHost, emit: (event: InstallerEvent) => void): Actions };

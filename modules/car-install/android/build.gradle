@@ -20,6 +20,7 @@ android {
   // (ignored by git, outside build/ so that a Gradle clean keeps them).
   sourceSets {
     main {
+      assets.srcDirs += ["$projectDir/generated/assets"]
       jniLibs.srcDirs += ["$projectDir/generated/jniLibs"]
       java.srcDirs += ["$projectDir/generated/kotlin"]
     }

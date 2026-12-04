@@ -59,3 +59,8 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
 - **Target audience:** 18 and over.
 - **Content rating:** utility; no user-generated content, no sharing of location, no purchases.
 - **News, health, financial, government:** no.
+
+When you open the installer, the app downloads a signed installer action package
+from NBTFoundry's GitHub releases and caches it for offline use. GitHub receives
+the network request, including the public IP address. This download contains
+no car details or credentials.

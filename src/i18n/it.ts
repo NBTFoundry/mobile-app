@@ -212,6 +212,8 @@ export const it: Messages = {
   'activity.empty': 'Le tue azioni appariranno qui.',
   'activity.stopFollowing': 'Smetti di seguire',
 
+  'installer.preparingCore': "Preparazione del programma di installazione…",
+  'installer.coreUnavailable': "Impossibile scaricare o verificare il programma di installazione. Collegati a Internet e riprova.",
   'installer.step1': '1. Collega l’adattatore Wi-Fi all’auto, oppure il cavo ENET al telefono con un adattatore Ethernet USB e attiva il tethering Ethernet (impostazioni Android › Hotspot e tethering). Quadro acceso.',
   'installer.step2': '2. Con l’adattatore Wi-Fi, connettiti al suo Wi-Fi.',
   'installer.step3': '3. Tieni attivi i dati mobili.',

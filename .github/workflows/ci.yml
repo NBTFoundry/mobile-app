@@ -7,7 +7,7 @@ name: CI
 
 on:
   push:
-    branches: [main, ios]
+    branches: [main, ios, downloadable-installer-core]
   pull_request:
   workflow_dispatch:
 
@@ -93,7 +93,7 @@ jobs:
         run: yarn prebuild --no-install
       - name: Module tests and the debug build
         working-directory: app
-        run: ./android/gradlew -p android :car-link:testDebugUnitTest :device-key:testDebugUnitTest :car-install:testDebugUnitTest assembleDebug
+        run: ./android/gradlew -p android :car-install:testDebugUnitTest :car-link:testDebugUnitTest :device-key:testDebugUnitTest :car-install:testDebugUnitTest assembleDebug
 
   platforms:
     name: Platforms

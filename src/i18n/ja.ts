@@ -212,6 +212,8 @@ export const ja: Messages = {
   'activity.empty': '操作はここに表示されます。',
   'activity.stopFollowing': '追跡をやめる',
 
+  'installer.preparingCore': "インストーラーを準備しています…",
+  'installer.coreUnavailable': "インストーラーをダウンロードまたは検証できませんでした。インターネットに接続して、もう一度お試しください。",
   'installer.step1': '1. Wi-Fi アダプターを車に挿すか、USB イーサネットアダプターで ENET ケーブルをスマートフォンにつなぎ、イーサネット テザリングをオンにします（Android の設定 › アクセス ポイントとテザリング）。イグニッションをオン。',
   'installer.step2': '2. Wi-Fi アダプターの場合は、その Wi-Fi に接続します。',
   'installer.step3': '3. モバイルデータはオンのままにします。',

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+import { actionsFacade } from './actions';
+import type { ActionHost } from './host';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
 
 /** What the installer core reports, one event at a time (see `src/installer/state.ts`). */
@@ -37,7 +39,7 @@ export type InstallNetworkPolicy = {
   ethernetInterfacePrefixes: readonly string[];
 };
 
-type CarInstallNative = {
+export type CarInstallNative = {
   /** The manager release built into this app (kit builds; the store app has none), `files`: the
    * core has the manager's key, so `release` can accept a downloaded one, and the release formats
    * it reads (`NBTRLS<n>`; absent from builds before NBTRLS4: up to NBTRLS3). */
@@ -62,8 +64,10 @@ type CarInstallNative = {
 };
 
 /** Installs NBT Manager over a Wi-Fi ENET adapter. Errors carry a fixed code in `message`. */
-const native = requireOptionalNativeModule<CarInstallNative>('CarInstall');
+const native = requireOptionalNativeModule<ActionHost>('CarInstall');
 /** Android only for now: the installer core has no iOS side yet (docs/ios.md). */
 export const installerAvailable = native !== null;
 /** Use only when `installerAvailable`: the installer's screens and rows are hidden otherwise. */
-export const CarInstall = native as CarInstallNative;
+export const CarInstallHost = native;
+export const downloadableInstaller = native?.actionHostVersion?.() === 1;
+export const CarInstall = (downloadableInstaller && native ? actionsFacade(native) : native) as CarInstallNative;

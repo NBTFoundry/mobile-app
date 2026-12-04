@@ -212,6 +212,8 @@ export const es: Messages = {
   'activity.empty': 'Tus acciones aparecerán aquí.',
   'activity.stopFollowing': 'Dejar de seguir',
 
+  'installer.preparingCore': "Preparando el instalador…",
+  'installer.coreUnavailable': "No se pudo descargar o verificar el instalador. Conéctate a Internet e inténtalo de nuevo.",
   'installer.step1': '1. Conecta el adaptador Wi-Fi al coche, o el cable ENET al teléfono con un adaptador Ethernet USB y activa la conexión compartida por Ethernet (ajustes de Android › Compartir conexión). Contacto puesto.',
   'installer.step2': '2. Con el adaptador Wi-Fi, conéctate a su Wi-Fi.',
   'installer.step3': '3. Mantén los datos móviles activados.',

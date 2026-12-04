@@ -145,3 +145,8 @@ goes to the background and 5 minutes without an action. Preferences live in
 `preferences.json`; a default is not written.
 
 Crash reporting has a dedicated disclosure acknowledgment, independent of the general update-list revision. Fresh and existing installations see the explanation before automatic collection starts; More retains its separate opt-out switch and shows a storage error if saving fails.
+
+The installer first prepares its signed action package, showing a preparing
+state and a retry action when downloading or verification fails. Once ready,
+the existing Prepare, Method, Connect, Install and Finish steps are shown.
+An accepted cached package works offline.

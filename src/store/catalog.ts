@@ -4,6 +4,7 @@
  * GitHub, which the phone downloads into the library. Untrusted, bounded input: a file is only ever
  * fetched from its application's own GitHub releases, and the library and the car check it again.
  */
+import { parseInstallerCores, type InstallerCore } from '../installer/core/catalog';
 import { File, Paths } from 'expo-file-system';
 import { compareU64, isHex, isU64 } from '../protocol/bytes';
 import { parsePropertyLine, type PackageProperty } from '../protocol/packageHeader';
@@ -37,6 +38,7 @@ export type CatalogPhoneNext = CatalogPhone & { seen: number };
 export type Catalog = { generated: number; fetchedAt: number; crashIntake?: string; phone?: CatalogPhone;
   phoneNext?: CatalogPhoneNext;
   /** This app's newest iPhone build on TestFlight (its build number, not a Play version code). */
+  installerCore?: InstallerCore[];
   ios?: CatalogPhone; apps: CatalogApp[] };
 
 const CRASH_INTAKE = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+functions\.fnc\.fr-par\.scw\.cloud$/;
@@ -171,7 +173,7 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
   const phoneNext = parsePhoneNext(c.phoneNext);
   const ios = parsePhone(c.ios);
   return { generated: time(c.generated), fetchedAt, ...(crashIntake ? { crashIntake } : {}), ...(phone ? { phone } : {}),
-    ...(phoneNext ? { phoneNext } : {}), ...(ios ? { ios } : {}), apps };
+    ...(phoneNext ? { phoneNext } : {}), ...(ios ? { ios } : {}), ...(c.installerCore ? { installerCore: parseInstallerCores(c.installerCore) } : {}), apps };
 }
 
 /** The release to offer: the newest, or the newest stable one without betas. */

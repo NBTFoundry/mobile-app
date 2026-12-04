@@ -212,6 +212,8 @@ export const fr: Messages = {
   'activity.empty': 'Vos actions apparaîtront ici.',
   'activity.stopFollowing': 'Arrêter le suivi',
 
+  'installer.preparingCore': "Préparation du programme d’installation…",
+  'installer.coreUnavailable': "Le programme d’installation n’a pas pu être téléchargé ou vérifié. Connectez-vous à Internet et réessayez.",
   'installer.step1': '1. Branchez l’adaptateur Wi-Fi sur la voiture, ou le câble ENET sur le téléphone avec un adaptateur Ethernet USB et activez le partage de connexion via Ethernet (paramètres Android › Point d’accès et partage de connexion). Contact mis.',
   'installer.step2': '2. Avec l’adaptateur Wi-Fi, connectez-vous à son Wi-Fi.',
   'installer.step3': '3. Gardez les données mobiles activées.',

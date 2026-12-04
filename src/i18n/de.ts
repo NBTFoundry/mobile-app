@@ -212,6 +212,8 @@ export const de: Messages = {
   'activity.empty': 'Ihre Aktionen erscheinen hier.',
   'activity.stopFollowing': 'Nicht mehr verfolgen',
 
+  'installer.preparingCore': "Installationsprogramm wird vorbereitet…",
+  'installer.coreUnavailable': "Das Installationsprogramm konnte nicht heruntergeladen oder überprüft werden. Stelle eine Internetverbindung her und versuche es erneut.",
   'installer.step1': '1. Stecken Sie den WLAN-Adapter ins Fahrzeug oder das ENET-Kabel über einen USB-Ethernet-Adapter ins Telefon und schalten Sie Ethernet-Tethering ein (Android-Einstellungen › Hotspot und Tethering). Zündung an.',
   'installer.step2': '2. Mit dem WLAN-Adapter: Verbinden Sie sich mit seinem WLAN.',
   'installer.step3': '3. Mobile Daten eingeschaltet lassen.',

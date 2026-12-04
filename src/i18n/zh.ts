@@ -212,6 +212,8 @@ export const zh: Messages = {
   'activity.empty': '您的操作将显示在这里。',
   'activity.stopFollowing': '停止跟踪',
 
+  'installer.preparingCore': "正在准备安装程序…",
+  'installer.coreUnavailable': "无法下载或验证安装程序。请连接互联网后重试。",
   'installer.step1': '1. 将 Wi-Fi 适配器插入车辆，或通过 USB 以太网适配器将 ENET 线连接到手机并开启以太网网络共享（Android 设置 › 热点和网络共享）。打开点火开关。',
   'installer.step2': '2. 使用 Wi-Fi 适配器时，连接其 Wi-Fi。',
   'installer.step3': '3. 保持移动数据开启。',

@@ -28,6 +28,9 @@ fail() { echo "build-installer-core: $*" >&2; exit 1; }
 
 [[ -f "$source_dir/mobile/Cargo.toml" ]] \
   || fail "no installer core in $source_dir (check out NBTFoundry/installer next to this app, or set NBT_INSTALLER_SOURCE)"
+cmp -s "$source_dir/release/installer-core-public.pem" \
+  "$root/modules/car-install/android/src/main/res/raw/installer_core_public.pem" \
+  || fail "installer core public key differs from the native verifier"
 command -v cargo-ndk >/dev/null || fail "install cargo-ndk: cargo install cargo-ndk"
 rustup target list --installed | grep -qx aarch64-linux-android \
   || fail "install the Rust target: rustup target add aarch64-linux-android"
@@ -71,3 +74,19 @@ cargo run -q -p nbt-installer-mobile --features bindgen --bin uniffi-bindgen --l
 [[ -f "$out/jniLibs/arm64-v8a/libnbt_installer.so" ]] || fail "cargo-ndk produced no library"
 [[ -f "$out/kotlin/net/cornera/nbtmgr/install/core/nbt_installer.kt" ]] || fail "no Kotlin binding generated"
 echo "$out"
+
+# Offline kit builds carry the same verified action package as a download.
+# Store builds leave NBT_INSTALLER_ACTIONS_FILE unset and bundle no JS core.
+if [[ -n "${NBT_INSTALLER_ACTIONS_FILE:-}" ]]; then
+  [[ -s "$NBT_INSTALLER_ACTIONS_FILE" ]] || fail "missing signed installer action package"
+  python3 "$source_dir/tools/core_package.py" --help >/dev/null
+  python3 - "$NBT_INSTALLER_ACTIONS_FILE" "$source_dir" <<'PYCORE'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[2]) / "tools"))
+from core_package import read_core
+read_core(sys.argv[1], Path(sys.argv[2]) / "release/installer-core-public.pem")
+PYCORE
+  mkdir -p "$out/assets"
+  cp "$NBT_INSTALLER_ACTIONS_FILE" "$out/assets/installer-core.nbtc"
+fi

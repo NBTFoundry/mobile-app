@@ -13,6 +13,9 @@ import { effectiveStep, previousStep, stepIndex, type ConnectionMethod, type Wiz
 import { ConnectionSettingsDialog, WizardHeader, WizardLogsDialog } from '../installer/WizardChrome';
 import { FinishStep, InstallStep } from '../installer/WizardConnected';
 import { ConnectStep, MethodStep, PrepareStep } from '../installer/WizardSteps';
+import { prepareInstallerCore, useInstallerCore } from '../installer/core/loader';
+import { t } from '../i18n';
+import { Body, Button, Panel } from '../ui/kit';
 import { fetchCatalog } from '../store/catalog';
 import { useDownloads } from '../store/downloads';
 import { useBetas } from '../store/preferences';
@@ -23,6 +26,8 @@ let savedMethod: ConnectionMethod = 'wifi';
 export function InstallerScreen({ app }: { app: AppState }) {
   const state = useInstaller();
   const betas = useBetas();
+  const core = useInstallerCore();
+  useEffect(() => { void prepareInstallerCore(app.catalog?.installerCore, betas); }, [app.catalog?.installerCore, betas]);
   const built = useMemo(() => bundled(), []);
   // The library's file is checked by the installer core once per release held.
   const release = useMemo(() => chosenRelease(app.library), [app.library]);
@@ -89,7 +94,15 @@ export function InstallerScreen({ app }: { app: AppState }) {
       <WizardHeader step={step} state={state} onOpenLogs={() => setLogsOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)} />
       <Enter key={step} from={enterFrom}>
-        {step === 'prepare' ? (
+        {core !== 'ready' ? (
+          <Panel>
+            <Body>{t(core === 'loading' ? 'installer.preparingCore' : 'installer.coreUnavailable')}</Body>
+            {core === 'failed' ? <Button label={t('installer.tryAgain')} onPress={() => {
+              void fetchCatalog().then(c => { setCatalog(c); void prepareInstallerCore(c.installerCore, betas); },
+                () => prepareInstallerCore(app.catalog?.installerCore, betas));
+            }} /> : null}
+          </Panel>
+        ) : step === 'prepare' ? (
           <PrepareStep built={built} release={release} online={online} download={download}
             onNext={() => goStep('method', 'right')} />
         ) : step === 'method' ? (

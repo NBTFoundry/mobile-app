@@ -14,7 +14,6 @@ import net.cornera.nbtmgr.install.core.InstallerException
 import net.cornera.nbtmgr.install.core.Listener
 import net.cornera.nbtmgr.install.core.Networks
 import net.cornera.nbtmgr.install.core.Session
-import net.cornera.nbtmgr.install.core.Tool
 import net.cornera.nbtmgr.install.core.bundledRelease
 import net.cornera.nbtmgr.install.core.controllerConfigExample
 import net.cornera.nbtmgr.install.core.coreVersion
@@ -23,6 +22,14 @@ import net.cornera.nbtmgr.install.core.releaseFile
 import net.cornera.nbtmgr.install.core.releaseFormats
 import net.cornera.nbtmgr.install.core.takesReleaseFiles
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import net.cornera.nbtmgr.install.core.actionHostVersion
+import net.cornera.nbtmgr.install.core.stagingNonce
+import net.cornera.nbtmgr.install.core.parseCoding
+import net.cornera.nbtmgr.install.core.codingScript
+import net.cornera.nbtmgr.install.core.CodingValue
+import net.cornera.nbtmgr.install.core.testAppInfo
 
 class ConnectSettings : Record {
   @Field val host: String = ""
@@ -43,6 +50,8 @@ class ConnectSettings : Record {
 class CarInstallModule : Module() {
   private val lock = Any()
   private var session: Session? = null
+  private val actions by lazy { InstallActions(::current, ::ownFile) }
+  private val cores by lazy { CorePackages(context()) }
   private val networks by lazy { InstallNetworks(context()) }
 
   private fun context() =
@@ -63,6 +72,38 @@ class CarInstallModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("CarInstall")
     Events("onEvent")
+
+    Function("actionHostVersion") { actionHostVersion().toInt() }
+    Function("nonce") { stagingNonce() }
+    Function("testApp") {
+      testAppInfo()?.let { mapOf("compatibility" to it.compatibility, "size" to it.size.toDouble(),
+        "keySize" to it.keySize.toDouble(), "sha256" to it.sha256) }
+    }
+    Function("parseCoding") { output: String, fields: List<String> ->
+      try { parseCoding(output, fields).map { mapOf("function" to it.function, "target" to it.target, "value" to it.value) } }
+      catch (_: InstallerException) { throw fail("coding") }
+    }
+    Function("codingScript") { values: List<Map<String, String>>, save: Boolean ->
+      try { codingScript(values.map { CodingValue(it["function"] ?: "", it["target"] ?: "", it["value"] ?: "") }, save) }
+      catch (_: InstallerException) { throw fail("coding") }
+    }
+    AsyncFunction("prepareRelease") Coroutine { uri: String? -> withContext(Dispatchers.IO) { actions.prepare(uri) } }
+    Function("releasePrepared") { actions.clear() }
+    AsyncFunction("execute") Coroutine { command: String, stdin: String, source: String, limit: Int, seconds: Int ->
+      withContext(Dispatchers.IO) { actions.execute(command, stdin, source, limit, seconds) }
+    }
+    AsyncFunction("corePackage") Coroutine { uri: String? ->
+      withContext(Dispatchers.IO) { cores.inspect(uri?.let { File(ownFile(it)) }) }
+    }
+    AsyncFunction("acceptCore") Coroutine { uri: String, expected: String ->
+      withContext(Dispatchers.IO) { cores.accept(File(ownFile(uri)), expected) }
+    }
+    AsyncFunction("saveLog") Coroutine { kind: String, text: String ->
+      withContext(Dispatchers.IO) {
+        if (kind !in setOf("debug", "system", "collection") || text.length > 24*1024*1024) throw fail("invalid")
+        saveLog(kind, kind, if (kind == "collection") "txt" else "log", text.toByteArray(Charsets.UTF_8))
+      }
+    }
 
     Function("bundled") {
       val release = bundledRelease()
@@ -125,36 +166,6 @@ class CarInstallModule : Module() {
     }
 
     Function("confirmActivation") { approve: Boolean -> current()?.confirmActivation(approve) }
-    Function("install") { uri: String? ->
-      val file = uri?.let { ownFile(it) }
-      current()?.let { if (file != null) it.installFile(file) else it.install() } ?: false
-    }
-    Function("update") { uri: String? ->
-      val file = uri?.let { ownFile(it) }
-      current()?.let { if (file != null) it.updateFile(file) else it.update() } ?: false
-    }
-
-    Function("tool") { name: String, text: String? ->
-      val tool = when (name) {
-        "logOn" -> Tool.LogOn
-        "logOff" -> Tool.LogOff
-        "fetchLog" -> Tool.FetchLog
-        "fetchSystemLog" -> Tool.FetchSystemLog
-        "collectAll" -> Tool.CollectAll
-        "provisionTestApp" -> Tool.ProvisionTestApp
-        "writeConfig" -> Tool.WriteConfig(text ?: throw fail("invalid"))
-        "removeConfig" -> Tool.RemoveConfig
-        "removeAll" -> Tool.RemoveAll
-        "restartIdrive" -> Tool.RestartIdrive
-        "shimOn" -> Tool.Shim(true)
-        "shimOff" -> Tool.Shim(false)
-        "codeForApps" -> Tool.CodeForApps
-        "restoreCoding" -> Tool.RestoreCoding
-        else -> throw fail("invalid")
-      }
-      current()?.tool(tool) ?: false
-    }
-
     Function("disconnect") { current()?.disconnect() }
 
     OnDestroy {

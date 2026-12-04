@@ -214,6 +214,8 @@ export const en = {
   'activity.empty': 'Your actions will appear here.',
   'activity.stopFollowing': 'Stop following',
 
+  'installer.preparingCore': "Preparing the installer…",
+  'installer.coreUnavailable': "The installer could not be downloaded or verified. Connect to the internet and try again.",
   'installer.step1': '1. Plug the Wi-Fi adapter into the car, or the ENET cable into the phone through a USB Ethernet adapter and turn on Ethernet tethering (Android settings › Hotspot & tethering). Ignition on.',
   'installer.step2': '2. With the Wi-Fi adapter, join its Wi-Fi.',
   'installer.step3': '3. Keep mobile data on.',
