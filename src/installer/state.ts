@@ -4,7 +4,7 @@
  * core's messages go to the log only; the screen shows `result`, a short
  * outcome written here. Pure, so it is tested without a phone.
  */
-import type { Coding, InstallerEvent, LogKind } from '../../modules/car-install';
+import type { Coding, InstallerEvent, LogKind, ThirdPartyItem, ThirdPartyStatus } from '../../modules/car-install';
 import { t, type Key } from '../i18n';
 
 export type LogLine = { at: number; detail: boolean; text: string };
@@ -41,6 +41,8 @@ export type InstallerState = {
   restart: boolean;
   /** The head unit's coding for apps, once read. */
   coding?: Coding;
+  /** Other iDrive plugins or companion installs detected on Connect/removal. */
+  thirdParty?: ThirdPartyStatus;
   phase?: { index: number; count: number; label: string };
   progress: { sent: number; total: number };
   log: LogLine[];
@@ -85,7 +87,7 @@ export const outcome = (state: InstallerState, text: string, at: number): Instal
 export const started = (state: InstallerState): InstallerState =>
   ({ ...state, running: true, connected: false, target: false, busy: false, cableNeedsTethering: false,
     sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false, coding: undefined,
-    lastOutcome: undefined, restarting: false, restarted: false, installedOk: false });
+    thirdParty: undefined, lastOutcome: undefined, restarting: false, restarted: false, installedOk: false });
 
 /** An install, update or tool was sent. */
 export const working = (state: InstallerState, restarting = false): InstallerState =>
@@ -128,6 +130,8 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
     case 'coding':
       return { ...state, coding: { known: event.known, coded: event.coded, codable: event.codable,
         restorable: event.restorable } };
+    case 'thirdParty':
+      return { ...state, thirdParty: { known: event.known, items: event.items } };
     case 'updateFinished':
       return { ...said(t(event.ok ? 'installer.updated' : 'installer.updateFailed')), busy: false, phase: undefined,
         lastOutcome: { kind: 'update', ok: event.ok }, installedOk: event.ok ? true : state.installedOk };
@@ -150,7 +154,7 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
           : t('installer.couldNotConnect');
       return { ...outcome(line(event.text), message, at),
         running: false, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
-        restart: false, coding: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };
+        restart: false, coding: undefined, thirdParty: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };
     }
   }
 }
@@ -192,3 +196,12 @@ export function connectError(code: string, cableNeedsTethering = false): string 
 
 /** The controller settings' size limit (bench.rs CONFIG_MAX); the core checks the content. */
 export const CONFIG_MAX = 1024;
+
+/**
+ * Selects every removable third-party plugin and companion install found on the
+ * head unit so installing NBT Manager starts from a known clean stock state.
+ */
+export function cleanupCandidates(thirdParty?: ThirdPartyStatus): ThirdPartyItem[] {
+  if (!thirdParty?.known) return [];
+  return thirdParty.items.filter(item => item.removable);
+}

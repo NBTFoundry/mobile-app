@@ -24,6 +24,105 @@ describe('installer session when the native module is absent', () => {
     expect(() => install(null)).not.toThrow();
     expect(() => update(null)).not.toThrow();
     expect(() => runTool('logOn')).not.toThrow();
+    expect(() => runTool('removeThirdParty', 'plugin:ro:NbtAad')).not.toThrow();
     expect(() => disconnect()).not.toThrow();
+  });
+
+  it('forwards removeThirdParty tool requests with the selected item id when native module is present', async () => {
+    jest.resetModules();
+    const toolMock = jest.fn(() => true);
+    const connectMock = jest.fn(async () => ({ addresses: [], mobileData: false, cable: false }));
+    jest.doMock('../modules/car-install', () => ({
+      installerAvailable: true,
+      CarInstall: {
+        addListener: jest.fn(() => ({ remove: jest.fn() })),
+        bundled: jest.fn(() => ({ available: false, version: '', sequence: 0, message: '', testApp: false, controllerExample: '', files: false, installerVersion: '' })),
+        release: jest.fn(),
+        defaults: jest.fn(() => ({ host: '169.254.199.119', port: 22, user: 'root', password: '' })),
+        connect: connectMock,
+        confirmActivation: jest.fn(),
+        install: jest.fn(() => true),
+        update: jest.fn(() => true),
+        tool: toolMock,
+        disconnect: jest.fn(),
+      },
+    }));
+    const { runTool: isolatedRunTool } = await import('../src/installer/session');
+    isolatedRunTool('removeThirdParty', 'plugin:ro:NbtAad');
+    expect(toolMock).toHaveBeenCalledWith('removeThirdParty', 'plugin:ro:NbtAad');
+    jest.dontMock('../modules/car-install');
+  });
+
+  it('chains cleanAndInstall on toolFinished(ok) after a tick, and aborts on failure or disconnect', async () => {
+    const setup = async (toolOk = true) => {
+      jest.resetModules();
+      let onEvent: (e: unknown) => void = () => {};
+      const toolMock = jest.fn(() => toolOk);
+      const installMock = jest.fn(() => true);
+      jest.doMock('../modules/car-install', () => ({
+        installerAvailable: true,
+        CarInstall: {
+          addListener: jest.fn((_ev: string, cb: (e: unknown) => void) => { onEvent = cb; return { remove: jest.fn() }; }),
+          bundled: jest.fn(() => ({ available: false, version: '', sequence: 0, message: '', testApp: false, controllerExample: '', files: false, installerVersion: '' })),
+          release: jest.fn(),
+          defaults: jest.fn(() => ({ host: '169.254.199.119', port: 22, user: 'root', password: '' })),
+          connect: jest.fn(async () => ({ addresses: ['169.254.199.1'], mobileData: true, cable: false })),
+          confirmActivation: jest.fn(),
+          install: installMock,
+          update: jest.fn(() => true),
+          tool: toolMock,
+          disconnect: jest.fn(),
+        },
+      }));
+      const session = await import('../src/installer/session');
+      await session.connect({ host: '169.254.199.119', port: 22, user: 'root', password: '', gateway: null });
+      onEvent({ type: 'connected' });
+      onEvent({ type: 'target', ok: true });
+      return { session, onEvent, toolMock, installMock };
+    };
+
+    // 1. Happy path: cleanup succeeds -> install starts on next tick.
+    {
+      const { session, onEvent, toolMock, installMock } = await setup();
+      session.cleanAndInstall(['plugin:ro:NbtAad', 'companion:nbtapp'], 'file://pkg.nbtr');
+      expect(toolMock).toHaveBeenCalledWith('cleanThirdParty', 'plugin:ro:NbtAad\ncompanion:nbtapp');
+      onEvent({ type: 'restartNeeded' });
+      onEvent({ type: 'toolFinished', ok: true, text: 'Completed.' });
+      expect(installMock).not.toHaveBeenCalled();
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(installMock).toHaveBeenCalledWith('file://pkg.nbtr');
+      onEvent({ type: 'finished', text: 'Done.' });
+    }
+
+    // 2. Failure path: cleanup fails -> install never starts.
+    {
+      const { session, onEvent, installMock } = await setup();
+      session.cleanAndInstall(['companion:nbtapp'], 'file://pkg.nbtr');
+      onEvent({ type: 'toolFinished', ok: false, text: 'Failed.' });
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(installMock).not.toHaveBeenCalled();
+      onEvent({ type: 'finished', text: 'Done.' });
+    }
+
+    // 3. Disconnect before deferred tick: install never starts.
+    {
+      const { session, onEvent, installMock } = await setup();
+      session.cleanAndInstall(['companion:nbtapp'], 'file://pkg.nbtr');
+      onEvent({ type: 'toolFinished', ok: true, text: 'Completed.' });
+      onEvent({ type: 'finished', text: 'Disconnected.' });
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(installMock).not.toHaveBeenCalled();
+    }
+
+    // 4. Synchronous tool start refusal: does not arm pending install.
+    {
+      const { session, onEvent, installMock } = await setup(false);
+      session.cleanAndInstall(['companion:nbtapp'], 'file://pkg.nbtr');
+      onEvent({ type: 'toolFinished', ok: true, text: 'Unrelated tool.' });
+      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(installMock).not.toHaveBeenCalled();
+    }
+
+    jest.dontMock('../modules/car-install');
   });
 });

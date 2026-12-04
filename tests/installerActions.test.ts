@@ -24,3 +24,62 @@ test('disconnect invalidates old action host calls before another session starts
   first!.releasePrepared(42);
   expect(native.releasePrepared).toHaveBeenCalledWith(42);
 });
+
+test('actionsFacade exposes thirdPartyEvents and allows deferred install after cleanThirdParty finishes', async () => {
+  let nativeListener: (event: InstallerEvent) => void = () => {};
+  const native = {
+    addListener: (_: string, callback: typeof nativeListener) => { nativeListener = callback; return { remove() {} }; },
+    releasePrepared: jest.fn(),
+    connect: jest.fn().mockResolvedValue({ addresses: [], mobileData: false, cable: false }),
+    execute: jest.fn(),
+  } as unknown as ActionHost;
+
+  let seenThirdPartyEvents: boolean | undefined;
+  let emitFromProgram: (event: InstallerEvent) => void = () => {};
+  const installCalls: (string | null)[] = [];
+  const facade = actionsFacade(native);
+
+  activateActions({
+    host: 1,
+    create(host, emit) {
+      seenThirdPartyEvents = host.thirdPartyEvents;
+      emitFromProgram = emit;
+      return {
+        connected: async () => {},
+        install: async uri => {
+          installCalls.push(uri);
+          emit({ type: 'installFinished', ok: true });
+        },
+        update: async () => {},
+        tool: async () => {
+          emit({ type: 'toolFinished', ok: true, text: 'Completed.' });
+        },
+      };
+    },
+  });
+
+  const settings = { host: '192.168.1.119', port: 22, user: 'root', password: 'fixture', gateway: null };
+  await facade.connect(settings);
+  expect(seenThirdPartyEvents).toBe(true);
+
+  nativeListener({ type: 'connected' });
+  nativeListener({ type: 'target', ok: true });
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  let chainedResult: boolean | undefined;
+  let installDone = false;
+  facade.addListener('onEvent', event => {
+    if (event.type === 'toolFinished' && event.ok) {
+      // Directly inside emit() before .finally() runs, busy is still true; deferring via setTimeout succeeds.
+      setTimeout(() => { chainedResult = facade.install('file://release.nbtr'); }, 0);
+    }
+    if (event.type === 'installFinished') installDone = true;
+  });
+
+  expect(facade.tool('cleanThirdParty', 'companion:nbtapp')).toBe(true);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(chainedResult).toBe(true);
+  expect(installDone).toBe(true);
+  expect(installCalls).toEqual(['file://release.nbtr']);
+  expect(typeof emitFromProgram).toBe('function');
+});

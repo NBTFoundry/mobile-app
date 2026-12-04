@@ -23,5 +23,8 @@ export type Actions = {
   update(uri: string | null): Promise<void>;
   tool(name: string, text: string | null): Promise<void>;
 };
-export type ProgramHost = Pick<ActionHost, 'execute' | 'prepareRelease' | 'releasePrepared' | 'nonce' | 'parseCoding' | 'codingScript' | 'testApp' | 'saveLog' | 'disconnect'>;
+export type ProgramHost = Pick<ActionHost, 'execute' | 'prepareRelease' | 'releasePrepared' | 'nonce' | 'parseCoding' | 'codingScript' | 'testApp' | 'saveLog' | 'disconnect'> & {
+  /** Advertises support for `thirdParty` events in connected(); absent in older 0.7.0 builds. */
+  thirdPartyEvents?: boolean;
+};
 export type Program = { host: number; create(host: ProgramHost, emit: (event: InstallerEvent) => void): Actions };

@@ -3,16 +3,18 @@
  * Steps 4–5 of the guided installer wizard: Install/Update & Coding once connected to QNX,
  * and Finish (head-unit restart, post-install iDrive pairing guidance, or retry).
  */
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
 import { Body, Button, Label, Panel, Progress, Strong, Title, useColors, useStyles } from '../ui/kit';
 import { Lottie } from '../ui/Lottie';
 import { LinkDot } from '../ui/motion';
 import { CodingPanel } from './CodingPanel';
+import { ThirdPartyPanel } from './ThirdPartyPanel';
 import { FetchedLogs } from './LogPanel';
 import type { InstallRelease } from './release';
-import { askRestart, bundled, disconnect, dismissRestart, install, runTool, update } from './session';
-import { overall, type InstallerState } from './state';
+import { askRestart, bundled, cleanAndInstall, disconnect, dismissRestart, install, runTool, update } from './session';
+import { cleanupCandidates, overall, type InstallerState } from './state';
 import { ToolsPanel } from './ToolsPanel';
 import { Checklist } from './WizardChrome';
 
@@ -25,9 +27,13 @@ export function InstallStep({
   onOpenLogs: () => void;
 }) {
   const styles = useStyles(makeStyles);
+  const [confirmCleanup, setConfirmCleanup] = useState(false);
   const bar = overall(state);
   const ready = state.connected && state.target && !state.busy;
   const usable = ready && release.available;
+  const candidates = cleanupCandidates(state.thirdParty);
+  const unremovable = state.thirdParty?.known ? state.thirdParty.items.filter(i => !i.removable) : [];
+  const hasNbtApps = Boolean(state.thirdParty?.known && state.thirdParty.items.some(i => i.stopAgent));
 
   if (state.busy) {
     return (
@@ -84,14 +90,60 @@ export function InstallStep({
       <Panel>
         <Label>{t('installer.actionEyebrow')}</Label>
         <Strong>{release.available ? t('installer.sends', { version: release.version }) : t('installer.noRelease')}</Strong>
-        <Button label={t('installer.install')} disabled={!usable} onPress={() => install(release.file)} />
+        <Button
+          label={t('installer.install')}
+          disabled={!usable}
+          onPress={() => (candidates.length > 0 ? setConfirmCleanup(true) : install(release.file))}
+        />
         <Button label={t('installer.update')} kind="secondary" disabled={!usable} onPress={() => update(release.file)} />
       </Panel>
+
+      {confirmCleanup && candidates.length > 0 ? (
+        <Panel style={styles.warnPanel}>
+          <Label plain>{t('installer.preinstallCleanTitle')}</Label>
+          <Body>{t(hasNbtApps ? 'installer.preinstallCleanBodyNbtApps' : 'installer.preinstallCleanBodyConflicts')}</Body>
+          {candidates.map(item => (
+            <View key={item.id} style={styles.cleanItem}>
+              <Strong>{item.name}</Strong>
+              {item.paths.length > 0 ? <Body muted>{item.paths.join('\n')}</Body> : null}
+            </View>
+          ))}
+          {hasNbtApps ? <Body muted>{t('installer.preinstallCleanAgentNote')}</Body> : null}
+          {unremovable.length > 0 ? (
+            <Body muted>{t('installer.preinstallCleanSkipped', { names: unremovable.map(i => i.name).join(', ') })}</Body>
+          ) : null}
+          <Button
+            label={t('installer.preinstallCleanConfirm')}
+            kind="danger"
+            disabled={!usable}
+            onPress={() => {
+              setConfirmCleanup(false);
+              cleanAndInstall(candidates.map(i => i.id), release.file);
+            }}
+          />
+          <Button
+            label={t('installer.preinstallInstallAnyway')}
+            kind="secondary"
+            disabled={!usable}
+            onPress={() => {
+              setConfirmCleanup(false);
+              install(release.file);
+            }}
+          />
+          <Button label={t('common.cancel')} kind="plain" onPress={() => setConfirmCleanup(false)} />
+        </Panel>
+      ) : null}
 
       {state.coding?.known ? (
         <Panel>
           <Label>{t('installer.codingEyebrow')}</Label>
           <CodingPanel coding={state.coding} ready={ready} />
+        </Panel>
+      ) : null}
+      {state.thirdParty?.known && state.thirdParty.items.length > 0 ? (
+        <Panel style={state.thirdParty.items.some(i => i.idConflict || i.runtimeConflict) ? styles.warnPanel : undefined}>
+          <Label>{t('installer.thirdPartyEyebrow')}</Label>
+          <ThirdPartyPanel thirdParty={state.thirdParty} ready={ready} />
         </Panel>
       ) : null}
 
@@ -188,5 +240,6 @@ const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({
   statusLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   statusText: { color: colors.ok, fontSize: 14, fontWeight: '600' },
   warnPanel: { borderWidth: 1, borderColor: colors.warn },
+  cleanItem: { gap: 2 },
   actions: { gap: 8 },
 });

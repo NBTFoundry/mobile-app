@@ -23,6 +23,7 @@ const now = () => (Date.now() - startedAt) / 1000;
 
 let state: InstallerState | undefined;
 let subscribed = false;
+let pendingInstall: { file: string | null } | undefined;
 const listeners = new Set<() => void>();
 
 function current(): InstallerState {
@@ -39,9 +40,32 @@ function subscribe(): void {
   if (subscribed || !installerAvailable) return;
   subscribed = true;
   CarInstall.addListener('onEvent', event => {
-    set(reduce(current(), event, now()));
+    const reduced = reduce(current(), event, now());
+    if (!reduced) return;
+    if (event.type === 'toolFinished' && pendingInstall !== undefined) {
+      const next = pendingInstall;
+      pendingInstall = undefined;
+      if (event.ok) {
+        // Keep spinner active and suppress FinishStep flash while waiting for actionsFacade.finally() to clear busy.
+        set({ ...reduced, busy: true, restart: false });
+        setTimeout(() => {
+          if (!current().connected || !current().target) {
+            set({ ...current(), busy: false });
+            return;
+          }
+          install(next.file);
+        }, 0);
+        return;
+      }
+      set(reduced);
+      return;
+    }
+    set(reduced);
     // The screen stays on while a session runs: Android would end it otherwise.
-    if (event.type === 'finished') deactivateKeepAwake(KEEP_AWAKE);
+    if (event.type === 'finished') {
+      pendingInstall = undefined;
+      deactivateKeepAwake(KEEP_AWAKE);
+    }
   });
 }
 
@@ -80,6 +104,7 @@ export async function connect(settings: ConnectSettings): Promise<void> {
   if (!installerAvailable) return;
   subscribe();
   if (current().running) return;
+  pendingInstall = undefined;
   // The car's own Wi-Fi (App Manager's) must not be taken for the adapter's.
   releaseCarNetwork();
   set(started(addLine(current(), t('common.connecting'), now())));
@@ -113,7 +138,26 @@ function send(start: () => boolean): void {
   } catch {
     // A file the module refuses to read: nothing was sent.
   }
-  set(begun ? working(current()) : outcome(current(), t('installer.couldNotStart'), now()));
+  set(begun ? working(current()) : { ...outcome(current(), t('installer.couldNotStart'), now()), busy: false });
+}
+
+/** Removes validated third-party items, then launches install on clean success. */
+export function cleanAndInstall(ids: string[], file: string | null): void {
+  if (!installerAvailable || ids.length === 0) return;
+  subscribe();
+  pendingInstall = { file };
+  let begun = false;
+  try {
+    begun = CarInstall.tool('cleanThirdParty', ids.join('\n'));
+  } catch {
+    begun = false;
+  }
+  if (!begun) {
+    pendingInstall = undefined;
+    set({ ...outcome(current(), t('installer.couldNotStart'), now()), busy: false });
+    return;
+  }
+  set(working(current()));
 }
 
 /** `file`: the chosen release's (`chosenRelease`); a file refused now starts nothing. */
@@ -156,5 +200,6 @@ export function clearInstalledOutcome(): void {
 
 export function disconnect(): void {
   if (!installerAvailable) return;
+  pendingInstall = undefined;
   CarInstall.disconnect();
 }

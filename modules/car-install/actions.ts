@@ -58,6 +58,7 @@ export function actionsFacade(native: ActionHost): CarInstallNative {
           releasePrepared: handle => native.releasePrepared(handle),
           nonce: () => native.nonce(), parseCoding: (...args) => native.parseCoding(...args),
           codingScript: (...args) => native.codingScript(...args), testApp: () => native.testApp(),
+          thirdPartyEvents: true,
           saveLog: (...args) => { check(); return native.saveLog(...args); },
           disconnect: () => { if (current()) native.disconnect(); },
         }, event => { if (current()) emit(event); });

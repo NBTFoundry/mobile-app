@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
-  LOG_LINES, addLine, connectError, initialState, logText, overall, reduce, started, working,
+  LOG_LINES, addLine, cleanupCandidates, connectError, initialState, logText, overall, reduce, started, working,
   type InstallerState,
 } from '../src/installer/state';
-import type { InstallerEvent } from '../modules/car-install';
+import type { InstallerEvent, ThirdPartyItem } from '../modules/car-install';
 
 const run = (state: InstallerState, events: InstallerEvent[]) =>
   events.reduce((s, e, i) => reduce(s, e, i), state);
@@ -58,6 +58,87 @@ describe('installer state', () => {
     expect(state.coding).toBeUndefined();
     expect(started(run(initialState(), [{ type: 'coding', known: false, coded: false, codable: false, restorable: false }])).coding)
       .toBeUndefined();
+  });
+
+  it('keeps third-party plugins detected on Connect and removal, and clears them on restart or disconnect', () => {
+    const aad = {
+      id: 'plugin:ro:NbtAad',
+      kind: 'plugin' as const,
+      name: 'NbtAad',
+      location: 'ro' as const,
+      paths: ['/opt/hmi/ID5/data/ro/Plugins/NbtAad', '/opt/aa'],
+      connectorIds: [210],
+      focusIds: [32752],
+      idConflict: false,
+      runtimeConflict: true,
+      removable: true,
+      needsRestart: true,
+      needsRemount: true,
+      stopAgent: false,
+    };
+    let state = run(started(initialState()), [
+      { type: 'connected' }, { type: 'target', ok: true },
+      { type: 'thirdParty', known: true, items: [aad] },
+    ]);
+    expect(state.thirdParty).toEqual({ known: true, items: [aad] });
+    state = run(working(state), [
+      { type: 'thirdParty', known: true, items: [] },
+      { type: 'restartNeeded' },
+      { type: 'toolFinished', ok: true, text: 'Completed.' },
+    ]);
+    expect(state.thirdParty).toEqual({ known: true, items: [] });
+    expect(state.restart && !state.busy).toBe(true);
+    state = run(state, [{ type: 'finished', text: 'Disconnected.' }]);
+    expect(state.thirdParty).toBeUndefined();
+    expect(started(run(initialState(), [{ type: 'thirdParty', known: true, items: [aad] }])).thirdParty)
+      .toBeUndefined();
+  });
+
+  it('selects all removable third-party plugins and companions so install starts from a clean stock state', () => {
+    const item = (overrides: Partial<ThirdPartyItem>): ThirdPartyItem => ({
+      id: 'plugin:ro:Other',
+      kind: 'plugin',
+      name: 'Other',
+      location: 'ro',
+      paths: ['/opt/hmi/ID5/data/ro/Plugins/Other'],
+      connectorIds: [299],
+      focusIds: [],
+      idConflict: false,
+      runtimeConflict: false,
+      removable: true,
+      needsRestart: true,
+      needsRemount: true,
+      stopAgent: false,
+      ...overrides,
+    });
+    expect(cleanupCandidates(undefined)).toEqual([]);
+    expect(cleanupCandidates({ known: false, items: [item({ idConflict: true })] })).toEqual([]);
+
+    const leftover = item({ id: 'plugin:var:Custom', name: 'Custom', location: 'var' });
+    const conflicting = item({ id: 'plugin:var:Clash', name: 'Clash', location: 'var', idConflict: true });
+    const aa = item({ id: 'plugin:ro:NbtAad', name: 'NbtAad', runtimeConflict: true });
+    const badName = item({ id: 'plugin:ro:Bad Name', name: 'Bad Name', paths: [], idConflict: true, removable: false });
+
+    expect(cleanupCandidates({ known: true, items: [leftover, conflicting, aa, badName] }).map(i => i.id))
+      .toEqual(['plugin:var:Custom', 'plugin:var:Clash', 'plugin:ro:NbtAad']);
+    expect(cleanupCandidates({ known: true, items: [leftover] }).map(i => i.id))
+      .toEqual(['plugin:var:Custom']);
+    expect(cleanupCandidates({ known: true, items: [badName] })).toEqual([]);
+
+    const nbtapp = item({
+      id: 'companion:nbtapp',
+      kind: 'companion',
+      name: 'NBTApps',
+      location: 'data',
+      paths: ['/var/opt/nbtapp'],
+      connectorIds: [],
+      runtimeConflict: true,
+      needsRestart: false,
+      needsRemount: false,
+      stopAgent: true,
+    });
+    expect(cleanupCandidates({ known: true, items: [leftover, badName, nbtapp] }).map(i => i.id))
+      .toEqual(['plugin:var:Custom', 'companion:nbtapp']);
   });
 
   it('keeps diagnostic detail out of the plain log', () => {
