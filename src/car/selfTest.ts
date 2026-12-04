@@ -15,7 +15,7 @@ import { act, anyListener, onCarNetwork, openManager } from './operations';
 export type SelfTestRead = { report: SelfTestReport } | { unsupported: true } | { problem: string };
 
 const GROUPS: Record<string, Key> = {
-  manager: 'selfTest.group.manager', native: 'selfTest.group.native', guest: 'selfTest.group.guest',
+  manager: 'selfTest.group.manager', unit: 'selfTest.group.unit', native: 'selfTest.group.native', guest: 'selfTest.group.guest',
   module: 'selfTest.group.module', you: 'selfTest.group.you',
 };
 const CHECKS: Record<string, Key> = {
@@ -28,7 +28,8 @@ const CHECKS: Record<string, Key> = {
   plugin: 'selfTest.check.plugin', shim: 'selfTest.check.shim', crash: 'selfTest.check.crash',
   denied: 'selfTest.check.denied',
   policy: 'selfTest.check.policy', obd: 'selfTest.check.obd', codes: 'selfTest.check.codes',
-  units: 'selfTest.check.units', swipe: 'selfTest.check.swipe',
+  units: 'selfTest.check.units', swipe: 'selfTest.check.swipe', firmware: 'selfTest.check.firmware',
+  wifi: 'selfTest.check.wifi',
 };
 
 /** How often the panel asks the car whether a self test runs. */

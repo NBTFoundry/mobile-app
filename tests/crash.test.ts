@@ -172,6 +172,12 @@ describe('car tags', () => {
     expect(text).not.toContain('Car ID');
   });
 
+  it('keeps the head unit\'s build', () => {
+    const text = scrubReport(report(`Firmware: NBTevo_Y21432J\nCar ID: ${id}\n`), '0.4.0')!;
+    expect(text).toContain('\nFirmware: NBTevo_Y21432J\n');
+    expect(validateReport(text)).toMatchObject({ ok: true });
+  });
+
   it('uses the phone\'s tag without a valid car id, and ignores a tag the car wrote', () => {
     const phone = phoneCarTag('5a'.repeat(16), '0011223344556677');
     expect(phone).toMatch(/^phone-[0-9a-f]{16}$/);
