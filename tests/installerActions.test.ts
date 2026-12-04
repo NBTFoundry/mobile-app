@@ -6,6 +6,7 @@ test('disconnect invalidates old action host calls before another session starts
   let listener: (event: InstallerEvent) => void = () => {};
   const execute = jest.fn().mockResolvedValue({ stdout: '', stderr: '', exit: 0, signal: null, truncated: false });
   const native = { addListener: (_: string, callback: typeof listener) => { listener = callback; return { remove() {} }; },
+    releasePrepared: jest.fn(),
     connect: jest.fn().mockResolvedValue({ addresses: [], mobileData: false, cable: false }), execute } as unknown as ActionHost;
   let first: ProgramHost | undefined;
   const facade = actionsFacade(native);
@@ -20,4 +21,6 @@ test('disconnect invalidates old action host calls before another session starts
   await facade.connect(settings);
   expect(() => first!.execute('echo STALE', '', '', 64, 5)).toThrow('closed');
   expect(execute).toHaveBeenCalledTimes(1);
+  first!.releasePrepared(42);
+  expect(native.releasePrepared).toHaveBeenCalledWith(42);
 });

@@ -3,7 +3,7 @@
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { CarInstallHost, downloadableInstaller } from '../../../modules/car-install';
-import { activateActions, installerSessionActive } from '../../../modules/car-install/actions';
+import { activateActions, beginInstallerPreparation } from '../../../modules/car-install/actions';
 import type { CorePackage, Program } from '../../../modules/car-install/host';
 import { chooseCore, type InstallerCore } from './catalog';
 export type CoreState = 'loading' | 'ready' | 'failed';
@@ -28,7 +28,13 @@ function evaluate(checked: CorePackage): Program {
 }
 async function load(entries: InstallerCore[], betas: boolean): Promise<void> {
   const host = CarInstallHost;
-  if (!host || !downloadableInstaller || installerSessionActive()) return;
+  if (!host || !downloadableInstaller) return;
+  const release = beginInstallerPreparation();
+  if (!release) return;
+  try { await loadIdle(entries, betas); } finally { release(); }
+}
+async function loadIdle(entries: InstallerCore[], betas: boolean): Promise<void> {
+  const host = CarInstallHost!;
   let cached: CorePackage | undefined;
   try { cached = await host.corePackage(null); } catch { /* No accepted core yet. */ }
   const next = chooseCore(entries, betas, 1, cached?.sequence ?? 0);

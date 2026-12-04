@@ -6,9 +6,9 @@ export type CorePackage = { source: string; version: string; sequence: number; h
 export type ActionHost = Omit<CarInstallNative, 'install' | 'update' | 'tool'> & {
   actionHostVersion?(): number;
   execute(command: string, stdin: string, source: string, limit: number, seconds: number): Promise<CommandResult>;
-  prepareRelease(uri: string | null): Promise<{ version: string; sequence: number; compatibility: string; sha256: string;
+  prepareRelease(uri: string | null): Promise<{ handle: number; version: string; sequence: number; compatibility: string; sha256: string;
     size: number; launcherSize: number; keySize: number }>;
-  releasePrepared(): void;
+  releasePrepared(handle: number): void;
   nonce(): string;
   parseCoding(output: string, fields: string[]): CodingValue[];
   codingScript(values: CodingValue[], save: boolean): string;

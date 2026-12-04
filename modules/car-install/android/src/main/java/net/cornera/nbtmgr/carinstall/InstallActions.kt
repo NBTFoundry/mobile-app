@@ -9,18 +9,23 @@ import java.util.concurrent.locks.ReentrantLock
 class InstallActions(private val current: () -> Session?, private val ownFile: (String) -> String) {
   private val lock = ReentrantLock()
   private var prepared: PreparedRelease? = null
+  private var handle = 0
 
   fun prepare(uri: String?): Map<String, Any> = locked {
-    clear()
+    prepared?.close(); prepared = null
+    if (handle == Int.MAX_VALUE) throw fail("invalid")
     val next = PreparedRelease.open(uri?.let(ownFile))
     prepared = next
+    handle++
     val info = next.info()
-    mapOf("version" to info.version, "sequence" to info.sequence.toDouble(),
+    mapOf("handle" to handle, "version" to info.version, "sequence" to info.sequence.toDouble(),
       "compatibility" to info.compatibility, "sha256" to info.sha256,
       "size" to info.size.toDouble(), "launcherSize" to info.launcherSize.toDouble(), "keySize" to info.keySize.toDouble())
   }
 
-  fun clear() = locked { prepared?.close(); prepared = null }
+  fun clear(expected: Int) = locked {
+    if (expected == handle) { prepared?.close(); prepared = null }
+  }
 
   fun execute(command: String, stdin: String, source: String, limit: Int, seconds: Int): Map<String, Any?> = locked {
     if (limit !in 0..16*1024*1024 || seconds !in 1..600 || stdin.length > 65536) throw fail("invalid")

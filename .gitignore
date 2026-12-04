@@ -10,6 +10,8 @@ build/
 *.pem
 # The manager's public key, for cloud builds (eas/pins.env).
 !eas/manager-public.pem
+# Public installer verification key; private PEM files remain ignored.
+!modules/car-install/android/src/main/res/raw/installer_core_public.pem
 .env*
 *.log
 __pycache__/

@@ -88,7 +88,7 @@ class CarInstallModule : Module() {
       catch (_: InstallerException) { throw fail("coding") }
     }
     AsyncFunction("prepareRelease") Coroutine { uri: String? -> withContext(Dispatchers.IO) { actions.prepare(uri) } }
-    Function("releasePrepared") { actions.clear() }
+    Function("releasePrepared") { handle: Int -> actions.clear(handle) }
     AsyncFunction("execute") Coroutine { command: String, stdin: String, source: String, limit: Int, seconds: Int ->
       withContext(Dispatchers.IO) { actions.execute(command, stdin, source, limit, seconds) }
     }

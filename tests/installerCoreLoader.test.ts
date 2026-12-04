@@ -8,7 +8,7 @@ jest.mock('../modules/car-install', () => ({
   downloadableInstaller: true,
   CarInstallHost: { corePackage: mockPackage, acceptCore: mockAccept },
 }));
-jest.mock('../modules/car-install/actions', () => ({ activateActions: mockActivate, installerSessionActive: () => false }));
+jest.mock('../modules/car-install/actions', () => ({ activateActions: mockActivate, beginInstallerPreparation: () => () => {} }));
 jest.mock('expo-file-system', () => ({
   Paths: { document: 'file://app/' },
   File: class {

@@ -3,7 +3,13 @@
 import type { CarInstallNative, InstallerEvent } from './index';
 import type { ActionHost, Actions, Program } from './host';
 let running = false;
-export const installerSessionActive = () => running;
+let preparing = false;
+/** One owner for preparation or a car session; the lease spans native awaits. */
+export function beginInstallerPreparation(): (() => void) | undefined {
+  if (running || preparing) return undefined;
+  preparing = true;
+  return () => { preparing = false; };
+}
 let setProgram: ((program: Program, version?: string) => void) | undefined;
 export function activateActions(program: Program, version?: string): void { setProgram?.(program, version); }
 export function actionsFacade(native: ActionHost): CarInstallNative {
@@ -37,6 +43,7 @@ export function actionsFacade(native: ActionHost): CarInstallNative {
   return {
     bundled: () => { const built = native.bundled(); return { ...built, installerVersion: version ?? built.installerVersion }; }, release: uri => native.release(uri), defaults: () => native.defaults(),
     async connect(settings) {
+      if (preparing) throw new Error('busy');
       if (!program || active) throw new Error('core');
       active = true;
       running = true;
@@ -47,7 +54,8 @@ export function actionsFacade(native: ActionHost): CarInstallNative {
         actions = program.create({
           execute: (...args) => { check(); return native.execute(...args); },
           prepareRelease: uri => { check(); return native.prepareRelease(uri); },
-          releasePrepared: () => { if (current()) native.releasePrepared(); },
+          // Handles remain safe to close after disconnect; native code rejects a stale handle.
+          releasePrepared: handle => native.releasePrepared(handle),
           nonce: () => native.nonce(), parseCoding: (...args) => native.parseCoding(...args),
           codingScript: (...args) => native.codingScript(...args), testApp: () => native.testApp(),
           saveLog: (...args) => { check(); return native.saveLog(...args); },
