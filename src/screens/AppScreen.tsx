@@ -3,6 +3,7 @@
  * rest behind a few rows, each a page of its own (AppSections.tsx), then Uninstall. */
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { installerAvailable } from '../../modules/car-install';
 import type { AppState } from '../App';
 import { install, uninstall } from '../car/operations';
 import { PERM } from '../protocol/permissions';
@@ -89,7 +90,7 @@ export function AppScreen({ state, car, appId, section }: {
         {lead ? <Body lines={2} muted>{lead}</Body> : null}</View>
       <WaitNote state={state} car={car} reason={item.wait.reason} name={item.name} version={item.wait.version}
         format={item.wait.format} />
-    </Panel> : !car && manager && item.held ? <Panel>
+    </Panel> : !car && manager && item.held && installerAvailable ? <Panel>
       <Strong>{t('app.isReady', { version: item.held.info.version })}</Strong>
       <Body muted>{t('app.managerInstallerReady')}</Body>
       <Button label={t('car.startInstall')} onPress={() => state.go({ tab: 'car', page: 'installer' })} />

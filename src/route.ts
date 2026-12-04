@@ -25,6 +25,11 @@ export type Route = {
 
 export const HOME: Tab = 'apps';
 
+/** Drops the installer page when this build has no installer module (iOS for now). */
+export function guardRoute(route: Route, installerAvailable: boolean): Route {
+  return route.page === 'installer' && !installerAvailable ? { ...route, page: undefined } : route;
+}
+
 /** How far below a tab the route is: 0 a tab, 1 a page, 2 a section of an application's page. */
 export function depth(route: Route): number {
   if (route.app && route.section) return 2;

@@ -4,6 +4,7 @@
  * the button, or a pull on the list. */
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { installerAvailable } from '../../modules/car-install';
 import type { AppState } from '../App';
 import { useConnection } from '../car/connection';
 import { describeError } from '../car/messages';
@@ -81,7 +82,7 @@ export function AppsScreen({ state }: { state: AppState }) {
   };
 
   const list = appList(car, library, catalog, betas);
-  const managerItem = !car ? appItem('manager', car, library, catalog, betas) : undefined;
+  const managerItem = !car && installerAvailable ? appItem('manager', car, library, catalog, betas) : undefined;
   const managerDetail = (item: AppItem) => {
     const download = downloads[item.id];
     if (isDownloading(download)) return t('store.downloading', { percent: Math.floor(download.fraction * 100) });
@@ -97,7 +98,7 @@ export function AppsScreen({ state }: { state: AppState }) {
       <Row key={item.id} icon={<AppIcon id={item.id} name={item.name} />} title={item.name}
         detail={managerDetail(item)} detailLines={1} onPress={() => state.go({ app: item.id })}
         right={busy ? undefined : item.step === 'get' ? <Pill filled onPress={() => act(item)} label={t('apps.get')} />
-          : item.held ? <Pill onPress={() => state.go({ tab: 'car', page: 'installer' })} label={t('app.tagInstall')} />
+          : item.held && installerAvailable ? <Pill onPress={() => state.go({ tab: 'car', page: 'installer' })} label={t('app.tagInstall')} />
             : undefined}>
         {busy ? <Progress value={download.fraction} /> : null}
       </Row>

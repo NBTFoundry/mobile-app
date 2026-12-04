@@ -32,7 +32,8 @@ flowchart TD
   newer release), *Install*, *Update*. Sections: updates (NBT Manager's too), on the car,
   more to get (downloaded ones first; with betas off, a row counts the applications that have
   only betas). Before a car is paired, a setup card guides to the Car tab, NBT Manager stays
-  active to download for the installer, and catalog applications are greyed out. The row opens
+  active to download for the installer when the installer is available, and catalog applications
+  are greyed out. The row opens
   the application's page.
 - **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
   one panel for the next step. The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page

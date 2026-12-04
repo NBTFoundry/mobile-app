@@ -36,7 +36,7 @@ function set(next: InstallerState): void {
 }
 
 function subscribe(): void {
-  if (subscribed) return;
+  if (subscribed || !installerAvailable) return;
   subscribed = true;
   CarInstall.addListener('onEvent', event => {
     set(reduce(current(), event, now()));
@@ -62,7 +62,8 @@ export function bundled() {
 
 /** The release Install and Update send: the library's, or a kit build's built-in one. */
 export function chosenRelease(library: LibraryEntry[]): InstallRelease {
-  return installRelease(CarInstall.bundled(), library, file => {
+  if (!installerAvailable) return { available: false, version: '', sequence: 0, file: null };
+  return installRelease(bundled(), library, file => {
     try {
       return CarInstall.release(file);
     } catch {
@@ -72,10 +73,11 @@ export function chosenRelease(library: LibraryEntry[]): InstallRelease {
 }
 
 export function defaults() {
-  return CarInstall.defaults();
+  return installerAvailable ? CarInstall.defaults() : { host: '', port: 0, user: '', password: '' };
 }
 
 export async function connect(settings: ConnectSettings): Promise<void> {
+  if (!installerAvailable) return;
   subscribe();
   if (current().running) return;
   // The car's own Wi-Fi (App Manager's) must not be taken for the adapter's.
@@ -99,6 +101,7 @@ export async function connect(settings: ConnectSettings): Promise<void> {
 
 /** The user's answer to "SSH did not answer; enable it?". */
 export function answerActivation(approve: boolean): void {
+  if (!installerAvailable) return;
   CarInstall.confirmActivation(approve);
   set({ ...current(), ask: undefined });
 }
@@ -115,10 +118,12 @@ function send(start: () => boolean): void {
 
 /** `file`: the chosen release's (`chosenRelease`); a file refused now starts nothing. */
 export function install(file: string | null): void {
+  if (!installerAvailable) return;
   send(() => CarInstall.install(file));
 }
 
 export function update(file: string | null): void {
+  if (!installerAvailable) return;
   send(() => CarInstall.update(file));
 }
 
@@ -133,6 +138,7 @@ export function askRestart(): void {
 }
 
 export function runTool(tool: InstallTool, text: string | null = null): void {
+  if (!installerAvailable) return;
   if (CarInstall.tool(tool, text)) set(working(current(), tool === 'restartIdrive'));
 }
 
@@ -149,5 +155,6 @@ export function clearInstalledOutcome(): void {
 }
 
 export function disconnect(): void {
+  if (!installerAvailable) return;
   CarInstall.disconnect();
 }

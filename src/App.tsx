@@ -8,7 +8,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { setSystemLocale, t, useLanguage } from './i18n';
 import { systemLocale } from './i18n/system';
 import { parsePairLink } from './protocol/pairLink';
-import { HOME, back, depth, screenKey, type Route, type Tab } from './route';
+import { installerAvailable } from '../modules/car-install';
+import { HOME, back, depth, guardRoute, screenKey, type Route, type Tab } from './route';
 import { refreshApps } from './car/operations';
 import { loadCars, selectCar, type CarRecord } from './store/cars';
 import { followAppUpdates } from './store/appUpdate';
@@ -83,8 +84,11 @@ function App() {
   const libraryNow = useRef<LibraryEntry[]>([]);
   const { route } = shown;
 
-  const show = useCallback((next: Route) => setShown(old => ({ route: next,
-    from: depth(next) > depth(old.route) ? 'right' : depth(next) < depth(old.route) ? 'left' : 'none' })), []);
+  const show = useCallback((next: Route) => {
+    const safe = guardRoute(next, installerAvailable);
+    setShown(old => ({ route: safe,
+      from: depth(safe) > depth(old.route) ? 'right' : depth(safe) < depth(old.route) ? 'left' : 'none' }));
+  }, []);
   const setLibrary = useCallback((entries: LibraryEntry[]) => {
     libraryNow.current = entries;
     setLibraryState(entries);
@@ -191,7 +195,7 @@ function App() {
   if (route.page === 'licenses') screen = <LicensesScreen />;
   else if (route.page === 'keys') screen = <KeysScreen state={state} />;
   else if (route.page === 'pairing') screen = <PairScreen state={state} code={route.pairCode} />;
-  else if (route.page === 'installer') screen = <InstallerScreen app={state} />;
+  else if (route.page === 'installer' && installerAvailable) screen = <InstallerScreen app={state} />;
   else if (route.page === 'cars') screen = <CarsScreen state={state} />;
   else if (route.page === 'activity') screen = <ActivityScreen />;
   else if (route.page === 'downloads') screen = <DownloadsScreen state={state} />;
