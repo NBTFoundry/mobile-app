@@ -3,10 +3,12 @@ package net.cornera.nbtmgr.devicekey
 
 import java.math.BigInteger
 
-/** The only text the device key signs: NBT-REQ-1 (PROTOCOL.md, request signatures). */
+/** The only text the device key signs: NBT-REQ-1 and NBT-REQ-USB-1 (PROTOCOL.md, request signatures). */
 object RequestText {
+  private const val request = "(GET|POST)\\n/v1/[a-z/]{1,24}\\n"
   private val pattern = Regex(
-    "^NBT-REQ-1\\n(GET|POST)\\n/v1/[a-z/]{1,24}\\n[0-9]{1,3}(\\.[0-9]{1,3}){3}:[0-9]{1,5}\\n" +
+    "^(?:NBT-REQ-1\\n" + request + "[0-9]{1,3}(\\.[0-9]{1,3}){3}:[0-9]{1,5}\\n|" +
+      "NBT-REQ-USB-1\\n" + request + "usb:[0-9a-f]{32}:worker\\n)" +
       "[0-9a-f]{64}\\n(0|[1-9][0-9]{0,19})\\n[0-9a-f]{64}\\n$"
   )
 

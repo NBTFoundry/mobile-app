@@ -6,7 +6,7 @@ import Security
 /**
  * One P-256 signing key per car in the Secure Enclave (a software key in the Keychain where
  * there is none: the simulator), usable only while the phone is unlocked and never leaving
- * this device. The module signs only NBT-REQ-1 request text. Errors are fixed codes.
+ * this device. The module signs only the Wi-Fi and USB request domains. Errors are fixed codes.
  */
 public class DeviceKeyModule: Module {
   public func definition() -> ModuleDefinition {
