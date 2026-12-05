@@ -56,11 +56,13 @@ Dismiss (hidden until a newer build, `storeDismissed` in the preferences). Debug
 builds never show it. Two sources, the newer build wins (`storeOffer`):
 
 - Google Play itself (`modules/play-update`, Play's In-App Updates, store builds from 0.7.0):
-  asked on the phone when the app opens and each time it comes back to the front; it knows the
-  phone's testing track and whether a build passed review, so its build shows at once.
+  asked on the phone when the app opens and comes back to the front, at most once per minute.
+  A foreground check due during that minute runs when the minute ends if the app stays in front.
+  Play knows the phone's testing track and whether a build passed review.
 - The catalog, for builds before the module and when Play cannot answer: `phone` in
-  NBTFoundry.github.io's `apps.json` (version, version code and runtime). A phone on another
-  runtime, and not on a newer version, offers it. The catalog's Pages run lists a new build by
+  NBTFoundry.github.io's `apps.json` (version, version code and runtime). Android compares the
+  catalog's version code with the installed version code, including builds that share a
+  runtime. The catalog's Pages run lists a new build by
   itself: the newest on the widest Play track that serves one, with its runtime from Expo,
   3 hours after it first sees it (it may still be in review: Play's API does not say).
   Meanwhile it is in the catalog's `phoneNext` with the time it was first seen, and the phone

@@ -45,6 +45,17 @@ it('offers the Google Play build on Android and the TestFlight build on iOS', ()
   expect(storeOffer(undefined, storeBuildToOffer(ios, '0.6.3-0123456789ab', 5), 5)).toBeUndefined();
 });
 
+it('offers a newer Android build with the same runtime when Play cannot report it', () => {
+  const runtime = '0.9.0-5d44e665ebc6';
+  const latest = { version: '0.9.0', build: 1028, runtime };
+  const fallback = storeBuildToOffer(latest, runtime, undefined, 1027);
+  expect(storeOffer({ state: 'none', build: 0 }, fallback, undefined)).toBe(1028);
+  expect(storeBuildToOffer(latest, runtime, undefined, 1028)).toBeUndefined();
+  expect(storeBuildToOffer(latest, '0.9.0-01fb25a5abc6', undefined, 1029)).toBeUndefined();
+  expect(storeBuildToOffer(latest, runtime, 1028, 1027)).toBeUndefined();
+  expect(storeBuildToOffer(latest, undefined, undefined, 1027)).toBeUndefined();
+});
+
 it('offers a build the catalog holds back once its hold has passed', () => {
   const next = { version: '0.5.0', build: 1015, runtime: '0.5.0-e0ba4cead921' };
   const waiting = parsePhoneNext({ ...next, seen: '2026-12-02T14:17:38Z' })!;

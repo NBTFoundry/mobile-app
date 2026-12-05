@@ -5,7 +5,7 @@
  * newest Play build (`phone`), and a newer one it holds back while Google Play may still review
  * it (`phoneNext`), offered here once the hold has passed, whether or not the catalog was built
  * again since. On iOS, the catalog's TestFlight build (`ios`): Apple says when it reached the
- * testers, so no hold. The running build is known by its runtime (each platform has its own).
+ * testers, so no hold. Android build codes distinguish releases that share the same runtime.
  * No React here: tests use it. */
 import type { PlayAnswer } from '../../modules/play-update';
 import type { Catalog, CatalogPhone, CatalogPhoneNext } from './catalog';
@@ -41,12 +41,14 @@ export function catalogStoreBuild(catalog: Pick<Catalog, 'phone' | 'phoneNext' |
   return os === 'ios' ? catalog?.ios : undefined;
 }
 
-/** The build to offer: on another runtime than `runtime` (this build's; undefined in debug and
- * kit builds, which never come from the store), not an older version than this one, and not
- * dismissed (`dismissed`: the newest build the user dismissed). */
+/** The build to offer: newer than the installed Android build code if known, otherwise on a
+ * different runtime. The version and dismissal checks also apply. Debug and kit builds have
+ * no runtime to offer updates from. */
 export function storeBuildToOffer(phone: CatalogPhone | undefined, runtime: string | undefined,
-  dismissed: number | undefined): CatalogPhone | undefined {
-  if (!phone || !runtime || phone.runtime === runtime) return undefined;
+  dismissed: number | undefined, installedBuild?: number): CatalogPhone | undefined {
+  if (!phone || !runtime) return undefined;
+  const hasBuild = installedBuild !== undefined && Number.isSafeInteger(installedBuild) && installedBuild > 0;
+  if (hasBuild ? phone.build <= installedBuild : phone.runtime === runtime) return undefined;
   if (dismissed !== undefined && dismissed >= phone.build) return undefined;
   const version = runtime.slice(0, runtime.indexOf('-'));
   if (!VERSION.test(version) || compareVersions(version, phone.version) > 0) return undefined;

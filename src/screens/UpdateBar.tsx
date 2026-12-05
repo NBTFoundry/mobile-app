@@ -6,6 +6,7 @@
  * not install it from there; on iOS, TestFlight (Dismiss hides it until a newer one). */
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { CarLink } from '../../modules/car-link';
 import { t } from '../i18n';
 import { runningCount, useActivities } from '../store/activity';
 import { restartForUpdate, runningRuntime, useAppUpdate } from '../store/appUpdate';
@@ -46,9 +47,11 @@ export function StoreBar({ catalog }: { catalog?: Catalog }) {
     return () => listening.remove();
   }, []);
   const play = usePlayAnswer();
+  const [androidBuild] = useState(() => Platform.OS === 'android' && runningRuntime()
+    ? CarLink.appVersion().code : undefined);
   const dismissed = usePreferences().storeDismissed;
   const newest = catalogStoreBuild(catalog, Platform.OS, Math.max(shown, catalog?.fetchedAt ?? 0));
-  const offer = storeOffer(play, storeBuildToOffer(newest, runningRuntime(), dismissed), dismissed);
+  const offer = storeOffer(play, storeBuildToOffer(newest, runningRuntime(), dismissed, androidBuild), dismissed);
   if (offer === undefined) return null;
   const ios = Platform.OS === 'ios';
   const update = () => void (ios ? Linking.openURL(TESTFLIGHT_URL) : startPlayUpdate().then(started => {

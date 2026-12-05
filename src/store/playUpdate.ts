@@ -26,14 +26,33 @@ export async function askPlay(): Promise<void> {
   listeners.forEach(listener => listener());
 }
 
-/** Asks now, and each time the app comes back to the front. Returns what stops it. */
+/** Asks on launch and when the app returns to the front. If it returns during the cooldown,
+ * wait to ask as long as it stays in front. */
 export function followPlayUpdates(): () => void {
-  const ask = () => {
-    if (askedAt === undefined || Date.now() - askedAt >= PLAY_RECHECK_MS) void askPlay();
+  if (Platform.OS !== 'android' || !runningRuntime()) return () => undefined;
+  let pending: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => {
+    if (pending !== undefined) clearTimeout(pending);
+    pending = undefined;
   };
-  ask();
-  const listening = AppState.addEventListener('change', now => { if (now === 'active') ask(); });
-  return () => listening.remove();
+  const ask = () => {
+    cancel();
+    const remaining = askedAt === undefined ? 0 : PLAY_RECHECK_MS - (Date.now() - askedAt);
+    if (remaining <= 0) void askPlay();
+    else pending = setTimeout(() => {
+      pending = undefined;
+      void askPlay();
+    }, remaining);
+  };
+  if (AppState.currentState == null || AppState.currentState === 'active') ask();
+  const listening = AppState.addEventListener('change', state => {
+    if (state === 'active') ask();
+    else cancel();
+  });
+  return () => {
+    cancel();
+    listening.remove();
+  };
 }
 
 export const playAnswer = (): PlayAnswer | undefined => answer;
