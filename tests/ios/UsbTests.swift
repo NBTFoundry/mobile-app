@@ -13,6 +13,7 @@ final class Peer: CableStream {
   var answered = false
   var replyAcks = 0
   var corrupt = false
+  var silent = false
   let target = "usb:0123456789abcdef0123456789abcdef:worker"
   func shutdown() {
     condition.lock(); closed = true; condition.broadcast(); condition.unlock()
@@ -34,6 +35,7 @@ final class Peer: CableStream {
     let frameId = head[8..<12].reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
     switch head[4] {
     case 1:
+      if silent { break }
       try enqueue(.init(kind: 1, id: 0, data: Data(target.utf8)))
       if corrupt { bytes[0] = 0 }
     case 2:
@@ -111,6 +113,12 @@ final class Peer: CableStream {
     do { _ = try bad.hello(); preconditionFailure() }
     catch let error as LinkError { precondition(error.code == "usb-lost") }
     precondition(bad.isClosed)
+    // App Manager closed: the car's USB side never answers the handshake.
+    let closedCar = Peer(); closedCar.silent = true
+    let waiting = UsbWire(closedCar, helloSeconds: 0.2)
+    do { _ = try waiting.hello(); preconditionFailure() }
+    catch let error as LinkError { precondition(error.code == "usb-cable") }
+    waiting.close()
     print("iOS USB framing/HTTP: OK")
   }
 }

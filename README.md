@@ -70,9 +70,8 @@ cable for every operation and never try Wi-Fi. Keep both apps open. App Manager
 hands the cable over when an app that uses USB starts; after wired Android Auto,
 unplug and replug the phone before using App Manager over USB again. A car that
 stops answering fails the request after 5 seconds. Compatible new native store
-builds are required. The iPhone USB adapter is implemented as a validation candidate;
-stock-iPhone reachability and car compatibility still require the physical checks
-in [the iPhone acceptance guide](../manager/docs/usb-phone-apple-access.md).
+builds are required. On iPhone (beta) the app must stay in the foreground: see
+[iPhone over USB](../manager/docs/usb-phone-apple-access.md).
 Run `yarn test:ios-usb` with Swift on macOS or Linux for native framing/HTTP checks.
 With Manager’s host binaries built, `NBT_MANAGER_DIR=../manager yarn test:ios-usb`
 also checks the Swift client against the real Manager API and local approvals.

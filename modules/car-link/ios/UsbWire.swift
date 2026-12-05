@@ -25,9 +25,11 @@ final class UsbWire: ByteSource {
   private var pending = Data()
   private var ended = false
   private var heartbeat: DispatchSourceTimer?
+  private let helloSeconds: TimeInterval
 
-  init(_ stream: CableStream) {
+  init(_ stream: CableStream, helloSeconds: TimeInterval = 5) {
     self.stream = stream
+    self.helloSeconds = helloSeconds
     let timer = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "carlink.usb.heartbeat"))
     timer.schedule(deadline: .now() + 2, repeating: 2)
     timer.setEventHandler { [weak self] in
@@ -66,7 +68,11 @@ final class UsbWire: ByteSource {
 
   func hello() throws -> String {
     try write(Frame(kind: 1, id: 0))
-    let frame = try next()
+    // The car's USB side answers at once while App Manager is open.
+    let frame: Frame
+    do { frame = try next(seconds: helloSeconds) } catch let error as LinkError where error.code == "timeout" {
+      throw LinkError("usb-cable")
+    }
     guard frame.kind == 1, let target = String(data: frame.data, encoding: .ascii),
           RouteGuard.isUsbTarget(target) else { throw LinkError("bad-reply") }
     return target
@@ -127,9 +133,9 @@ final class UsbWire: ByteSource {
     stream.shutdown()
   }
 
-  private func next() throws -> Frame {
+  private func next(seconds: TimeInterval = 120) throws -> Frame {
     condition.lock(); defer { condition.unlock() }
-    let deadline = Date(timeIntervalSinceNow: 120)
+    let deadline = Date(timeIntervalSinceNow: seconds)
     while !closed && frames.isEmpty {
       if !condition.wait(until: deadline) { throw LinkError("timeout") }
     }

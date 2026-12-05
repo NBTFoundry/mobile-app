@@ -81,20 +81,20 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
   cut Android phones off from updates. `yarn ota` publishes for Android and iOS builds.
 - `eas.json`: the `simulator` build profile (`npx eas-cli build -p ios --profile simulator`) and `submit.production.ios` (`yarn testflight` builds and submits to TestFlight).
 
-## USB candidate
+## USB (beta)
 
-`car-link` now exposes USB capability, a foreground loopback listener on TCP 17651,
-framed HTTP and protected-data/background cleanup. Cable operations share the
-saved per-car method, signatures, sessions and car approval with Android.
-`device-key` accepts NBT-REQ-USB-1 only with a USB car identity. Native changes
-require a new signed iOS build and its automatically generated runtime hash.
+`car-link` listens on loopback TCP 17651 while a cable action runs
+(`UsbListener`), with framed HTTP (`UsbWire`, `UsbHttp`) and clean-up when the
+phone locks or the app leaves the foreground. Cable operations share the saved
+per-car method, signatures, sessions and car approval with Android.
+`device-key` accepts NBT-REQ-USB-1 only with a USB car identity.
 
-`yarn test:ios-usb` checks portable Swift framing, uploads, early replies,
-repeated requests, malformed input and signing-domain isolation. CI runs it
-before the iOS simulator build. With Manager host binaries built, run
-`NBT_MANAGER_DIR=../manager yarn test:ios-usb` for real Manager pairing, approval,
-signed requests and revocation through the production Swift client. These checks do not prove stock-iPhone USB mux
-reachability. On this Linux workstation only portable Swift was compiled and
-run; Xcode, signed iPhone and QNX bench checks remain separate. Follow
-[the acceptance matrix](../../manager/docs/usb-phone-apple-access.md) before
-claiming physical support or publishing this capability as compatible.
+- The link stays open while idle: the car's heartbeat, not a read timeout,
+  decides it is gone. A car that says nothing after connecting is dropped
+  after 5 s.
+- `yarn test:ios-usb`: portable Swift framing, uploads, early replies, repeated
+  requests, malformed input, signing domains; CI runs it before the simulator
+  build. `NBT_MANAGER_DIR=../manager yarn test:ios-usb` adds pairing, approval,
+  signed requests and revocation against the real Manager.
+- Not yet run on an iPhone in a car:
+  [what the car does and how to read a test](../../manager/docs/usb-phone-apple-access.md).
