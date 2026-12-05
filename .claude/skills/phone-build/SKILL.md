@@ -1,6 +1,6 @@
 ---
 name: phone-build
-description: Build, test and run the NBT Manager phone app (NBTFoundry/mobile-app) - the checks before a commit, the debug APK and Kotlin tests, a quick JavaScript bundle check, the emulator with the desk car, README screenshots, the signed release APK. Use whenever the phone app must be built, tested or run.
+description: Build, test and run the NBT Manager phone app, including native modules, emulator checks, Google Play bundles and TestFlight submissions. Use for phone build, test and release tasks.
 ---
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Building and running the phone app
@@ -66,6 +66,29 @@ moves when the installer core changed (its commit). A new NBT Manager release
 needs nothing here: no pin, build or update, since the app downloads the
 catalog's release and the core checks it against `eas/manager-public.pem`.
 Testers and production are the user's, in Play Console.
+`yarn testflight` builds and submits iOS using the production profile. Follow
+each platform's submission to success separately from its build; an accepted
+upload can still be processing or under store review. Report those states
+accurately and preserve the requested Play track.
+
+If EAS cannot start builds during a confirmed service incident, use the local
+Android production build with the same remote credentials and version source
+instead of repeatedly consuming version codes:
+
+```sh
+ANDROID_HOME=… npx eas-cli build --platform android --profile production \
+  --local --output /tmp/nbt-manager.aab --non-interactive
+npx eas-cli submit --platform android --profile closed \
+  --path /tmp/nbt-manager.aab --non-interactive --no-wait
+```
+
+The example preserves closed testing; choose the submit profile requested for
+the task. Check the signed AAB's native version code (the Expo app-config value
+can differ with remote versioning), production runtime and installer core before
+submission. Local iOS builds require macOS; retain a working cloud build when
+Android alone needs this fallback. If neither route is available, report the
+block and the build/submission ids already created.
+
 Phones from 0.6.4 ask Google Play itself (In-App Updates) and offer a new
 build as soon as Play serves it to them. The catalog lists it by itself too, for
 older builds (`phone`, from Google Play and Expo, 3 hours after Play first shows

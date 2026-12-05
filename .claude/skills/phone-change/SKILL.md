@@ -12,9 +12,9 @@ the Keystore, bounded untrusted input, the car's network held and released).
 | --- | --- |
 | `src/App.tsx`, `src/route.ts` | No router: the route is state (`Tab`, `Page`, an application and its `AppSection`, a `CarTool`); `AppState` shares state, `go` and `back`. A new tab goes in `screens/TabBar.tsx`, a new page in `Page` and `App.tsx`; `back()` and its test follow |
 | `src/screens/` | One file per screen: `AppsScreen` (the merged list), `AppScreen` and `AppSections`, `CarScreen` and `CarToolScreen`, `MoreScreen` and `AboutCard`, `DownloadsScreen`, `ActivityBar` |
-| `src/ui/` | `kit.tsx` (Title, Body, Button, Row with icon/value/right, Pill, Toggle, Section, Panel, Busy, Progress), `Dialog.tsx`, `ChoiceRow.tsx`, `icons.tsx` (line icons), `AppIcon.tsx` (bundled icons: `yarn icons`), `motion.tsx` and `Lottie.tsx` (animations: `yarn lottie`) |
+| `src/ui/` | `kit.tsx` (Title, Body, Button, Row with icon/value/right, Pill, Toggle, Section, Panel, Busy, Progress), `Dialog.tsx`, `ChoiceRow.tsx`, `icons.tsx` (line icons), `AppIcon.tsx` (app-owned artwork and fallback; app-catalog skill), `motion.tsx` and `Lottie.tsx` (animations: `yarn lottie`) |
 | `src/store/` | What the phone keeps: `library.ts` (Downloads), `cars.ts` (SecureStore), `preferences.ts`, `catalog.ts`, `download.ts` and `downloads.ts` (`app-catalog` skill), `appList.ts` (each application once, with its next step), `appUpdate.ts` and `diagnostics.ts` (`docs/updates.md`) |
-| `src/protocol/` | Wire formats and parsers; changes shared with the car: `bridge-change` skill |
+| `src/protocol/` | Wire formats and parsers, including bounded package artwork reads in `packageIcon.ts`; changes shared with the car: `bridge-change` skill |
 | `src/car/` | Running actions on the car; `messages.ts` maps every error class and code to a fixed text |
 | `src/i18n/` | Seven catalogs: `gui-text` skill |
 
@@ -28,12 +28,15 @@ Rules:
 - Effects: the lint rule `react-hooks/set-state-in-effect` refuses a
   synchronous `setState` in an effect: start the state from a `useState`
   initializer and set it only in promise callbacks.
-- Nothing goes to the car on its own, and only four things go online on
-  their own: the app's own update and the catalog when the app opens (no
+- Nothing goes to the car on its own. Automatic online traffic covers
+  the app's own update and catalog at app open, associated artwork (no
   switch), analytics, and scrubbed car crash reports (both on until turned off
   in More). User-visible texts say "updates" and "analytics",
   never Expo. Anything new the app sends goes in the privacy page and
   `store/listing.md` first (`AGENTS.md`).
+- App artwork comes from packages, the catalog, or an explicit car inventory
+  refresh (app-catalog). Rendering may use the cache and fetch catalog artwork;
+  it never opens a car connection. Only the Manager mark remains bundled.
 - A setting is a line of `preferences.ts` (validated when read, a default not
   written) and a row in `MoreScreen`. Keep them few.
 - An action shows what it is at: set the activity's `stage` (`connect`,

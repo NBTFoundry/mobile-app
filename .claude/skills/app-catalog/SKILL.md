@@ -1,14 +1,14 @@
 ---
 name: app-catalog
-description: The online application catalog and the phone's Apps tab (what can be got and updated) - list or withdraw an application, change the catalog's format on both sides, rebuild and check https://nbtfoundry.github.io (landing page included). Use when an app should appear in or leave the catalog, when the catalog or landing page changes, or when the Apps tab's catalog part misbehaves.
+description: Maintain the online application catalog, landing page and phone app artwork. Use when listing or withdrawing apps, changing catalog fields, resolving release icons or updating the Apps tab's catalog behavior.
 ---
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # The online catalog
 
 | Side | Files |
 | --- | --- |
-| `NBTFoundry/NBTFoundry.github.io` (checkout `../NBTFoundry.github.io`) | `apps.json` (the allowlist), `tools/build_catalog.py` (writes `catalog.json`), `tools/nbt_files.py` (verifies `.nbt`/`.nbtr`), `site/` (landing page; `site/apps.js` renders the app cards from `catalog.json` in the browser), `tools/render_site.py` (copies `site/` and `catalog.json`), `.github/workflows/pages.yml` |
-| Phone (this repository) | `src/store/catalog.ts` (parse, cache, `releaseFor`, `onlineUpdate`), `src/store/download.ts` and `downloads.ts`, `src/store/appList.ts`, `src/screens/AppsScreen.tsx`, `src/ui/appIcons.ts` (the catalog's icons, bundled: `yarn icons` when an application joins), `tests/catalog.test.ts`, `tests/fixtures/catalog.json` |
+| `NBTFoundry/NBTFoundry.github.io` (checkout `../NBTFoundry.github.io`) | `apps.json` (the allowlist), `tools/build_catalog.py` (writes `catalog.json`), `tools/nbt_files.py` (verifies packages), `tools/catalog_icons.py` (copies repository PNGs), `site/`, `tools/render_site.py`, `.github/workflows/pages.yml` |
+| Phone (this repository) | `src/store/catalog.ts` (parse, cache, `releaseFor`, `onlineUpdate`), `src/store/appIcons.ts` (artwork validation/cache), `src/protocol/packageIcon.ts` (local package presentation), `src/car/appIcons.ts` (installed car icons), `src/store/appList.ts`, `src/ui/AppIcon.tsx`, `tests/catalog.test.ts`, `tests/appIcons.test.ts` |
 
 The workflow runs on push, when a release run starts it (the manager's
 `update-catalog` action, last job of `release.yml` and `app-release.yml`, with
@@ -22,10 +22,44 @@ The phone downloads only `https://github.com/<repo>/releases/download/…`,
 checks size, SHA-256, app id and sequence, then adds it to the library like
 a picked file; the car verifies the signature.
 
+## App-owned artwork
+
+The source is the app repository's `release/icon.png`, with its editable artwork
+and licence alongside (port-package). The Manager mark is the phone's only
+bundled app artwork; the other apps use supplied PNGs or a letter fallback.
+An app-only icon update ships with that app and a catalog rebuild.
+
+- **Catalog:** `iconSource: "release/icon.png"` in the website's `apps.json`.
+  Fetch it directly from the app's release tag. The builder writes a
+  content-addressed PNG and `icon`/`iconSha256` on the release and app records;
+  rendering copies those files into `icons/`. Keep the lookup independent of
+  `.nbt` extraction, and prefer per-release artwork on the phone.
+- **Community:** keep `repo: "NBTFoundry/community-apps"`. Resolve
+  `apps/<id>.json` at `<id>-vX.Y.Z`, check its version matches, then read the PNG
+  from its author repository and pinned commit. `iconSource` belongs to the
+  website allowlist, not the community submission JSON. Author instructions:
+  [community app icon guide](https://github.com/NBTFoundry/community-apps/blob/main/docs/app-icons.md).
+- **Phone cache:** catalog artwork is restricted to the catalog origin and
+  checked against its full SHA-256. `src/store/appIcons.ts` bounds and validates
+  the PNG. Installed artwork is keyed by car/app/sequence and fetched during an
+  explicit inventory refresh through `/v1/apps/icon`; rendering never connects
+  to the car. Preserve old-Manager unsupported-route and missing-icon fallback.
+- **Local packages:** use the bounded native `CarLink.readRange` and streaming
+  parser in `packageIcon.ts`. Check the Zstd window bound before allocation and
+  read only the reserved presentation entries within the scan limit; keep game
+  data out of preview decoding. Native reader changes require a store build
+  (phone-build).
+
+Check missing, malformed, oversized and stale-version artwork with
+`tests/appIcons.test.ts`; repository lookup changes also run the website's
+`tests/test_catalog_icons.py`. On publication, compare the released source PNG,
+catalog digest and served PNG; older releases may retain fallback artwork.
+
 ## Tasks
 
 - **List an app:** add it to `apps.json` (fields: that repository's README),
-  commit, push. It shows "Coming soon" until its first release.
+  including `iconSource` when it has app-owned artwork, commit, push. It shows
+  "Coming soon" until its first release.
 - **Withdraw a version:** its version in the app's `withdrawn`.
 - **Rebuild now** (a release edited by hand, a release run whose `catalog`
   job warned or failed): `gh workflow run pages -R NBTFoundry/NBTFoundry.github.io`,
@@ -33,7 +67,8 @@ a picked file; the car verifies the signature.
   shows as a `::warning::` in the run's Catalog step.
 - **Locally:** `python3 -I -m unittest discover -s tests`, then
   `GITHUB_TOKEN=$(gh auth token) python3 -I tools/build_catalog.py --keys
-  ../manager/release --output out/catalog.json` and `render_site.py`.
+  ../manager/release --output out/catalog.json` (writes PNGs in `out/icons`), then
+  `python3 -I tools/render_site.py --catalog out/catalog.json --output _site`.
 - **Format change:** both sides in step: the writer, `site/apps.js`, the
   phone's `parseCatalog` (unknown fields are ignored, so adding one is safe;
   removing or retyping one breaks installed phones: bump `schema` and say so),
