@@ -21,7 +21,7 @@ enum RouteGuard {
   static let deskListener = "127.0.0.1"
 
   private static let methods: [String: String] = [
-    "/v1/nonce": "GET", "/v1/apps": "GET", "/v1/status": "GET",
+    "/v1/nonce": "GET", "/v1/apps": "GET", "/v1/apps/icon": "POST", "/v1/status": "GET",
     "/v1/settings/read": "POST", "/v1/settings/set": "POST", "/v1/wake": "POST",
     "/v1/pair": "POST", "/v1/upload": "POST", "/v1/remove": "POST",
     "/v1/logs/app": "POST", "/v1/logs/system": "POST", "/v1/logs/clear": "POST",
@@ -35,7 +35,7 @@ enum RouteGuard {
   /** Routes whose body is a file, sent as `application/octet-stream`; every other body is text. */
   static let fileRoutes: Set<String> = ["/v1/upload", "/v1/files/data"]
   private static let door: Set<String> = ["/v1/nonce", "/v1/apps", "/v1/settings/read", "/v1/settings/set",
-    "/v1/wake", "/v1/logs/app", "/v1/logs/system", "/v1/logs/clear", "/v1/logs/manager", "/v1/autostart",
+    "/v1/apps/icon", "/v1/wake", "/v1/logs/app", "/v1/logs/system", "/v1/logs/clear", "/v1/logs/manager", "/v1/autostart",
     "/v1/manager", "/v1/crashes", "/v1/crashes/read", "/v1/crashes/clear", "/v1/keys", "/v1/companion",
     "/v1/companion/event", "/v1/selftest", "/v1/theme"]
   private static let worker = Set(methods.keys).subtracting(["/v1/wake"])

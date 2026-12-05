@@ -5692,6 +5692,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"fzstd@npm:0.1.1":
+  version: 0.1.1
+  resolution: "fzstd@npm:0.1.1"
+  checksum: 10c0/c4ae25a4b9e7ac58e9716fcb0c4ec19f3e678d90a67a59e97ce361beb27e4aa4b8666b58b4dc2d715e92db4b65b189c978186a5fedba6fccb5ec9765717dd1cd
+  languageName: node
+  linkType: hard
+
 "generator-function@npm:^2.0.0":
   version: 2.0.1
   resolution: "generator-function@npm:2.0.1"
@@ -8021,6 +8028,7 @@ __metadata:
     expo-splash-screen: "npm:58.0.14"
     expo-system-ui: "npm:58.0.7"
     expo-updates: "npm:58.0.23"
+    fzstd: "npm:0.1.1"
     jest: "npm:30.5.2"
     lottie-react-native: "npm:7.5.0"
     react: "npm:19.3.0"

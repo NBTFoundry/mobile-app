@@ -150,3 +150,12 @@ The installer first prepares its signed action package, showing a preparing
 state and a retry action when downloading or verification fails. Once ready,
 the existing Prepare, Method, Connect, Install and Finish steps are shown.
 An accepted cached package works offline.
+
+App icons come from the application's signed package or release catalog. The
+Apps tab prefers the selected car's exact installed version; Downloads uses the
+local package digest. Missing artwork uses a letter. Catalog artwork is cached
+after its digest and PNG bounds are checked. Inventory refresh reads installed
+icons over the authenticated link; rendering an icon never connects to a car.
+Local import reads bounded ranges through CarLink and streams the reserved PNG
+from the asset frame, without extracting game data. All package information on
+the phone remains unverified until the car verifies and approves installation.

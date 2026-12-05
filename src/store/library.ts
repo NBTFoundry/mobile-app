@@ -2,6 +2,7 @@
 /** Package files copied into the app's storage, indexed by their manifest. Shared by all cars. */
 import { Directory, File, Paths } from 'expo-file-system';
 import { CarLink } from '../../modules/car-link';
+import { extractPackageIcon } from '../protocol/packageIcon';
 import { compareU64, fromHex } from '../protocol/bytes';
 import { HEAD_READ, parsePackageHead, type PackageInfo } from '../protocol/packageHeader';
 import type { CarApp, CarManager } from '../protocol/replies';
@@ -35,8 +36,14 @@ export async function inspectPackage(uri: string): Promise<{ size: number; sha25
     throw new LibraryError('unreadable');
   }
   try {
-    return { size: inspected.size, sha256: inspected.sha256,
-      info: parsePackageHead(fromHex(inspected.head), inspected.size) };
+    const head = fromHex(inspected.head);
+    const info = parsePackageHead(head, inspected.size);
+    if (CarLink.readRange) {
+      const presentation = await extractPackageIcon(head, inspected.size, inspected.sha256,
+        async (offset, length) => fromHex(await CarLink.readRange!(uri, offset, length)));
+      if (presentation?.name) info.displayName = presentation.name;
+    }
+    return { size: inspected.size, sha256: inspected.sha256, info };
   } catch {
     throw new LibraryError('not-a-package');
   }

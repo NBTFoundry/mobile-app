@@ -10,7 +10,7 @@ import java.io.RandomAccessFile
  */
 object CarLog {
   const val TAIL_BYTES = 16 * 1024
-  val ROUTES = setOf("/v1/logs/app", "/v1/logs/system", "/v1/logs/manager", "/v1/crashes/read")
+  val ROUTES = setOf("/v1/logs/app", "/v1/logs/system", "/v1/logs/manager", "/v1/crashes/read", "/v1/apps/icon")
   private val name = Regex("^[a-z0-9][a-z0-9._-]{0,63}$")
 
   /** `<cache>/car-logs/<saveAs>.log`; the name is checked, never a path. */

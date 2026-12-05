@@ -27,6 +27,21 @@ enum LocalFiles {
     ((try? FileManager.default.attributesOfItem(atPath: file.path)[.size]) as? NSNumber)?.int64Value ?? -1
   }
 
+  static func readRange(_ uri: String, offset: Int64, length: Int) throws -> Data {
+    let file = try resolve(uri)
+    let count = size(file)
+    guard offset >= 0, length > 0, length <= 65536, count <= maxFile,
+          offset <= count, Int64(length) <= count - offset else { throw LinkError("file") }
+    do {
+      let input = try FileHandle(forReadingFrom: file)
+      defer { try? input.close() }
+      try input.seek(toOffset: UInt64(offset))
+      let data = try input.read(upToCount: length) ?? Data()
+      guard data.count == length else { throw LinkError("file") }
+      return data
+    } catch { throw LinkError("file") }
+  }
+
   /** Size, SHA-256 and the first bytes, read in one pass. */
   static func inspect(_ uri: String, headSize: Int) throws -> (Int64, String, Data) {
     let file = try resolve(uri)
@@ -62,7 +77,7 @@ enum LocalFiles {
  */
 enum CarLog {
   static let tailBytes = 16 * 1024
-  static let routes: Set<String> = ["/v1/logs/app", "/v1/logs/system", "/v1/logs/manager", "/v1/crashes/read"]
+  static let routes: Set<String> = ["/v1/logs/app", "/v1/logs/system", "/v1/logs/manager", "/v1/crashes/read", "/v1/apps/icon"]
 
   private static func validName(_ s: String) -> Bool {
     let bytes = Array(s.utf8)

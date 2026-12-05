@@ -33,7 +33,7 @@ class CarHttp(private val factory: SocketFactory) {
         socket.tcpNoDelay = true
         val written = write(socket, head, bytes, body as? Body.Upload, progress)
         return try {
-          HttpWire.readResponse(socket.getInputStream(), save)
+          HttpWire.readResponse(socket.getInputStream(), save, if (route == "/v1/apps/icon") 128L * 1024 else HttpWire.SAVED_MAX)
         } catch (e: LinkException) {
           // The car may refuse an upload before reading it; without its reply the write error stands.
           throw if (written != null) written else e

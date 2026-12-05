@@ -79,6 +79,14 @@ class CarLinkModule : Module() {
       LocalFiles.hex(out)
     }
 
+    AsyncFunction("readRange") Coroutine { uri: String, offset: Double, length: Int ->
+      withContext(Dispatchers.IO) {
+        if (!offset.isFinite() || offset != offset.toLong().toDouble()) throw fail(LinkException("file"))
+        try { LocalFiles.hex(files.readRange(uri, offset.toLong(), length)) }
+        catch (e: LinkException) { throw fail(e) }
+      }
+    }
+
     AsyncFunction("inspect") Coroutine { uri: String, headSize: Int ->
       withContext(Dispatchers.IO) {
         try {

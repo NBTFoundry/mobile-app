@@ -131,7 +131,7 @@ enum CarHttp {
       written = e
     }
     do {
-      return try HttpWire.readResponse(socket, save: save)
+      return try HttpWire.readResponse(socket, save: save, savedLimit: route == "/v1/apps/icon" ? 128 * 1024 : HttpWire.savedMax)
     } catch let e as LinkError {
       // The car may refuse an upload before reading it; without its reply the write error stands.
       throw written ?? e

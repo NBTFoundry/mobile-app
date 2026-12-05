@@ -62,7 +62,7 @@ enum HttpWire {
   }
 
   /** With `save`, a 200 reply's body goes to that file and the response carries its size. */
-  static func readResponse(_ input: ByteSource, save: URL? = nil) throws -> CarResponse {
+  static func readResponse(_ input: ByteSource, save: URL? = nil, savedLimit: Int64 = savedMax) throws -> CarResponse {
     var header = Data()
     var tail: UInt32 = 0
     while tail != 0x0d0a0d0a {
@@ -96,7 +96,7 @@ enum HttpWire {
       }
     }
     if let save, status == 200 {
-      guard let length, length <= savedMax else { throw LinkError("bad-reply") }
+      guard let length, length <= savedLimit else { throw LinkError("bad-reply") }
       return CarResponse(status: status, nonce: nonce, body: "", saved: try copy(input, length, save))
     }
     if let length, length > Int64(bodyMax) { throw LinkError("bad-reply") }

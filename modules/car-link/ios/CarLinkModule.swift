@@ -97,6 +97,11 @@ public class CarLinkModule: Module {
       return LocalFiles.hex(out)
     }
 
+    AsyncFunction("readRange") { (uri: String, offset: Double, length: Int) -> String in
+      guard offset.isFinite, offset >= 0, offset <= Double(LocalFiles.maxFile), offset.rounded() == offset else { throw LinkError("file") }
+      return LocalFiles.hex(try LocalFiles.readRange(uri, offset: Int64(offset), length: length))
+    }
+
     AsyncFunction("inspect") { (uri: String, headSize: Int, promise: Promise) in
       DispatchQueue.global(qos: .userInitiated).async {
         do {

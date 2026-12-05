@@ -8,6 +8,7 @@ import { fileFormat } from '../protocol/packageHeader';
 import { managerReads } from '../protocol/replies';
 import type { CarRecord } from './cars';
 import { releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
+import { carIconKey, type AppArtwork } from './appIcons';
 import { appLabel, newestFor, type LibraryEntry } from './library';
 
 /** `get`: download the newer release; `install` and `update`: send the downloaded package to
@@ -16,6 +17,8 @@ export type Step = 'get' | 'install' | 'update' | 'none';
 
 export type AppItem = {
   id: string;
+  artwork?: AppArtwork;
+  iconKey?: string;
   /** The catalog's name, else the application id. */
   name: string;
   entry?: CatalogApp;
@@ -88,7 +91,10 @@ export function appItem(id: string, car: CarRecord | undefined, library: Library
       prerelease: online.prerelease }
     : unread && [offered?.sequence, installed?.sequence, sendable?.info.sequence]
       .every(s => newer(unread.sequence, s)) ? { reason: 'manager', ...unread } : undefined;
-  return { id, entry, installed, onCar, held, online, step, wait, name: entry?.name ?? appLabel(id),
+  const matching = entry?.releases.find(r => r.sequence === installed?.sequence);
+  const artwork = installed ? matching?.artwork : offered?.artwork ?? entry?.artwork;
+  const iconKey = car && installed ? carIconKey(car.id, id, installed.sequence) : held?.sha256;
+  return { id, artwork, iconKey, entry, installed, onCar, held, online, step, wait, name: entry?.name ?? held?.info.displayName ?? appLabel(id),
     target: step === 'get' ? online?.version : step === 'none' ? undefined : sendable?.info.version };
 }
 

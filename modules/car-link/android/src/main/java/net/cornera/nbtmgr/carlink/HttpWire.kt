@@ -50,7 +50,7 @@ object HttpWire {
   }
 
   /** With `save`, a 200 reply's body goes to that file and the response carries its size. */
-  fun readResponse(input: InputStream, save: File? = null): CarResponse {
+  fun readResponse(input: InputStream, save: File? = null, savedMax: Long = SAVED_MAX): CarResponse {
     val header = ByteArrayOutputStream()
     var tail = 0
     while (tail != 0x0d0a0d0a) {
@@ -83,7 +83,7 @@ object HttpWire {
       }
     }
     if (save != null && status == 200) {
-      if (length == null || length > SAVED_MAX) throw LinkException("bad-reply")
+      if (length == null || length > savedMax) throw LinkException("bad-reply")
       return CarResponse(status, nonce, "", copy(input, length, save))
     }
     if (length != null && length > BODY_MAX) throw LinkException("bad-reply")

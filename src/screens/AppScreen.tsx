@@ -66,7 +66,7 @@ export function AppScreen({ state, car, appId, section }: {
 
   return <ScrollView contentContainerStyle={styles.page}>
     <View style={styles.hero}>
-      <AppIcon id={appId} name={item.name} size={60} />
+      <AppIcon id={appId} name={item.name} artwork={item.artwork} localKey={item.iconKey} size={60} />
       <View style={styles.heroText}>
         <Title>{item.name}</Title>
         <Body muted>{!car ? t('app.noCar') : !item.onCar ? t('app.notOnCar', { car: car.name })

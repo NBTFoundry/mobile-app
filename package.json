@@ -1,6 +1,6 @@
 {
   "name": "nbt-manager",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "main": "index.ts",
   "updates": {
@@ -24,7 +24,6 @@
     "play:closed": "npx eas-cli build -p android --profile production --auto-submit-with-profile closed --non-interactive --no-wait",
     "testflight": "npx eas-cli build -p ios --profile production --auto-submit --non-interactive --no-wait",
     "ota": "node scripts/publishUpdate.js",
-    "icons": "node scripts/app-icons.mjs",
     "lottie": "node scripts/make-lottie.mjs",
     "eas-build-post-install": "eas/build-core.sh"
   },
@@ -42,6 +41,7 @@
     "expo-splash-screen": "58.0.14",
     "expo-system-ui": "58.0.7",
     "expo-updates": "58.0.23",
+    "fzstd": "0.1.1",
     "lottie-react-native": "7.5.0",
     "react": "19.3.0",
     "react-native": "0.88.1",

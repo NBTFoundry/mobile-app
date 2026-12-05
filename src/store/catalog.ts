@@ -8,6 +8,7 @@ import { parseInstallerCores, type InstallerCore } from '../installer/core/catal
 import { File, Paths } from 'expo-file-system';
 import { compareU64, isHex, isU64 } from '../protocol/bytes';
 import { parsePropertyLine, type PackageProperty } from '../protocol/packageHeader';
+import { parseArtwork, type AppArtwork } from './appIcons';
 import type { CarApp } from '../protocol/replies';
 
 export const CATALOG_URL = 'https://nbtfoundry.github.io/catalog.json';
@@ -22,7 +23,7 @@ export type CatalogFile = { name: string; url: string; size: number; sha256: str
   /** What reading it takes: `NBTMGR<n>` (a package) or `NBTRLS<n>` (a manager release); absent from
    * catalogs before it. */
   format?: string };
-export type CatalogRelease = { version: string; sequence: string; prerelease: boolean; date?: number;
+export type CatalogRelease = { artwork?: AppArtwork; version: string; sequence: string; prerelease: boolean; date?: number;
   page?: string; compat: string; bridge?: string; properties: PackageProperty[]; text: string[];
   /** The package's capabilities (`bridge-uses`, then `bridge-optional`); absent from NBT Manager's
    * releases and from catalogs before them. */
@@ -30,7 +31,7 @@ export type CatalogRelease = { version: string; sequence: string; prerelease: bo
   /** What is new, from the release's page: "### Heading", "- item" or a sentence per line. */
   notes: string[]; files: CatalogFile[] };
 export type CatalogApp = { id: string; name: string; summary: string; repo: string; license: string;
-  category: string; releases: CatalogRelease[] };
+  category: string; artwork?: AppArtwork; releases: CatalogRelease[] };
 /** This app's newest build on Google Play: its version, version code and runtime (its native side). */
 export type CatalogPhone = { version: string; build: number; runtime: string };
 /** A newer Play build the catalog saw first at `seen` (ms) and holds back while it may be in review. */
@@ -132,6 +133,7 @@ function parseRelease(raw: unknown, repo: string, app: string): CatalogRelease {
   if (files.length !== 1) bad();
   const page = optional(r.page, v => text(v, 300));
   return {
+    artwork: parseArtwork(r.icon, r.iconSha256),
     version, sequence, prerelease: r.prerelease as boolean, files,
     date: optional(r.date, time),
     page: page?.startsWith(`https://github.com/${repo}/`) ? page : undefined,
@@ -160,7 +162,7 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
       const repo = text(a.repo, 140);
       if (!ID.test(id) || !REPO.test(repo) || seen.has(id)) bad();
       const releases = list(a.releases, RELEASES_MAX).map(r => parseRelease(r, repo, id));
-      apps.push({ id, repo, releases, name: text(a.name, 40), summary: text(a.summary, 160),
+      apps.push({ id, repo, releases, artwork: parseArtwork(a.icon, a.iconSha256), name: text(a.name, 40), summary: text(a.summary, 160),
         license: text(a.license, 80), category: text(a.category, 20) });
       seen.add(id);
     } catch (error) {

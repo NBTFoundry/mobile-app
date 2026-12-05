@@ -294,3 +294,8 @@ See [legal/README.md](legal/README.md) for third-party license notices.
 
 The installer command flow and coding data are downloaded separately from the
 native transport: [downloaded installer actions](docs/installer-core.md).
+
+App-owned artwork is cached in `src/store/appIcons.ts`; `src/protocol/packageIcon.ts`
+reads local packages through bounded native file ranges. Native CarLink changes
+require a store build. Older native builds retain the letter fallback for local
+packages until updated.

@@ -39,7 +39,7 @@ export function DownloadsScreen({ state }: { state: AppState }) {
   };
   if (!state.libraryReady) return <View style={styles.page}><Title>{t('library.title')}</Title><Busy text={t('library.reading')} /></View>;
   const entry = state.library.find(item => item.sha256 === selected);
-  const name = (app: string) => state.catalog?.apps.find(a => a.id === app)?.name ?? appLabel(app);
+  const name = (app: string) => state.catalog?.apps.find(a => a.id === app)?.name ?? state.library.find(e => e.info.app === app)?.info.displayName ?? appLabel(app);
   return <ScrollView contentContainerStyle={styles.page}>
     <View style={styles.header}>
       <Title>{t('library.title')}</Title>
@@ -47,7 +47,7 @@ export function DownloadsScreen({ state }: { state: AppState }) {
     </View>
     <Body muted>{t('library.intro')}</Body>
     {state.library.length ? <View>{state.library.map(item => (
-      <Row key={item.sha256} icon={<AppIcon id={item.info.app} name={name(item.info.app)} />} title={name(item.info.app)}
+      <Row key={item.sha256} icon={<AppIcon id={item.info.app} localKey={item.sha256} name={name(item.info.app)} />} title={name(item.info.app)}
         detail={`${item.info.version} · ${formatSize(item.size)}`}
         onPress={() => setSelected(item.sha256)} />
     ))}</View> : <Panel>

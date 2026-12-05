@@ -14,7 +14,7 @@ object RouteGuard {
   const val DESK_LISTENER = "127.0.0.1"
 
   private val methods = mapOf(
-    "/v1/nonce" to "GET", "/v1/apps" to "GET", "/v1/status" to "GET",
+    "/v1/nonce" to "GET", "/v1/apps" to "GET", "/v1/apps/icon" to "POST", "/v1/status" to "GET",
     "/v1/settings/read" to "POST", "/v1/settings/set" to "POST", "/v1/wake" to "POST",
     "/v1/pair" to "POST", "/v1/upload" to "POST", "/v1/remove" to "POST",
     "/v1/logs/app" to "POST", "/v1/logs/system" to "POST", "/v1/logs/clear" to "POST",

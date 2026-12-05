@@ -22,6 +22,19 @@ class LocalFiles(private val roots: List<File>) {
     return file
   }
 
+  /** Bounded native reads for presentation extraction; never accepts arbitrary paths. */
+  fun readRange(uri: String, offset: Long, length: Int): ByteArray {
+    val file = resolve(uri)
+    if (offset < 0 || length < 1 || length > 65536 || file.length() > MAX_FILE ||
+        offset > file.length() || length.toLong() > file.length() - offset) throw LinkException("file")
+    return try {
+      java.io.RandomAccessFile(file, "r").use { input ->
+        input.seek(offset)
+        ByteArray(length).also { input.readFully(it) }
+      }
+    } catch (e: IOException) { throw LinkException("file") }
+  }
+
   /** Size, SHA-256 and the first bytes, read in one pass. */
   fun inspect(uri: String, headSize: Int): Triple<Long, String, ByteArray> {
     val file = resolve(uri)

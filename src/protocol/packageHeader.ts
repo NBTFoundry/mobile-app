@@ -15,6 +15,8 @@ export const PAYLOAD_MAX = 64 * 1024 * 1024;
 export const HEAD_READ = 4096;
 
 export type PackageInfo = {
+  /** Optional package-owned presentation; unverified on the phone. */
+  displayName?: string;
   app: string;
   version: string;
   sequence: string;

@@ -95,7 +95,7 @@ export function AppsScreen({ state }: { state: AppState }) {
     const download = downloads[item.id];
     const busy = isDownloading(download);
     return (
-      <Row key={item.id} icon={<AppIcon id={item.id} name={item.name} />} title={item.name}
+      <Row key={item.id} icon={<AppIcon id={item.id} name={item.name} artwork={item.artwork} localKey={item.iconKey} />} title={item.name}
         detail={managerDetail(item)} detailLines={1} onPress={() => state.go({ app: item.id })}
         right={busy ? undefined : item.step === 'get' ? <Pill filled onPress={() => act(item)} label={t('apps.get')} />
           : item.held && installerAvailable ? <Pill onPress={() => state.go({ tab: 'car', page: 'installer' })} label={t('app.tagInstall')} />
@@ -105,7 +105,7 @@ export function AppsScreen({ state }: { state: AppState }) {
     );
   };
   const dimmedRow = (item: AppItem) => (
-    <Row key={item.id} dimmed icon={<AppIcon id={item.id} name={item.name} />} title={item.name}
+    <Row key={item.id} dimmed icon={<AppIcon id={item.id} name={item.name} artwork={item.artwork} localKey={item.iconKey} />} title={item.name}
       detail={detailOf(item, downloads[item.id])} detailLines={1} onPress={() => setSetupPrompt(true)}
       right={<Pill dim label={t(item.held && !item.online ? 'app.tagInstall' : 'apps.get')}
         onPress={() => setSetupPrompt(true)} />} />
@@ -114,7 +114,7 @@ export function AppsScreen({ state }: { state: AppState }) {
     const download = downloads[item.id];
     const busy = isDownloading(download);
     return (
-      <Row key={item.id} icon={<AppIcon id={item.id} name={item.name} />} title={item.name} detail={detailOf(item, download)}
+      <Row key={item.id} icon={<AppIcon id={item.id} name={item.name} artwork={item.artwork} localKey={item.iconKey} />} title={item.name} detail={detailOf(item, download)}
         detailLines={1} onPress={() => state.go({ app: item.id })}
         right={busy ? undefined : item.wait ? <Pill dim onPress={() => setWaiting(item)}
           label={t(item.onCar ? 'app.tagUpdate' : 'apps.get')} />
