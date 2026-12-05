@@ -6,18 +6,16 @@ import { isHostPort } from '../protocol/signing';
 import type { Protection } from '../../modules/device-key';
 import { CarLink } from '../../modules/car-link';
 
-export type CarRecord = {
+export type WifiConnection = { connection?: 'wifi'; ssid: string; passphrase: string;
+  bssid: string; address: string; desk?: string; usbId?: never };
+export type UsbConnection = { connection: 'usb'; usbId: string; ssid?: never; passphrase?: never;
+  bssid?: never; address?: never; desk?: never };
+export type CarRecord = (WifiConnection | UsbConnection) & {
   id: string;
   name: string;
-  /** Empty for a desk car reached through the workstation in a debug build. */
-  ssid: string;
-  passphrase: string;
-  bssid: string;
-  address: string;
   keyAlias: string;
   keyId: string;
   protection: Protection;
-  desk?: string;
   apps?: CarApp[];
   appsSeenAt?: number;
   /** Read with the apps; null: its manager predates `GET /v1/manager` (reads releases up to NBTRLS2). */
@@ -68,12 +66,21 @@ export function checkRecord(raw: unknown): CarRecord | undefined {
   const id = str(r.id, 16), name = str(r.name, 40), ssid = str(r.ssid, 32), passphrase = str(r.passphrase, 63);
   const bssid = str(r.bssid, 17), address = str(r.address, 21), keyAlias = str(r.keyAlias, 20), keyId = str(r.keyId, 64);
   const protection = r.protection;
-  if (!id || !ID.test(id) || !name || ssid === undefined || passphrase === undefined || !bssid || !address
-    || !isHostPort(address) || keyAlias !== `car-${id}` || !keyId || !/^[0-9a-f]{64}$/.test(keyId)
+  if (!id || !ID.test(id) || !name || keyAlias !== `car-${id}` || !keyId || !/^[0-9a-f]{64}$/.test(keyId)
     || (protection !== 'strongbox' && protection !== 'tee' && protection !== 'software')) return undefined;
-  const record: CarRecord = { id, name, ssid, passphrase, bssid, address, keyAlias, keyId, protection };
-  const desk = str(r.desk, 15);
-  if (desk) record.desk = desk;
+  const common: Pick<CarRecord, 'id' | 'name' | 'keyAlias' | 'keyId' | 'protection'> = { id, name, keyAlias, keyId, protection };
+  let record: CarRecord;
+  if (r.connection === 'usb') {
+    if (typeof r.usbId !== 'string' || !/^[0-9a-f]{32}$/.test(r.usbId)
+      || ['ssid', 'passphrase', 'bssid', 'address', 'desk'].some(k => r[k] !== undefined)) return undefined;
+    record = { ...common, connection: 'usb', usbId: r.usbId };
+  } else {
+    if (r.connection !== undefined && r.connection !== 'wifi' || ssid === undefined || passphrase === undefined
+      || !bssid || !address || !isHostPort(address) || r.usbId !== undefined) return undefined;
+    record = { ...common, connection: 'wifi', ssid, passphrase, bssid, address };
+    const desk = str(r.desk, 15);
+    if (desk) record.desk = desk;
+  }
   if (Array.isArray(r.apps) && r.apps.length <= 16 && typeof r.appsSeenAt === 'number') {
     try {
       const apps = r.apps as CarApp[];

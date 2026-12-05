@@ -3,6 +3,20 @@ import type { Messages } from './index';
 
 /** Deutsch. */
 export const de: Messages = {
+  'usb.choose': 'Verbindung wie unter App Manager → Einstellungen → Kopplung → Telefon hinzufügen wählen.',
+  'usb.pair': 'Über USB koppeln',
+  'usb.wifi': 'Wi-Fi',
+  'usb.method': 'Verbindung: USB',
+  'usb.car': 'USB-Fahrzeug',
+  'usb.connect': 'USB-Kabel anschließen und App Manager im Fahrzeug öffnen.',
+  'usb.unlock': 'Zum Fortfahren das Telefon entsperren.',
+  'usb.howTo': 'Im Fahrzeug Telefon hinzufügen → USB wählen, Datenkabel anschließen, Telefon entsperren und USB erlauben.',
+  'usb.confirm': 'Zum Koppeln auf dem Fahrzeugdisplay Ja wählen.',
+  'usb.unavailable': 'USB benötigt ein Android-Telefon mit kompatibler App-Version.',
+  'usb.lost': 'USB getrennt. Kabel neu verbinden, Telefon entsperren und vor erneutem Versuch das Fahrzeug aktualisieren.',
+  'usb.permission': 'USB-Zugriff auf dem Telefon erlauben und erneut versuchen.',
+  'usb.busy': 'USB belegt. Kabelgebundenes Android Auto oder andere Zubehör-App beenden und neu verbinden.',
+  'usb.wrongCar': 'Das Kabel ist mit einem anderen Fahrzeug verbunden. Dieses wählen oder mit dem gespeicherten Fahrzeug verbinden.',
   'legal.risk': "Dies kann Ihr Infotainment-Steuergerät unbrauchbar machen. Eine Reparatur oder ein Austausch kann auf Ihre Kosten erforderlich sein. Bereitstellung OHNE GEWÄHR; Nutzung auf eigenes Risiko, soweit gesetzlich zulässig. Vollständiger Hinweis unter Lizenzen.",
   'legal.licenses': 'Lizenzen',
   'legal.all': 'Alle Komponenten',

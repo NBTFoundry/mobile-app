@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { CarLink } from '../../modules/car-link';
 import { t } from '../i18n';
 
-export type Connection = { state: 'none' | 'joining' | 'connected'; ssid?: string; carId?: string; problem?: string };
+export type Connection = { state: 'none' | 'joining' | 'connected'; ssid?: string; carId?: string; problem?: string; method?: 'usb' | 'wifi' };
 export type HttpActivity = { active: boolean; carId?: string };
 
 const HTTP_GRACE_MS = 250;
@@ -108,6 +108,7 @@ export function subscribeConnection(listener: (connection: Connection) => void):
 
 // Android may drop the network without the app asking: say so.
 CarLink.addListener?.('onNetwork', event => {
+  if (current.method === 'usb') return;
   if (event.state === 'connected') {
     if (current.ssid) setConnection({ state: 'connected', ssid: current.ssid, carId: current.carId });
   } else if (current.state !== 'joining') {

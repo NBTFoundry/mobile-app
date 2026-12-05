@@ -5,6 +5,20 @@
  * Names stay as they are: NBT Manager, App Manager, iDrive, SSH, Wi-Fi.
  */
 export const en = {
+  'usb.choose': 'Choose the connection selected in App Manager → Settings → Pairing → Add Phone.',
+  'usb.pair': 'Pair via USB',
+  'usb.wifi': 'Wi-Fi',
+  'usb.method': 'Connection: USB',
+  'usb.car': 'USB car',
+  'usb.connect': 'Plug in the USB cable and open App Manager on the car.',
+  'usb.unlock': 'Unlock your phone to continue.',
+  'usb.howTo': 'On the car choose Add Phone → USB, plug in a data cable, unlock this phone and allow USB access.',
+  'usb.confirm': 'Confirm Yes on the car to pair this phone.',
+  'usb.unavailable': 'USB needs an Android phone with a compatible app build.',
+  'usb.lost': 'USB disconnected. Reconnect the cable, unlock your phone, then refresh the car before retrying an action.',
+  'usb.permission': 'Allow USB access on your phone, then try again.',
+  'usb.busy': 'USB is in use. Stop wired Android Auto or the other accessory app, then reconnect.',
+  'usb.wrongCar': 'This cable is connected to a different car. Select that car or reconnect to the saved car.',
   'legal.risk': "This can brick your head unit. Recovery may require professional service or replacement at your expense. Provided AS IS; use at your own risk, subject to applicable law. See Licenses for the full disclaimer.",
   'legal.licenses': 'Licenses',
   'legal.all': 'All components',

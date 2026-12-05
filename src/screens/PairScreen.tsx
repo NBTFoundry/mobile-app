@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppState } from '../App';
 import { pairCar, stopFollowing } from '../car/operations';
+import { pairUsbCar, usbAvailable } from '../car/usbPairing';
 import { parseWifiCode, type WifiCode } from '../protocol/wifiCode';
 import { useActivities } from '../store/activity';
 import { Body, Busy, Button, Panel, Title, useColors, useStyles } from '../ui/kit';
@@ -13,6 +14,32 @@ import { Lottie } from '../ui/Lottie';
 import { t } from '../i18n';
 
 export function PairScreen({ state, code }: { state: AppState; code?: WifiCode }) {
+  const styles = useStyles(makeStyles);
+  const [method, setMethod] = useState<'usb' | 'wifi' | undefined>(code ? 'wifi' : undefined);
+  const [activityId, setActivityId] = useState<number>();
+  const activity = useActivities().find(a => a.id === activityId);
+  if (method === 'wifi') return <WifiPairScreen state={state} code={code} />;
+  if (method === 'usb') return <ScrollView contentContainerStyle={styles.page}>
+    <Title>{t('pair.title')}</Title>
+    <Body>{t('usb.howTo')}</Body>
+    {activity?.phase === 'running' ? <Busy text={activity.detail} /> : <Body>{activity?.detail}</Body>}
+    {activity?.phase === 'running'
+      ? <Button label={t('pair.stopWaiting')} kind="plain" onPress={() => { stopFollowing(activity.id); }} />
+      : <Button label={t('common.back')} onPress={() => { setMethod(undefined); setActivityId(undefined); }} />}
+    {activity?.phase === 'done' ? <Button label={t('pair.showApps')} onPress={() => state.go({ tab: 'apps' })} /> : null}
+  </ScrollView>;
+  return <ScrollView contentContainerStyle={styles.page}>
+    <Title>{t('common.pairCar')}</Title>
+    <Body>{t('usb.choose')}</Body>
+    {usbAvailable() ? <Button label={t('usb.pair')} onPress={() => {
+      setMethod('usb');
+      void pairUsbCar(setActivityId).then(car => state.reloadCars(car?.id));
+    }} /> : null}
+    <Button label={t('usb.wifi')} onPress={() => setMethod('wifi')} />
+  </ScrollView>;
+}
+
+function WifiPairScreen({ state, code }: { state: AppState; code?: WifiCode }) {
   const styles = useStyles(makeStyles);
   const [permission, requestPermission] = useCameraPermissions();
   const [activityId, setActivityId] = useState<number>();

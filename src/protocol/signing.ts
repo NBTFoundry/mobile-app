@@ -30,14 +30,17 @@ export function isHostPort(text: string): boolean {
     && port > 0 && port <= 65535;
 }
 
+export const isUsbTarget = (text: string): boolean => /^usb:[0-9a-f]{32}:worker$/.test(text);
+export const requestDomain = (target: string): string => isUsbTarget(target) ? 'NBT-REQ-USB-1' : 'NBT-REQ-1';
+
 export function canonicalText(method: Method, route: Route, host: string, nonce: string,
   bodyLength: number, bodySha256: string): string {
-  if (method !== methodFor(route) || !isHostPort(host) || !isHex(nonce, 32)
+  if (method !== methodFor(route) || (!isHostPort(host) && !isUsbTarget(host)) || !isHex(nonce, 32)
     || !Number.isSafeInteger(bodyLength) || bodyLength < 0 || !isHex(bodySha256, 32)
     || (method === 'GET' && bodyLength !== 0)) {
     throw new ProtocolError('bad-request');
   }
-  return `NBT-REQ-1\n${method}\n${route}\n${host}\n${nonce}\n${bodyLength}\n${bodySha256}\n`;
+  return `${requestDomain(host)}\n${method}\n${route}\n${host}\n${nonce}\n${bodyLength}\n${bodySha256}\n`;
 }
 
 export function bodyDigest(body: Uint8Array): string {

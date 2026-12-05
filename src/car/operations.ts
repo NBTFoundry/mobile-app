@@ -1,162 +1,34 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Every phone action: join the car's Wi-Fi (or reuse it), act, record the outcome. */
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { changeAutostart, changeSetting, installPackage, listApps, pairPhone, readAutostart, readManager, readTheme,
   readSettings, realWait, removeApp, type Cancel, type Follow } from '../protocol/actions';
 import { compareU64, ProtocolError } from '../protocol/bytes';
 import { fileFormat } from '../protocol/packageHeader';
-import { atCarIp, listenerHosts, pairHosts, reachManager } from '../protocol/opening';
+import { pairHosts, reachManager } from '../protocol/opening';
 import { managerReads, type Autostart, type Setting, type Status } from '../protocol/replies';
 import { CarError, CarSession, LinkError } from '../protocol/session';
-import { cleanPhoneName, keyId } from '../protocol/signing';
+import { keyId } from '../protocol/signing';
 import type { WifiCode } from '../protocol/wifiCode';
 import { startActivity, updateActivity, type ActivityPhase } from '../store/activity';
 import { forgetCar, loadCars, newCarId, saveCar, rememberApps, type CarRecord } from '../store/cars';
 import { appLabel, packageFile, type LibraryEntry } from '../store/library';
 import { t, tn } from '../i18n';
-import { setActiveRequestCar, setConnection } from './connection';
 import { readAppIcons } from './appIcons';
 import { detectNewCrashes } from './crashes';
 import { describeError, describeManagerAccepted, describeOpening, describeStatus, managerRestarts } from './messages';
-import { createKey, deviceSigner, linkCode, nativeLink, removeKey } from './nativeLink';
+import { createKey, deviceSigner, nativeLink, removeKey } from './nativeLink';
 import { busy, serialized } from './queue';
-import { IDLE_RELEASE_MS, releaseDelay } from './networkHold';
+import { phoneName } from './phoneName';
+import { onCarNetwork, interruptJoin, sessions, currentCarIp } from './transport';
+export { onCarNetwork, connectCar, releaseCarNetwork } from './transport';
 
-const KEEP_AWAKE = 'nbt-car-action';
 const cancels = new Map<number, Cancel>();
 
 /** Stops following an action on the phone; the car keeps its own state. */
 export function stopFollowing(activityId: number): void {
   const cancel = cancels.get(activityId);
-  if (cancel) cancel.cancelled = true;
-}
-
-/** Android asks here; another system asks by itself when the Wi-Fi is joined. */
-async function wifiPermission(): Promise<void> {
-  if (Platform.OS !== 'android') return;
-  const permission = Number(Platform.Version) >= 33
-    ? 'android.permission.NEARBY_WIFI_DEVICES' as const
-    : PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
-  if (await PermissionsAndroid.request(permission) !== PermissionsAndroid.RESULTS.GRANTED) {
-    throw new LinkError('permission');
-  }
-}
-
-type Network = Pick<CarRecord, 'ssid' | 'passphrase' | 'desk'> & { id?: string };
-
-/** The car's address on the network the last join gave ('' unknown): requests go there. */
-let carIp = '';
-
-/** When the app last let go of the car's network (ms since epoch). */
-let releasedAt = 0;
-/** Seen in the car (dev45): a join right after pairing released the network got no
- * network for 60 s, the same join a minute later worked. Rejoins wait this long. */
-const REJOIN_PAUSE_MS = 3000;
-let running = 0;
-let releaseRequested = false;
-/** When the app went to the background (ms since epoch), 0 while in the foreground. */
-let backgroundSince = 0;
-/** A join is waiting for Android to bring up a car's network. */
-let joining = false;
-let idleTimer: ReturnType<typeof setTimeout> | undefined;
-
-/** Lets go of the car's network unless an action is using it. */
-export function releaseCarNetwork(): void {
-  if (running) { releaseRequested = true; return; }
-  releaseRequested = false;
-  if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = undefined;
-  CarLink.release();
-  releasedAt = Date.now();
-  carIp = '';
-  setConnection({ state: 'none' });
-}
-
-/** Lets go of the car's network after `ms`, unless an action takes it first. */
-function releaseLater(ms: number): void {
-  if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = ms > 0 ? setTimeout(releaseCarNetwork, ms) : undefined;
-  if (ms <= 0) releaseCarNetwork();
-}
-
-// In the background the network is kept BACKGROUND_RELEASE_MS (networkHold.ts). If Android
-// pauses the app meanwhile, the timer runs late and the release happens when it resumes.
-AppState.addEventListener('change', state => {
-  if (state === 'background') {
-    backgroundSince = Date.now();
-    if (!running) releaseLater(releaseDelay(backgroundSince, backgroundSince));
-  } else if (state === 'active' && backgroundSince) {
-    const away = releaseDelay(backgroundSince, Date.now());
-    backgroundSince = 0;
-    if (!running) releaseLater(away > 0 ? IDLE_RELEASE_MS : 0);
-  }
-});
-
-async function joinCar(car: Network, onRetry: () => void): Promise<void> {
-  setConnection({ state: 'joining', ssid: car.ssid, carId: car.id });
-  const pause = releasedAt + REJOIN_PAUSE_MS - Date.now();
-  if (pause > 0) await realWait(pause);
-  joining = true;
-  try {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        carIp = await CarLink.join(car.ssid, car.passphrase);
-        setConnection({ state: 'connected', ssid: car.ssid, carId: car.id });
-        return;
-      } catch (error) {
-        const code = linkCode(error);
-        if (code !== 'join-failed' || attempt > 0) {
-          const failure = new LinkError(code);
-          setConnection({ state: 'none', ssid: car.ssid, carId: car.id, problem: describeError(failure) });
-          throw failure;
-        }
-        onRetry();
-      }
-    }
-  } finally {
-    joining = false;
-  }
-}
-
-/** Ends a join in progress (it fails with `cancelled`) so that a pairing need not wait for it. */
-function interruptJoin(): void {
-  if (!joining) return;
-  CarLink.release();
-  releasedAt = Date.now();
-}
-
-/** Joins the car's Wi-Fi ahead of an action, so that actions start at once. */
-export function connectCar(car: CarRecord): Promise<void> {
-  if (car.desk) return Promise.resolve();
-  return serialized(turn => (turn.stillWanted() ? onCarNetwork(car, async () => undefined) : Promise.resolve()))
-    .catch(error => setConnection({ state: 'none', ssid: car.ssid, carId: car.id, problem: describeError(error) }));
-}
-
-export async function onCarNetwork<T>(car: Network, run: () => Promise<T>, id?: number): Promise<T> {
-  await activateKeepAwakeAsync(KEEP_AWAKE);
-  running++;
-  if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = undefined;
-  try {
-    CarLink.setDeskIp(car.desk ?? null);
-    if (!car.desk) {
-      await wifiPermission();
-      await joinCar(car, () => {
-        if (id !== undefined) updateActivity(id, { detail: t('common.connecting') });
-      });
-    }
-    if (id !== undefined) updateActivity(id, { detail: t('common.connected') });
-    setActiveRequestCar(car.id);
-    return await run();
-  } finally {
-    running--;
-    if (running === 0) setActiveRequestCar(undefined);
-    deactivateKeepAwake(KEEP_AWAKE);
-    // In the background: what is left of BACKGROUND_RELEASE_MS; otherwise the idle delay.
-    releaseLater(releaseRequested ? 0 : releaseDelay(backgroundSince, Date.now()));
-  }
+  if (cancel) { cancel.cancelled = true; CarLink.closeUsb?.(); }
 }
 
 /**
@@ -202,15 +74,10 @@ const phaseOf = (status: Status): ActivityPhase =>
   ['installed', 'removed', 'paired', 'key-added', 'key-removed'].includes(status.state) ? 'done'
     : status.state === 'failed' ? 'failed' : 'refused';
 
-function sessions(car: CarRecord) {
-  const signer = deviceSigner(car.keyAlias, car.keyId);
-  const hosts = listenerHosts(car.desk ? car.address : atCarIp(car.address, carIp));
-  return { worker: new CarSession(nativeLink, signer, hosts.worker), door: new CarSession(nativeLink, signer, hosts.door) };
-}
-
 /** The worker if App Manager is open, else the door; both serve lists and settings. */
 export async function anyListener(car: CarRecord): Promise<CarSession> {
   const { worker, door } = sessions(car);
+  if (car.connection === 'usb') { await worker.probe(); return worker; }
   try {
     await worker.probe();
     return worker;
@@ -237,8 +104,7 @@ async function remember(car: CarRecord, session: CarSession): Promise<CarRecord>
 /** `desk` is a debug-only workstation `ip` or `ip:port` (worker port; the door is the next one). */
 export function pairCar(wifi: WifiCode, deskTarget?: string, onStarted?: (id: number) => void): Promise<CarRecord | undefined> {
   const [desk, deskPort = '8080'] = deskTarget ? deskTarget.split(':') : [];
-  const name = cleanPhoneName(String((Platform.constants as { Model?: string }).Model
-    ?? (Platform.OS === 'ios' ? 'iPhone' : 'Android phone')));
+  const name = phoneName();
   return act(wifi.ssid, t('pair.title'), t('common.joining'), async (id, cancel) => {
     const carId = newCarId();
     const alias = `car-${carId}`;
@@ -248,7 +114,7 @@ export function pairCar(wifi: WifiCode, deskTarget?: string, onStarted?: (id: nu
       return await onCarNetwork({ ...wifi, desk }, async () => {
         updateActivity(id, { detail: t('op.asking') });
         const signer = deviceSigner(alias, keyId(key.publicKey));
-        const candidates = desk ? [`127.0.0.1:${deskPort}`] : pairHosts(carIp);
+        const candidates = desk ? [`127.0.0.1:${deskPort}`] : pairHosts(currentCarIp());
         let session: CarSession | undefined;
         for (const host of candidates) {
           const s = new CarSession(nativeLink, signer, host);
@@ -271,11 +137,11 @@ export function pairCar(wifi: WifiCode, deskTarget?: string, onStarted?: (id: nu
         });
         if ('state' in result) return { value: undefined, phase: phaseOf(result), detail: describeStatus(result) };
         const { cars } = await loadCars();
-        for (const old of cars.filter(c => c.bssid === result.bssid)) {
+        for (const old of cars.filter(c => c.connection !== 'usb' && c.bssid === result.bssid)) {
           await forgetCar(old.id);
           await removeKey(old.keyAlias);
         }
-        const car: CarRecord = { id: carId, name: desk ? 'Desk car' : wifi.ssid, ssid: wifi.ssid,
+        const car: CarRecord = { connection: 'wifi', id: carId, name: desk ? 'Desk car' : wifi.ssid, ssid: wifi.ssid,
           passphrase: wifi.passphrase, bssid: result.bssid, address: result.address, keyAlias: alias,
           keyId: signer.keyId, protection: key.protection, ...(desk ? { desk } : {}) };
         await saveCar(car, true);
@@ -332,6 +198,7 @@ const MANAGER_RESTART_MS = 8000;
 /** The worker, once App Manager is open on the car: installs, removals and files need it. */
 export function reachWorker(car: CarRecord, id: number, cancel: Cancel): Promise<CarSession> {
   const { worker, door } = sessions(car);
+  if (car.connection === 'usb') return worker.probe().then(() => worker);
   // "Open App Manager on the car" is the driver's to do, like a confirmation.
   return reachManager(worker, door, e => updateActivity(id, { detail: describeOpening(e),
     stage: e.kind === 'by-hand' ? 'confirm' : 'connect' }), cancel, realWait);
@@ -340,6 +207,9 @@ export function reachWorker(car: CarRecord, id: number, cancel: Cancel): Promise
 /** Asks the car to open App Manager, without waiting for the driver to do it; whether it is open. */
 export async function openManager(car: CarRecord): Promise<boolean> {
   const { worker, door } = sessions(car);
+  if (car.connection === 'usb') {
+    try { await worker.probe(); return true; } catch { return false; }
+  }
   try {
     await reachManager(worker, door, () => undefined, { cancelled: false }, realWait, 0);
     return true;

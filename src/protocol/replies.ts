@@ -10,7 +10,7 @@ export type Setting = { key: string; label: string; value: string; choices: stri
 export const STATUS_STATES = ['waiting', 'verified', 'installing', 'installed', 'removed', 'failed',
   'cancelled', 'expired', 'paired', 'key-added', 'key-removed'] as const;
 export type StatusState = (typeof STATUS_STATES)[number];
-export type Status = { state: StatusState; message: string; car?: { bssid: string; address: string } };
+export type Status = { state: StatusState; message: string; usb?: string; car?: { bssid: string; address: string } };
 export const WAKE_STATES = ['opening', 'open', 'busy', 'moving', 'off'] as const;
 export type WakeState = (typeof WAKE_STATES)[number];
 
@@ -77,6 +77,8 @@ export function parseStatus(text: string): Status {
     || !MESSAGE.test(head[2]!)) bad();
   const status: Status = { state, message: head[2]! };
   if (all.length === 2) {
+    const usb = /^USB\t(usb:[0-9a-f]{32}:worker)$/.exec(all[1]!);
+    if (usb) { if (state !== 'paired') bad(); status.usb = usb[1]; return status; }
     const car = all[1]!.split('\t');
     if (state !== 'paired' || car.length !== 3 || car[0] !== 'CAR' || !BSSID.test(car[1]!)
       || !isHostPort(car[2]!)) bad();

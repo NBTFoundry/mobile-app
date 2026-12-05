@@ -6,7 +6,8 @@ import { LinkError, type Link, type LinkRequest, type LinkResponse, type Signer 
 import { beginHttpRequest, endHttpRequest } from './connection';
 
 const LINK_CODES = ['not-allowed', 'no-network', 'refused', 'no-route', 'timeout', 'io', 'closed', 'bad-reply',
-  'bad-request', 'file', 'join-failed', 'permission', 'cancelled', 'stopped'] as const;
+  'bad-request', 'file', 'join-failed', 'permission', 'cancelled', 'stopped', 'usb-cable', 'usb-unavailable', 'usb-lost',
+  'usb-permission', 'usb-unlock', 'usb-busy', 'usb-wrong-car'] as const;
 
 /** Picks the fixed code out of an Expo error; anything unrecognised is `io`. */
 export function linkCode(error: unknown): string {

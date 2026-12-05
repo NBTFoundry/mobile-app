@@ -3,6 +3,20 @@ import type { Messages } from './index';
 
 /** Français. */
 export const fr: Messages = {
+  'usb.choose': 'Choisissez la connexion dans App Manager → Réglages → Jumelage → Ajouter un téléphone.',
+  'usb.pair': 'Jumeler par USB',
+  'usb.wifi': 'Wi-Fi',
+  'usb.method': 'Connexion : USB',
+  'usb.car': 'Voiture USB',
+  'usb.connect': 'Branchez le câble USB et ouvrez App Manager dans la voiture.',
+  'usb.unlock': 'Déverrouillez le téléphone pour continuer.',
+  'usb.howTo': 'Dans la voiture, choisissez Ajouter un téléphone → USB, branchez un câble de données, déverrouillez et autorisez USB.',
+  'usb.confirm': 'Confirmez Oui dans la voiture pour jumeler ce téléphone.',
+  'usb.unavailable': 'USB nécessite un téléphone Android et une version compatible de l’app.',
+  'usb.lost': 'USB déconnecté. Rebranchez, déverrouillez puis actualisez la voiture avant de réessayer.',
+  'usb.permission': 'Autorisez l’accès USB sur le téléphone, puis réessayez.',
+  'usb.busy': 'USB occupé. Arrêtez Android Auto filaire ou l’autre app USB, puis rebranchez.',
+  'usb.wrongCar': 'Le câble est connecté à une autre voiture. Sélectionnez-la ou rebranchez la voiture enregistrée.',
   'legal.risk': "Cela peut rendre votre unité multimédia inutilisable. La récupération peut nécessiter une intervention professionnelle ou un remplacement à vos frais. Fourni EN L’ÉTAT ; utilisation à vos risques, sous réserve du droit applicable. Voir les licences pour la clause complète.",
   'legal.licenses': 'Licences',
   'legal.all': 'Tous les composants',

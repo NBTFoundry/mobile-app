@@ -34,6 +34,7 @@ export function CarDetails({ car, state, onDone }: { car: CarRecord; state: AppS
     } finally { setSaving(false); }
   };
   return <Dialog title={t('cars.manage')} onClose={onDone}>
+    <Body>{t(car.connection === 'usb' ? 'usb.method' : 'usb.wifi')}</Body>
     <Label plain>{t('cars.name')}</Label>
     <TextInput value={name} onChangeText={setName} maxLength={40} style={styles.input}
       placeholderTextColor={colors.muted} accessibilityLabel={t('cars.nameLabel')} autoFocus />

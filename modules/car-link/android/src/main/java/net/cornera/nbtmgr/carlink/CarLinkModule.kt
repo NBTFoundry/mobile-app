@@ -39,6 +39,7 @@ class CarLinkModule : Module() {
   private val network by lazy {
     CarNetwork(context()).also { it.onState = { state -> sendEvent("onNetwork", mapOf("state" to state)) } }
   }
+  private val usb by lazy { UsbAccessoryLink(context()) }
   private val files by lazy { LocalFiles(listOf(context().filesDir, context().cacheDir)) }
 
   private fun context() = appContext.reactContext ?: throw CodedException("ERR_LINK_NO_CONTEXT", "no-context", null)
@@ -56,6 +57,17 @@ class CarLinkModule : Module() {
         throw fail(e)
       }
     }
+
+    Function("usbAvailable") { usb.supported() }
+    AsyncFunction("openUsb") Coroutine { expected: String? ->
+      mutex.withLock { withContext(Dispatchers.IO) {
+        try { usb.open(expected) }
+        catch (e: LinkException) { throw fail(e) }
+        catch (_: Exception) { usb.close(); throw fail(LinkException("usb-lost")) }
+      } }
+    }
+    Function("closeUsb") { usb.close() }
+    OnDestroy { usb.destroy() }
 
     Function("release") {
       network.release()
@@ -116,8 +128,10 @@ class CarLinkModule : Module() {
   }
 
   private fun send(r: LinkRequest): Map<String, Any?> {
-    val target = RouteGuard.check(r.host, r.method, r.route, deskIp)
-    val factory: SocketFactory = if (target.desk) {
+    val cable = UsbWire.TARGET.matches(r.host)
+    val target = if (cable) { RouteGuard.checkUsb(r.host, r.method, r.route); null }
+      else RouteGuard.check(r.host, r.method, r.route, deskIp)
+    val factory: SocketFactory? = if (cable) null else if (target!!.desk) {
       SocketFactory.getDefault()
     } else {
       network.current()?.socketFactory ?: throw LinkException("no-network")
@@ -140,13 +154,15 @@ class CarLinkModule : Module() {
     val saved = r.saveAs?.let { CarLog.file(context().cacheDir, it) }
     val part = saved?.let { java.io.File(it.path + ".part") }
     try {
-      val response = CarHttp(factory).send(target, r.host, r.method, r.route, r.headers, body, part) { sent, total ->
+      val progress: (Long, Long) -> Unit = { sent, total ->
         r.progressId?.let {
           // Closing the connection mid-file: the car discards what it received.
           if (stopped.remove(it)) throw LinkException("stopped")
           sendEvent("onProgress", mapOf("id" to it, "sent" to sent.toDouble(), "total" to total.toDouble()))
         }
       }
+      val response = if (cable) UsbHttp(usb).send(r.host, r.method, r.route, r.headers, body, part, progress)
+        else CarHttp(factory!!).send(target!!, r.host, r.method, r.route, r.headers, body, part, progress)
       if (saved == null || part == null || response.saved == null) {
         return mapOf("status" to response.status, "nonce" to response.nonce, "body" to response.body)
       }

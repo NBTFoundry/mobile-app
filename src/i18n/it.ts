@@ -3,6 +3,20 @@ import type { Messages } from './index';
 
 /** Italiano. */
 export const it: Messages = {
+  'usb.choose': 'Scegli la connessione selezionata in App Manager → Impostazioni → Abbinamento → Aggiungi telefono.',
+  'usb.pair': 'Abbina via USB',
+  'usb.wifi': 'Wi-Fi',
+  'usb.method': 'Connessione: USB',
+  'usb.car': 'Auto USB',
+  'usb.connect': 'Collega il cavo USB e apri App Manager in auto.',
+  'usb.unlock': 'Sblocca il telefono per continuare.',
+  'usb.howTo': 'In auto scegli Aggiungi telefono → USB, collega un cavo dati, sblocca il telefono e consenti USB.',
+  'usb.confirm': 'Conferma Sì in auto per abbinare il telefono.',
+  'usb.unavailable': 'USB richiede un telefono Android con una versione compatibile dell’app.',
+  'usb.lost': 'USB scollegato. Ricollega, sblocca il telefono e aggiorna l’auto prima di riprovare.',
+  'usb.permission': 'Consenti l’accesso USB sul telefono e riprova.',
+  'usb.busy': 'USB occupato. Ferma Android Auto via cavo o l’altra app accessorio, poi ricollega.',
+  'usb.wrongCar': 'Il cavo è collegato a un’altra auto. Selezionala o ricollega l’auto salvata.',
   'legal.risk': "Questo può rendere inutilizzabile la tua unità multimediale. Il ripristino può richiedere assistenza o sostituzione a tue spese. Fornito COSÌ COM’È; uso a tuo rischio nei limiti di legge. Avvertenza completa in Licenze.",
   'legal.licenses': 'Licenze',
   'legal.all': 'Tutti i componenti',

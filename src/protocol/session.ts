@@ -2,7 +2,7 @@
 /** A signed-request session with one car listener. Requests are serialized: nonces are single use. */
 import { ProtocolError, isHex, utf8 } from './bytes';
 import { errorCode, MAX_REPLY } from './replies';
-import { EMPTY_SHA256, bodyDigest, canonicalText, isHostPort, methodFor, type Method, type Route } from './signing';
+import { EMPTY_SHA256, bodyDigest, canonicalText, isHostPort, isUsbTarget, requestDomain, methodFor, type Method, type Route } from './signing';
 
 export type LinkBody =
   | { kind: 'text'; text: string }
@@ -89,7 +89,7 @@ export class CarSession {
   usedNonce?: string;
 
   constructor(private readonly link: Link, private readonly signer: Signer, readonly host: string) {
-    if (!isHostPort(host)) throw new ProtocolError('bad-host');
+    if (!isHostPort(host) && !isUsbTarget(host)) throw new ProtocolError('bad-host');
   }
 
   /** Runs one request after the previous one has finished. */
@@ -128,7 +128,7 @@ export class CarSession {
 
   private async fetchNonce(): Promise<string> {
     const response = await this.link.request({ host: this.host, method: 'GET', route: '/v1/nonce', headers: {} });
-    if (response.status !== 200 || response.body !== 'NBT-REQ-1\n' || !response.nonce) {
+    if (response.status !== 200 || response.body !== `${requestDomain(this.host)}\n` || !response.nonce) {
       throw response.status === 200 ? new ProtocolError('bad-reply') : new CarError(response.status, errorCode(response.body));
     }
     return response.nonce;

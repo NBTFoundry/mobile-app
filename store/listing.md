@@ -15,11 +15,11 @@ Apps for BMW, MINI and Supra iDrive 6 screens, installed from your phone.
 
 **Full description:**
 
-NBT Manager puts new apps on the iDrive 6 screen of a BMW, a MINI or a Toyota GR Supra: Android Auto, live engine gauges, classic games and emulators. This app is the phone side. It installs, updates and manages them over the car's Wi-Fi.
+NBT Manager puts new apps on the iDrive 6 screen of a BMW, a MINI or a Toyota GR Supra: Android Auto, live engine gauges, classic games and emulators. This app is the phone side. It installs, updates and manages them over the car's Wi-Fi or, on compatible Android phones and head units, USB.
 
-• Pair once, with a code shown on the car's screen.
+• Pair once: choose USB with a Yes/No prompt on the car, or Wi-Fi with its pairing code.
 • One list of apps: what your car runs, what has an update, and what you can add from the NBTFoundry catalog. Or add a package file yourself.
-• Install, update and remove them over the car's Wi-Fi. The car checks every package's signature and you confirm each install on iDrive. A bad update rolls back by itself.
+• Install, update and remove them using each car's saved USB or Wi-Fi connection. The car checks every package's signature and you confirm each install on iDrive. A bad update rolls back by itself.
 • Change an application's settings while it runs, send it files such as games you own, read logs and crash reports.
 • Your car's look: the app takes the BMW, MINI or Supra theme of the car you select, in light or dark, or the one you choose.
 • First install: put NBT Manager on a car over a Wi-Fi ENET adapter, or the ENET cable on a USB Ethernet adapter.

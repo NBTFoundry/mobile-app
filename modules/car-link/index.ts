@@ -22,6 +22,9 @@ type CarLinkNative = {
    * network's link, '' when Android does not tell. */
   join(ssid: string, passphrase: string): Promise<string>;
   release(): void;
+  usbAvailable?(): boolean;
+  openUsb?(target: string | null): Promise<string>;
+  closeUsb?(): void;
   setDeskIp(ip: string | null): void;
   randomHex(bytes: number): string;
   /** The app as installed (an update between store builds leaves both as they were). */

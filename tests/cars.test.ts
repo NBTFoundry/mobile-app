@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { forgetCar, loadCars, rememberApps, rememberHealth, renameCar, saveCar, type CarRecord } from '../src/store/cars';
+import { checkRecord, forgetCar, loadCars, rememberApps, rememberHealth, renameCar, saveCar, type CarRecord } from '../src/store/cars';
 /** Delayed car reads must preserve edits and respect a forgotten pairing. */
 const storage = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({
@@ -76,4 +76,19 @@ it('keeps what was read of the car’s health, part by part, and drops a part it
   expect((await loadCars()).cars[0]!.health).toEqual({ crashes: { count: 2, seenAt: 5 } });
   storage.set(`car.${car.id}`, JSON.stringify({ ...car, health: { crashes: { count: -1, seenAt: 5 } } }));
   expect((await loadCars()).cars[0]!.health).toBeUndefined();
+});
+
+it('persists USB per car alongside legacy Wi-Fi without inventing network fields', async () => {
+  const usb: CarRecord = { connection: 'usb', usbId: 'ab'.repeat(16), id: 'fedcba9876543210',
+    name: 'Cable car', keyAlias: 'car-fedcba9876543210', keyId: 'cd'.repeat(32), protection: 'tee' };
+  await saveCar(car);
+  await saveCar(usb, true);
+  const loaded = await loadCars();
+  expect(loaded.selected).toBe(usb.id);
+  expect(loaded.cars[0]).toMatchObject({ connection: 'wifi', ssid: car.ssid });
+  expect(loaded.cars[1]).toEqual(usb);
+  expect(checkRecord({ ...usb, ssid: 'unexpected' })).toBeUndefined();
+  expect(checkRecord({ ...usb, usbId: 'not-an-identity' })).toBeUndefined();
+  expect(checkRecord({ ...car, connection: 'unknown' })).toBeUndefined();
+  expect(checkRecord({ ...car, usbId: usb.usbId })).toBeUndefined();
 });

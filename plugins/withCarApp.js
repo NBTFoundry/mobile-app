@@ -71,13 +71,27 @@ const withCarApp = config => {
     const features = (manifest['uses-feature'] ?? []).filter(f =>
       f.$['android:name'] !== 'android.hardware.screen.portrait');
     features.push({ $: { 'android:name': 'android.hardware.screen.portrait', 'android:required': 'false' } });
+    const usbFeature = 'android.hardware.usb.accessory';
+    if (!features.some(f => f.$['android:name'] === usbFeature)) {
+      features.push({ $: { 'android:name': usbFeature, 'android:required': 'false' } });
+    }
     manifest['uses-feature'] = features;
+    const activity = app.activity?.find(a => a.$['android:name'] === '.MainActivity');
+    if (!activity) throw new Error('Missing MainActivity');
+    const attached = 'android.hardware.usb.action.USB_ACCESSORY_ATTACHED';
+    activity['intent-filter'] = (activity['intent-filter'] ?? []).filter(f =>
+      !f.action?.some(a => a.$['android:name'] === attached));
+    activity['intent-filter'].push({ action: [{ $: { 'android:name': attached } }] });
+    activity['meta-data'] = (activity['meta-data'] ?? []).filter(m => m.$['android:name'] !== attached);
+    activity['meta-data'].push({ $: { 'android:name': attached, 'android:resource': '@xml/usb_accessory_filter' } });
     return mod;
   });
   return withDangerousMod(config, ['android', async mod => {
     for (const variant of ['main', 'debug']) {
       const dir = path.join(mod.modRequest.platformProjectRoot, 'app/src', variant, 'res/xml');
       await mkdir(dir, { recursive: true });
+      if (variant === 'main') await writeFile(path.join(dir, 'usb_accessory_filter.xml'),
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources><usb-accessory manufacturer="NBTFoundry" model="Manager" version="1" /></resources>\n');
       await writeFile(path.join(dir, 'network_security_config.xml'), configXml(variant === 'debug'));
     }
     return mod;

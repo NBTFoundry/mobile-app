@@ -34,6 +34,10 @@ object RouteGuard {
   private val worker = methods.keys - "/v1/wake"
   private val ipv4 = Regex("^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$")
 
+  fun checkUsb(host: String, method: String, route: String) {
+    if (!UsbWire.TARGET.matches(host) || route !in worker || methods[route] != method) throw LinkException("not-allowed")
+  }
+
   fun isPrivateIpv4(ip: String): Boolean {
     if (!ipv4.matches(ip)) return false
     val p = ip.split('.').map { it.toInt() }

@@ -3,6 +3,20 @@ import type { Messages } from './index';
 
 /** 简体中文. */
 export const zh: Messages = {
+  'usb.choose': '选择 App Manager → 设置 → 配对 → 添加手机中选定的连接方式。',
+  'usb.pair': '通过 USB 配对',
+  'usb.wifi': 'Wi-Fi',
+  'usb.method': '连接：USB',
+  'usb.car': 'USB 车辆',
+  'usb.connect': '连接 USB 数据线并在车上打开 App Manager。',
+  'usb.unlock': '解锁手机以继续。',
+  'usb.howTo': '在车上选择添加手机 → USB，连接数据线，解锁此手机并允许 USB 访问。',
+  'usb.confirm': '在车上选择是以配对此手机。',
+  'usb.unavailable': 'USB 需要 Android 手机和兼容版本的应用。',
+  'usb.lost': 'USB 已断开。重新连接并解锁手机，再刷新车辆状态后重试。',
+  'usb.permission': '在手机上允许 USB 访问后重试。',
+  'usb.busy': 'USB 正在使用。停止有线 Android Auto 或其他配件应用，然后重新连接。',
+  'usb.wrongCar': '此数据线连接了另一辆车。请选择该车或重新连接已保存的车辆。',
   'legal.risk': "这可能使你的车载主机无法使用（变砖）。恢复可能需要由你承担费用的专业维修或更换。本软件按原样提供，在适用法律允许的范围内，使用风险由你承担。完整免责声明见“许可证”。",
   'legal.licenses': '许可证',
   'legal.all': '所有组件',

@@ -59,6 +59,17 @@ Not affiliated with or endorsed by BMW AG or BlackBerry Limited. BMW, iDrive and
 NBT are trademarks of BMW AG; QNX is a trademark of BlackBerry Limited; Android and Google Play
 of Google LLC; iPhone, TestFlight and Apple of Apple Inc.
 
+## Android USB
+
+App Manager → Settings → Pairing → Add Phone → USB enables cable pairing.
+Choose Pair via USB on the phone, unlock it, allow Android USB access and answer
+Yes on the car. Each saved car keeps USB or Wi-Fi independently. USB cars use the
+cable for every operation and never try Wi-Fi. Keep both apps open; release USB
+and reconnect before wired Android Auto. A compatible new native Android build
+is required. iPhone continues to use Wi-Fi; Apple USB remains future design work.
+See [Manager USB instructions](../manager/docs/usb-phone-access.md) for hardware
+acceptance checks; host tests and APK builds alone do not prove compatibility.
+
 ## In use
 
 <table>

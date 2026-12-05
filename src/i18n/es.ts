@@ -3,6 +3,20 @@ import type { Messages } from './index';
 
 /** Español. */
 export const es: Messages = {
+  'usb.choose': 'Elige la conexión seleccionada en App Manager → Ajustes → Vinculación → Añadir teléfono.',
+  'usb.pair': 'Vincular por USB',
+  'usb.wifi': 'Wi-Fi',
+  'usb.method': 'Conexión: USB',
+  'usb.car': 'Coche USB',
+  'usb.connect': 'Conecta el cable USB y abre App Manager en el coche.',
+  'usb.unlock': 'Desbloquea el teléfono para continuar.',
+  'usb.howTo': 'En el coche elige Añadir teléfono → USB, conecta un cable de datos, desbloquea el teléfono y permite USB.',
+  'usb.confirm': 'Confirma Sí en el coche para vincular este teléfono.',
+  'usb.unavailable': 'USB necesita un teléfono Android con una versión compatible de la app.',
+  'usb.lost': 'USB desconectado. Reconecta, desbloquea y actualiza el coche antes de reintentar.',
+  'usb.permission': 'Permite el acceso USB en el teléfono y vuelve a intentarlo.',
+  'usb.busy': 'USB ocupado. Detén Android Auto por cable o la otra app del accesorio y reconecta.',
+  'usb.wrongCar': 'El cable está conectado a otro coche. Selecciónalo o reconecta al coche guardado.',
   'legal.risk': "Esto puede inutilizar tu unidad multimedia. La recuperación puede requerir servicio profesional o sustitución a tu cargo. Se proporciona TAL CUAL; uso bajo tu responsabilidad, dentro de los límites legales. Consulta el aviso completo en Licencias.",
   'legal.licenses': 'Licencias',
   'legal.all': 'Todos los componentes',
