@@ -12,6 +12,7 @@ import { LibraryError } from '../store/library';
 import { KeyError } from './nativeLink';
 
 const LINK: Record<string, Key> = {
+  'connection-wrong-car': 'cars.wrongCar',
   'usb-cable': 'usb.connect',
   'usb-unavailable': 'usb.unavailable',
   'usb-lost': 'usb.lost',

@@ -137,7 +137,7 @@ export function pairCar(wifi: WifiCode, deskTarget?: string, onStarted?: (id: nu
         });
         if ('state' in result) return { value: undefined, phase: phaseOf(result), detail: describeStatus(result) };
         const { cars } = await loadCars();
-        for (const old of cars.filter(c => c.connection !== 'usb' && c.bssid === result.bssid)) {
+        for (const old of cars.filter(c => c.connection !== 'usb' && !!c.bssid && c.bssid === result.bssid)) {
           await forgetCar(old.id);
           await removeKey(old.keyAlias);
         }

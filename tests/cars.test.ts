@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { checkRecord, forgetCar, loadCars, rememberApps, rememberHealth, renameCar, saveCar, type CarRecord } from '../src/store/cars';
+import { checkRecord, forgetCar, loadCars, rememberApps, rememberHealth, rememberConnection, renameCar, savedConnection, saveCar, type CarRecord } from '../src/store/cars';
 /** Delayed car reads must preserve edits and respect a forgotten pairing. */
 const storage = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({
@@ -91,4 +91,34 @@ it('persists USB per car alongside legacy Wi-Fi without inventing network fields
   expect(checkRecord({ ...usb, usbId: 'not-an-identity' })).toBeUndefined();
   expect(checkRecord({ ...car, connection: 'unknown' })).toBeUndefined();
   expect(checkRecord({ ...car, usbId: usb.usbId })).toBeUndefined();
+});
+
+it('switches transport without losing the car identity, credentials or concurrent changes', async () => {
+  await saveCar(car, true);
+  const usb = { connection: 'usb' as const, usbId: 'ab'.repeat(16) };
+  await Promise.all([renameCar(car.id, 'Renamed'), rememberConnection(car.id, car.keyId, usb)]);
+  let current = (await loadCars()).cars[0]!;
+  expect(current).toMatchObject({ ...usb, name: 'Renamed', keyId: car.keyId, keyAlias: car.keyAlias });
+  expect(current.ssid).toBeUndefined();
+  expect(savedConnection(current, 'wifi')).toMatchObject({ ssid: car.ssid, passphrase: car.passphrase });
+  await rememberApps(car.id, apps);
+  await rememberConnection(car.id, car.keyId, savedConnection(current, 'wifi')!);
+  current = (await loadCars()).cars[0]!;
+  expect(current).toMatchObject({ connection: 'wifi', name: 'Renamed', apps, ssid: car.ssid });
+  expect(current.usbId).toBeUndefined();
+  expect(savedConnection(current, 'usb')).toEqual(usb);
+});
+it('never restores a forgotten or replaced pairing on a late transport result', async () => {
+  await saveCar(car);
+  await forgetCar(car.id);
+  expect(await rememberConnection(car.id, car.keyId, { connection: 'usb', usbId: 'ab'.repeat(16) })).toBeUndefined();
+  await saveCar({ ...car, keyId: 'ef'.repeat(32) });
+  expect(await rememberConnection(car.id, car.keyId, { connection: 'usb', usbId: 'ab'.repeat(16) })).toBeUndefined();
+});
+it('drops malformed, nested and same-method alternates while preserving the original car', () => {
+  const usb = { connection: 'usb', usbId: 'ab'.repeat(16) };
+  expect(checkRecord({ ...car, alternate: usb })?.alternate).toEqual(usb);
+  expect(checkRecord({ ...car, alternate: { ...usb, usbId: 'invalid' } })?.alternate).toBeUndefined();
+  expect(checkRecord({ ...car, alternate: car })?.alternate).toBeUndefined();
+  expect(checkRecord({ ...car, alternate: { ...usb, alternate: car } })?.alternate).toEqual(usb);
 });

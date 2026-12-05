@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppState } from '../App';
 import { useConnection, useHttpActivity } from '../car/connection';
+import { usbAvailable } from '../car/usbPairing';
 import { refreshApps } from '../car/operations';
 import { appItem } from '../store/appList';
 import { listsNewest } from '../store/catalog';
@@ -105,6 +106,8 @@ export function CarScreen({ state }: { state: AppState }) {
           </View>
         </View>
       </Pressable>
+      {((failed || ours && connection.problem) && car.connection !== 'usb' && !car.desk)
+        ? <Body muted>{t(usbAvailable() ? 'cars.wifiUsbHint' : 'cars.wifiHint')}</Body> : null}
       {failed ? <Row title={t('car.readFailed')} detail={t('car.readFailedDetail')} onPress={() => state.go({ page: 'activity' })} /> : null}
       <Row icon={<AppIcon id="manager" />} title={manager.name} detail={manager.installed?.version}
         tag={manager.step !== 'none' ? t('car.updateAvailable') : listsNewest(state.catalog, 'manager', opened) && manager.installed

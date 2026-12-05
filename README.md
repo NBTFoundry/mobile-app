@@ -63,7 +63,9 @@ of Google LLC; iPhone, TestFlight and Apple of Apple Inc.
 
 App Manager → Settings → Pairing → Add Phone → USB enables cable pairing.
 Choose Pair via USB on the phone, unlock it, allow Android USB access and answer
-Yes on the car. Each saved car keeps USB or Wi-Fi independently. USB cars use the
+Yes on the car. Your cars → Manage → Connection switches a saved car between USB and Wi-Fi.
+The first switch verifies the existing key on the new connection; both sets of
+connection details, the car name and history are retained. USB cars use the
 cable for every operation and never try Wi-Fi. Keep both apps open; release USB
 and reconnect before wired Android Auto. A compatible new native Android build
 is required. iPhone continues to use Wi-Fi; Apple USB remains future design work.

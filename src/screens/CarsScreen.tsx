@@ -8,6 +8,7 @@ import { removeKey } from '../car/nativeLink';
 import { forgetCar, renameCar, type CarRecord } from '../store/cars';
 import { Body, Button, Label, Panel, Row, Title, useColors, useStyles } from '../ui/kit';
 import { Dialog } from '../ui/Dialog';
+import { CarConnectionSetting } from './CarConnectionSetting';
 import { t, tn } from '../i18n';
 
 export function CarDetails({ car, state, onDone }: { car: CarRecord; state: AppState; onDone: () => void }) {
@@ -34,10 +35,10 @@ export function CarDetails({ car, state, onDone }: { car: CarRecord; state: AppS
     } finally { setSaving(false); }
   };
   return <Dialog title={t('cars.manage')} onClose={onDone}>
-    <Body>{t(car.connection === 'usb' ? 'usb.method' : 'usb.wifi')}</Body>
+    <CarConnectionSetting car={car} state={state} />
     <Label plain>{t('cars.name')}</Label>
     <TextInput value={name} onChangeText={setName} maxLength={40} style={styles.input}
-      placeholderTextColor={colors.muted} accessibilityLabel={t('cars.nameLabel')} autoFocus />
+      placeholderTextColor={colors.muted} accessibilityLabel={t('cars.nameLabel')} />
     <Button label={t('cars.saveName')} disabled={saving || !name.trim()} onPress={() => void rename()} />
     {confirming ? <>
       <Body>{t('cars.forgetQuestion')}</Body>

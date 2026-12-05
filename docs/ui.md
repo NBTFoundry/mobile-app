@@ -159,3 +159,13 @@ icons over the authenticated link; rendering an icon never connects to a car.
 Local import reads bounded ranges through CarLink and streams the reserved PNG
 from the asset frame, without extracting game data. All package information on
 the phone remains unverified until the car verifies and approves installation.
+
+### Saved car connections
+
+Your cars → Manage → Connection chooses USB or Wi-Fi on Android accessory-capable
+phones. Adding Wi-Fi to a USB car scans the car's Wi-Fi code; adding USB verifies
+the attached Manager with the existing key. After a successful signed read, the
+saved preference changes and the other connection is retained for later switches.
+A failure or cancellation keeps the current preference. The Manager listens on
+both transports; this setting controls only the phone. Wi-Fi failures show a short
+availability hint and, on supported Android phones, the path to switch to USB.

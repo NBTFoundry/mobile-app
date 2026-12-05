@@ -7,10 +7,12 @@ import type { Protection } from '../../modules/device-key';
 import { CarLink } from '../../modules/car-link';
 
 export type WifiConnection = { connection?: 'wifi'; ssid: string; passphrase: string;
-  bssid: string; address: string; desk?: string; usbId?: never };
+  bssid?: string; address: string; desk?: string; usbId?: never };
 export type UsbConnection = { connection: 'usb'; usbId: string; ssid?: never; passphrase?: never;
   bssid?: never; address?: never; desk?: never };
-export type CarRecord = (WifiConnection | UsbConnection) & {
+export type CarConnection = WifiConnection | UsbConnection;
+export type CarRecord = CarConnection & {
+  alternate?: CarConnection;
   id: string;
   name: string;
   keyAlias: string;
@@ -76,10 +78,17 @@ export function checkRecord(raw: unknown): CarRecord | undefined {
     record = { ...common, connection: 'usb', usbId: r.usbId };
   } else {
     if (r.connection !== undefined && r.connection !== 'wifi' || ssid === undefined || passphrase === undefined
-      || !bssid || !address || !isHostPort(address) || r.usbId !== undefined) return undefined;
-    record = { ...common, connection: 'wifi', ssid, passphrase, bssid, address };
+      || (r.bssid !== undefined && !bssid) || !address || !isHostPort(address) || r.usbId !== undefined) return undefined;
+    record = { ...common, connection: 'wifi', ssid, passphrase, ...(bssid ? { bssid } : {}), address };
     const desk = str(r.desk, 15);
     if (desk) record.desk = desk;
+  }
+  if (r.alternate && typeof r.alternate === 'object') {
+    const other = r.alternate as Record<string, unknown>;
+    const parsed = checkRecord({ ...other, ...common, alternate: undefined });
+    if (parsed && (parsed.connection === 'usb') !== (record.connection === 'usb')) {
+      record.alternate = connectionOf(parsed);
+    }
   }
   if (Array.isArray(r.apps) && r.apps.length <= 16 && typeof r.appsSeenAt === 'number') {
     try {
@@ -193,3 +202,34 @@ export const rememberApps = (id: string, apps: CarApp[], manager?: CarManager | 
 /** Keeps one part of the car's health as just read; the other stays. */
 export const rememberHealth = (id: string, part: CarHealth) =>
   patchCar(id, current => ({ health: { ...current.health, ...part } }));
+
+/** Only the connection fields, so a saved alternate never captures stale car data. */
+export function connectionOf(car: CarConnection): CarConnection {
+  return car.connection === 'usb' ? { connection: 'usb', usbId: car.usbId }
+    : { connection: 'wifi', ssid: car.ssid, passphrase: car.passphrase, address: car.address,
+      ...(car.bssid ? { bssid: car.bssid } : {}), ...(car.desk ? { desk: car.desk } : {}) };
+}
+export function savedConnection(car: CarRecord, method: 'wifi' | 'usb'): CarConnection | undefined {
+  return (car.connection === 'usb' ? 'usb' : 'wifi') === method ? connectionOf(car)
+    : car.alternate?.connection === method ? car.alternate : undefined;
+}
+/** Commit a verified transport against the latest record; a forgotten car stays forgotten. */
+export function rememberConnection(id: string, keyId: string, connection: CarConnection): Promise<CarRecord | undefined> {
+  return mutate(async () => {
+    const current = (await loadCars()).cars.find(car => car.id === id && car.keyId === keyId);
+    if (!current) return undefined;
+    const record = checkRecord(usingConnection(current, connection));
+    if (!record) throw new Error('Invalid car connection');
+    await SecureStore.setItemAsync(entry(id), JSON.stringify(record));
+    return record;
+  });
+}
+
+export function usingConnection(current: CarRecord, connection: CarConnection): CarRecord {
+    const previous = connectionOf(current);
+    const common = { id: current.id, name: current.name, keyAlias: current.keyAlias, keyId: current.keyId,
+      protection: current.protection, apps: current.apps, appsSeenAt: current.appsSeenAt,
+      manager: current.manager, theme: current.theme, health: current.health };
+    const changed = (previous.connection === 'usb') !== (connection.connection === 'usb');
+    return { ...common, ...connection, alternate: changed ? previous : current.alternate };
+}
