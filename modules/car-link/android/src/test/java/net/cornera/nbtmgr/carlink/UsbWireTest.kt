@@ -35,7 +35,7 @@ class UsbWireTest {
       val data = UsbWire.encode(frame)
       for (byte in data) { hostOut.write(byte.toInt()); hostOut.flush() }
     }
-    val wire = UsbWire(incoming, outgoing) { incoming.close(); outgoing.close() }
+    val wire = UsbWire(incoming, outgoing, disconnect = { incoming.close(); outgoing.close() })
     val host = thread {
       try {
         assertEquals(UsbWire.HELLO, receive().kind)
@@ -58,5 +58,33 @@ class UsbWireTest {
       host.join(3000); assertFalse(host.isAlive)
       failure.get()?.let { throw AssertionError(it) }
     } finally { wire.close(); hostIn.close(); hostOut.close() }
+  }
+  @Test fun aCarThatStopsReadingFailsTheWriteInsteadOfHangingIt() {
+    val incoming = PipedInputStream(64)
+    val feed = PipedOutputStream(incoming)
+    val stuck = java.util.concurrent.CountDownLatch(1)
+    val blocked = object : java.io.OutputStream() {
+      override fun write(b: Int) { stuck.await() }
+      override fun write(b: ByteArray, off: Int, len: Int) { stuck.await() }
+    }
+    val wire = UsbWire(incoming, blocked, writeSeconds = 1, disconnect = { })
+    try {
+      val started = System.nanoTime()
+      try { wire.write(UsbWire.OPEN, 1); fail("a blocked write returned") }
+      catch (e: LinkException) { assertEquals("usb-lost", e.message) }
+      assertTrue(System.nanoTime() - started < 4_000_000_000L)
+      assertTrue(wire.isClosed())
+      try { wire.write(UsbWire.OPEN, 2); fail("a closed stream accepted a write") }
+      catch (e: LinkException) { assertEquals("usb-lost", e.message) }
+    } finally { stuck.countDown(); wire.close(); feed.close() }
+  }
+  @Test fun aSilentCarAnswersTheHandshakeWithOpenAppManager() {
+    val incoming = PipedInputStream(64)
+    val feed = PipedOutputStream(incoming)
+    val wire = UsbWire(incoming, java.io.ByteArrayOutputStream(), helloSeconds = 1, disconnect = { })
+    try {
+      try { wire.hello(); fail("a silent car answered") }
+      catch (e: LinkException) { assertEquals("usb-cable", e.message) }
+    } finally { wire.close(); feed.close() }
   }
 }

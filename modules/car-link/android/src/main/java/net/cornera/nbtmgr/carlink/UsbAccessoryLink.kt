@@ -79,9 +79,8 @@ class UsbAccessoryLink(private val context: Context) {
     val fd = manager.openAccessory(accessory) ?: throw LinkException("usb-lost")
     descriptor = fd
     try {
-      val channel = UsbWire(FileInputStream(fd.fileDescriptor), FileOutputStream(fd.fileDescriptor)) {
-        try { fd.close() } catch (_: Exception) { }
-      }
+      val channel = UsbWire(FileInputStream(fd.fileDescriptor), FileOutputStream(fd.fileDescriptor),
+        disconnect = { try { fd.close() } catch (_: Exception) { } })
       wire = channel
       val identity = channel.hello()
       if (expected != null && identity != expected) throw LinkException("usb-wrong-car")

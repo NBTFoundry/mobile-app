@@ -5,10 +5,16 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** Transport-neutral established-stream framing; a future accepted iPhone stream uses this contract. */
-class UsbWire(private val raw: InputStream, private val out: OutputStream, private val disconnect: () -> Unit) {
+class UsbWire(private val raw: InputStream, private val out: OutputStream,
+              private val writeSeconds: Long = WRITE_SECONDS, private val helloSeconds: Long = HELLO_SECONDS,
+              private val disconnect: () -> Unit) {
   data class Frame(val kind: Int, val id: Int, val data: ByteArray = byteArrayOf())
   private val replies = ArrayBlockingQueue<Frame>(4)
   private val credits = ArrayBlockingQueue<Boolean>(1)
@@ -19,8 +25,13 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream, priva
   private var counter = 0
   @Volatile private var awaitingCredit = false
   private val reader = Thread({ readLoop() }, "nbt-usb-reader")
-  private val heartbeat = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { run ->
+  private val heartbeat = Executors.newSingleThreadScheduledExecutor { run ->
     Thread(run, "nbt-usb-heartbeat").apply { isDaemon = true }
+  }
+  // The car reads nothing while App Manager is closed: an accessory write then blocks in the
+  // kernel, beyond interruption. Only this thread ever waits there; callers give up in time.
+  private val writer = Executors.newSingleThreadExecutor { run ->
+    Thread(run, "nbt-usb-writer").apply { isDaemon = true }
   }
   init {
     reader.isDaemon = true
@@ -30,17 +41,24 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream, priva
     reader.start()
   }
 
-  @Synchronized fun write(kind: Int, id: Int, data: ByteArray = byteArrayOf()) {
+  fun write(kind: Int, id: Int, data: ByteArray = byteArrayOf()) {
     if (closed) throw LinkException("usb-lost")
-    out.write(encode(Frame(kind, id, data)))
-    out.flush()
+    val bytes = encode(Frame(kind, id, data))
+    val sent = try { writer.submit { out.write(bytes); out.flush() } }
+      catch (_: RejectedExecutionException) { throw LinkException("usb-lost") }
+    try { sent.get(writeSeconds, TimeUnit.SECONDS) }
+    catch (_: TimeoutException) { close(); throw LinkException("usb-lost") }
+    catch (_: ExecutionException) { close(); throw LinkException("usb-lost") }
+    catch (_: java.util.concurrent.CancellationException) { throw LinkException("usb-lost") }
   }
 
   fun isClosed() = closed
 
   fun hello(): String {
     write(HELLO, 0)
-    val frame = next()
+    // No answer: the cable reaches a car whose App Manager is not open.
+    val frame = replies.poll(helloSeconds, TimeUnit.SECONDS) ?: throw LinkException("usb-cable")
+    if (closed || frame.kind == RESET) throw LinkException("usb-lost")
     if (frame.kind != HELLO || frame.id != 0) throw LinkException("bad-reply")
     val target = frame.data.toString(Charsets.US_ASCII)
     if (!TARGET.matches(target)) throw LinkException("bad-reply")
@@ -95,6 +113,7 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream, priva
     closed = true
     disconnect()
     heartbeat.shutdownNow()
+    writer.shutdownNow()
     replies.clear(); replies.offer(Frame(RESET, requestId)); credits.offer(false)
     reader.interrupt()
   }
@@ -145,6 +164,7 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream, priva
     const val END = 4; const val RESET = 5; const val ACK = 6; const val HEARTBEAT = 7
     const val HEADER = 12; const val PAYLOAD = 4096
     const val TIMEOUT_SECONDS = 120L
+    const val WRITE_SECONDS = 5L; const val HELLO_SECONDS = 5L
     val TARGET = Regex("^usb:[0-9a-f]{32}:worker$")
     fun frameSize(data: ByteArray, offset: Int = 0): Int {
       if (data.size - offset < HEADER) throw LinkException("bad-reply")
