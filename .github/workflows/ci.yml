@@ -121,6 +121,8 @@ jobs:
         run: |
           corepack enable
           yarn install --immutable
+      - name: Check USB stream framing and HTTP
+        run: yarn test:ios-usb
       - name: Generate the iOS project (with CocoaPods)
         run: yarn expo prebuild --platform ios
       - name: Build for the simulator, unsigned

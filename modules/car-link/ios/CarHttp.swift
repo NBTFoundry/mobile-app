@@ -2,11 +2,6 @@
 import Darwin
 import Foundation
 
-enum Body {
-  case text(String)
-  case upload(URL, Int64)
-}
-
 /** IP_BOUND_IF (netinet/in.h): the socket leaves through this interface only. */
 private let ipBoundIf: Int32 = 25
 
