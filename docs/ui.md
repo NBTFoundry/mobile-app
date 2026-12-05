@@ -18,7 +18,7 @@ flowchart TD
   CAR["Car<br/>link · NBT Manager · health · tools"] --> TOOL["Self test · Crash reports · Logs"]
   CAR --> KEYS["Developer keys"]
   CAR --> CARS["Your cars<br/>choose · pair another · rename · forget"]
-  CAR --> PAIR["Pair a car<br/>scan the car's code · confirm digits"]
+  CAR --> PAIR["Pair a car<br/>scan the car's code · confirm digits<br/>or a USB cable (Android)"]
   CAR --> INST["Install NBT Manager on a car<br/>5-step wizard: Wi-Fi ENET or Ethernet tethering"]
   MORE["More<br/>settings · this phone · About"] --> ACT["Activity<br/>every action and its result"]
   MORE --> DL["Downloads<br/>packages on this phone"]
@@ -125,6 +125,9 @@ flowchart TD
   1.11) shows the rows the application gave, "21–40 of 312", Previous and Next: the phone asks
   for another window. After any tap the phone reads the page again after 0.3 s. A search
   widget is a button that opens a Google search in the browser; nothing goes to the car.
+- A car paired over USB uses the cable for every request and never tries Wi-Fi (`car/transport.ts`).
+  A car that stops answering fails the request after 5 s ("usb-lost"); with App Manager closed
+  the handshake reports "Open App Manager" after 5 s (`UsbWire`).
 - A Wi-Fi code another app hands over (`nbtmanager://pair?wifi=…`) opens Pair a car with it;
   nothing starts until the user taps.
 - "What's new" (`src/whatsNew.ts`): once after an update that brings something, and again

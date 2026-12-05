@@ -66,8 +66,10 @@ Choose Pair via USB on the phone, unlock it, allow system USB access and answer
 Yes on the car. Your cars → Manage → Connection switches a saved car between USB and Wi-Fi.
 The first switch verifies the existing key on the new connection; both sets of
 connection details, the car name and history are retained. USB cars use the
-cable for every operation and never try Wi-Fi. Keep both apps open; release USB
-and reconnect before wired Android Auto or CarPlay. Compatible new native store
+cable for every operation and never try Wi-Fi. Keep both apps open. App Manager
+hands the cable over when an app that uses USB starts; after wired Android Auto,
+unplug and replug the phone before using App Manager over USB again. A car that
+stops answering fails the request after 5 seconds. Compatible new native store
 builds are required. The iPhone USB adapter is implemented as a validation candidate;
 stock-iPhone reachability and car compatibility still require the physical checks
 in [the iPhone acceptance guide](../manager/docs/usb-phone-apple-access.md).
