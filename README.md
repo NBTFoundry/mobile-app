@@ -59,16 +59,21 @@ Not affiliated with or endorsed by BMW AG or BlackBerry Limited. BMW, iDrive and
 NBT are trademarks of BMW AG; QNX is a trademark of BlackBerry Limited; Android and Google Play
 of Google LLC; iPhone, TestFlight and Apple of Apple Inc.
 
-## Android USB
+## USB phones
 
 App Manager → Settings → Pairing → Add Phone → USB enables cable pairing.
-Choose Pair via USB on the phone, unlock it, allow Android USB access and answer
+Choose Pair via USB on the phone, unlock it, allow system USB access and answer
 Yes on the car. Your cars → Manage → Connection switches a saved car between USB and Wi-Fi.
 The first switch verifies the existing key on the new connection; both sets of
 connection details, the car name and history are retained. USB cars use the
 cable for every operation and never try Wi-Fi. Keep both apps open; release USB
-and reconnect before wired Android Auto. A compatible new native Android build
-is required. iPhone continues to use Wi-Fi; Apple USB remains future design work.
+and reconnect before wired Android Auto or CarPlay. Compatible new native store
+builds are required. The iPhone USB adapter is implemented as a validation candidate;
+stock-iPhone reachability and car compatibility still require the physical checks
+in [the iPhone acceptance guide](../manager/docs/usb-phone-apple-access.md).
+Run `yarn test:ios-usb` with Swift on macOS or Linux for native framing/HTTP checks.
+With Manager’s host binaries built, `NBT_MANAGER_DIR=../manager yarn test:ios-usb`
+also checks the Swift client against the real Manager API and local approvals.
 See [Manager USB instructions](../manager/docs/usb-phone-access.md) for hardware
 acceptance checks; host tests and APK builds alone do not prove compatibility.
 

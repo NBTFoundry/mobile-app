@@ -40,6 +40,15 @@ enum RouteGuard {
     "/v1/companion/event", "/v1/selftest", "/v1/theme"]
   private static let worker = Set(methods.keys).subtracting(["/v1/wake"])
 
+  static func isUsbTarget(_ host: String) -> Bool {
+    let bytes = Array(host.utf8)
+    return bytes.count == 43 && host.hasPrefix("usb:") && host.hasSuffix(":worker") &&
+      bytes[4..<36].allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+  }
+  static func checkUsb(host: String, method: String, route: String) throws {
+    guard isUsbTarget(host), methods[route] == method, worker.contains(route) else { throw LinkError("not-allowed") }
+  }
+
   /** Four decimal parts 0-255 without leading zeros, as the Kotlin pattern accepts. */
   static func ipv4(_ ip: String) -> [UInt32]? {
     let parts = ip.split(separator: ".", omittingEmptySubsequences: false)

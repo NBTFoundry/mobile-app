@@ -17,6 +17,15 @@ class RequestTextTest {
     assertTrue(RequestText.valid("NBT-REQ-1\nPOST\n/v1/settings/set\n127.0.0.1:8080\n$nonce\n17\n$empty\n"))
   }
 
+  @Test fun bindsUsbSigningDomainToUsbIdentity() {
+    val target = "usb:" + "ab".repeat(16) + ":worker"
+    val text = "NBT-REQ-USB-1\nGET\n/v1/apps\n$target\n$nonce\n0\n$empty\n"
+    assertTrue(RequestText.valid(text))
+    assertFalse(RequestText.valid(text.replace("NBT-REQ-USB-1", "NBT-REQ-1")))
+    assertFalse(RequestText.valid(text.replace(target, "172.16.222.1:8080")))
+    assertFalse(RequestText.valid(text.replace(":worker", ":door")))
+  }
+
   @Test fun refusesOtherText() {
     assertFalse(RequestText.valid("hello"))
     assertFalse(RequestText.valid("NBT-REQ-1\nPUT\n/v1/apps\n172.16.222.1:8080\n$nonce\n0\n$empty\n"))

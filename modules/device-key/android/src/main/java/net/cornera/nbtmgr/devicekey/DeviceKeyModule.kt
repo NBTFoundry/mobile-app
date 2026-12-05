@@ -20,7 +20,7 @@ import java.security.spec.ECGenParameterSpec
 
 /**
  * One P-256 signing key per car in the Android Keystore. Keys never leave it; the
- * module signs only NBT-REQ-1 request text. Errors are fixed codes without causes.
+ * module signs only the Wi-Fi and USB request domains. Errors are fixed codes without causes.
  */
 class DeviceKeyModule : Module() {
   override fun definition() = ModuleDefinition {

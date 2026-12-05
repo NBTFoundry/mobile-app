@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "jest --runInBand",
+    "test:ios-usb": "bash scripts/test-ios-usb.sh",
     "test:contract": "tsx scripts/contract.ts",
     "desk": "python3 scripts/host_car.py",
     "release": "scripts/build-release.sh",

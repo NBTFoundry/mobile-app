@@ -17,7 +17,7 @@ struct LinkRequest: Record {
 }
 
 /**
- * Joins the car's Wi-Fi and sends allow-listed requests on sockets bound to it.
+ * Sends allow-listed requests through bound car Wi-Fi sockets or a USB stream.
  * Errors reach JavaScript as fixed codes only; nothing here logs.
  */
 public class CarLinkModule: Module {
@@ -29,6 +29,7 @@ public class CarLinkModule: Module {
   /** Uploads to stop, by progress id: the next progress step ends the request ("stopped"). */
   private var stopped = Set<String>()
   private var made: CarNetwork?
+  private let usb = UsbListener()
   /** Made on first use, under the lock: join, release and requests reach it from different queues. */
   private var network: CarNetwork {
     lock.lock()
@@ -70,6 +71,15 @@ public class CarLinkModule: Module {
         do { promise.resolve(try self.network.join(ssid: ssid, passphrase: passphrase)) } catch { Self.reject(promise, error) }
       }
     }
+
+    Function("usbAvailable") { true }
+    Function("closeUsb") { self.usb.close() }
+    AsyncFunction("openUsb") { (expected: String?, promise: Promise) in
+      self.requests.async {
+        do { promise.resolve(try self.usb.open(expected)) } catch { Self.reject(promise, error) }
+      }
+    }
+    OnDestroy { self.usb.close() }
 
     Function("release") {
       self.network.release()
@@ -136,9 +146,11 @@ public class CarLinkModule: Module {
     lock.lock()
     let desk = deskIp
     lock.unlock()
-    let target = try RouteGuard.check(host: r.host, method: r.method, route: r.route, deskIp: desk)
+    let cable = RouteGuard.isUsbTarget(r.host)
+    if cable { try RouteGuard.checkUsb(host: r.host, method: r.method, route: r.route) }
+    let target = cable ? nil : try RouteGuard.check(host: r.host, method: r.method, route: r.route, deskIp: desk)
     var interface: UInt32?
-    if !target.desk {
+    if let target, !target.desk {
       guard let current = network.current(), current.carIp == target.ip else { throw LinkError("no-network") }
       interface = current.index
     }
@@ -161,12 +173,18 @@ public class CarLinkModule: Module {
       if let part { try? FileManager.default.removeItem(at: part) }
       if let id = r.progressId { _ = takeStopped(id) }
     }
-    let response = try CarHttp.send(target: target, interface: interface, host: r.host, method: r.method,
-                                    route: r.route, headers: r.headers, body: body, save: part) { sent, total in
+    let progress: (Int64, Int64) throws -> Void = { sent, total in
       guard let id = r.progressId else { return }
-      // Closing the connection mid-file: the car discards what it received.
       if self.takeStopped(id) { throw LinkError("stopped") }
       self.sendEvent("onProgress", ["id": id, "sent": Double(sent), "total": Double(total)])
+    }
+    let response: CarResponse
+    if cable {
+      response = try UsbHttp.send(usb.channel(r.host), host: r.host, method: r.method, route: r.route,
+        headers: r.headers, body: body, save: part, progress: progress)
+    } else {
+      response = try CarHttp.send(target: target!, interface: interface, host: r.host, method: r.method,
+                                    route: r.route, headers: r.headers, body: body, save: part, progress: progress)
     }
     let nonce: Any = response.nonce ?? NSNull()
     guard let saved, let part, let size = response.saved else {
