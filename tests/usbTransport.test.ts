@@ -2,7 +2,8 @@
 import { onCarNetwork, releaseCarNetwork, sessions } from '../src/car/transport';
 import { CarLink } from '../modules/car-link';
 import { bodyDigest, canonicalText } from '../src/protocol/signing';
-import { CarSession, type Link } from '../src/protocol/session';
+import { nativeLink } from '../src/car/nativeLink';
+import { CarSession, Stop, type Link } from '../src/protocol/session';
 import { parseStatus } from '../src/protocol/replies';
 import type { CarRecord } from '../src/store/cars';
 import { SoftwareKey, verifyWith } from './support/softwareKey';
@@ -12,7 +13,7 @@ jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn() }, Pl
   PermissionsAndroid: { request: jest.fn(), PERMISSIONS: {}, RESULTS: { GRANTED: 'granted' } } }));
 jest.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: jest.fn(), deactivateKeepAwake: jest.fn() }));
 jest.mock('../modules/car-link', () => ({ CarLink: { addListener: jest.fn(), openUsb: jest.fn(), closeUsb: jest.fn(),
-  usbAvailable: () => true, release: jest.fn(), join: jest.fn(), setDeskIp: jest.fn() } }));
+  request: jest.fn(), cancel: jest.fn(), usbAvailable: () => true, release: jest.fn(), join: jest.fn(), setDeskIp: jest.fn() } }));
 jest.mock('../modules/device-key', () => ({ DeviceKey: {} }));
 const usb: CarRecord = { connection: 'usb', usbId: 'ab'.repeat(16), id: '0123456789abcdef', name: 'USB',
   keyAlias: 'car-0123456789abcdef', keyId: 'cd'.repeat(32), protection: 'tee' };
@@ -65,4 +66,16 @@ it('matches the USB signing fixture in Manager PROTOCOL.md', () => {
   const text = canonicalText('GET', '/v1/apps', 'usb:0123456789abcdef0123456789abcdef:worker',
     '0'.repeat(64), 0, bodyDigest(new Uint8Array()));
   expect(bodyDigest(new TextEncoder().encode(text))).toBe('59e1cdb9a7afb4acab4b209164d320ef3456fe839b1824f8c464bb1f8221b155');
+});
+
+it('Stop closes a USB channel immediately even while native I/O is waiting', async () => {
+  const stop = new Stop();
+  jest.mocked(CarLink.request).mockImplementationOnce(async () => {
+    stop.stop();
+    throw new Error('usb-lost');
+  });
+  await expect(nativeLink.request({ host: target, method: 'POST', route: '/v1/upload', headers: {}, stop }))
+    .rejects.toThrow('stopped');
+  expect(CarLink.cancel).toHaveBeenCalled();
+  expect(CarLink.closeUsb).toHaveBeenCalled();
 });

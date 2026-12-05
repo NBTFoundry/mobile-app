@@ -3,6 +3,7 @@
 import { CarLink } from '../../modules/car-link';
 import { DeviceKey } from '../../modules/device-key';
 import { LinkError, type Link, type LinkRequest, type LinkResponse, type Signer } from '../protocol/session';
+import { isUsbTarget } from '../protocol/signing';
 import { beginHttpRequest, endHttpRequest } from './connection';
 
 const LINK_CODES = ['not-allowed', 'no-network', 'refused', 'no-route', 'timeout', 'io', 'closed', 'bad-reply',
@@ -21,7 +22,10 @@ let progressCounter = 0;
 export const nativeLink: Link = {
   async request(r: LinkRequest): Promise<LinkResponse> {
     const progressId = r.onProgress || r.stop ? `p${++progressCounter}` : undefined;
-    const unbind = progressId && r.stop ? r.stop.bind(() => CarLink.cancel(progressId)) : undefined;
+    const unbind = progressId && r.stop ? r.stop.bind(() => {
+      CarLink.cancel(progressId);
+      if (isUsbTarget(r.host)) CarLink.closeUsb?.();
+    }) : undefined;
     const subscription = progressId && r.onProgress
       ? CarLink.addListener('onProgress', e => {
         if (e.id === progressId) r.onProgress!(e.sent, e.total);
@@ -38,7 +42,7 @@ export const nativeLink: Link = {
       return { status: response.status, nonce: response.nonce ?? undefined, body: response.body,
         ...(response.saved ? { saved: response.saved } : {}) };
     } catch (error) {
-      throw new LinkError(linkCode(error));
+      throw new LinkError(r.stop?.stopped ? 'stopped' : linkCode(error));
     } finally {
       endHttpRequest();
       subscription?.remove();

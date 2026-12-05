@@ -39,7 +39,8 @@ class CarLinkModule : Module() {
   private val network by lazy {
     CarNetwork(context()).also { it.onState = { state -> sendEvent("onNetwork", mapOf("state" to state)) } }
   }
-  private val usb by lazy { UsbAccessoryLink(context()) }
+  private val usbDelegate = lazy { UsbAccessoryLink(context()) }
+  private val usb by usbDelegate
   private val files by lazy { LocalFiles(listOf(context().filesDir, context().cacheDir)) }
 
   private fun context() = appContext.reactContext ?: throw CodedException("ERR_LINK_NO_CONTEXT", "no-context", null)
@@ -66,8 +67,8 @@ class CarLinkModule : Module() {
         catch (_: Exception) { usb.close(); throw fail(LinkException("usb-lost")) }
       } }
     }
-    Function("closeUsb") { usb.close() }
-    OnDestroy { usb.destroy() }
+    Function("closeUsb") { if (usbDelegate.isInitialized()) usb.close() }
+    OnDestroy { if (usbDelegate.isInitialized()) usb.destroy() }
 
     Function("release") {
       network.release()
