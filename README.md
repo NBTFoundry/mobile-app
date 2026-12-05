@@ -252,21 +252,24 @@ The script builds the installer core with `--release` first, so it needs the
 release variables above (the manager's `tools/build_windows_kit.py` sets them,
 with the kit's sequence as the version code). It refuses to run without the
 keystore or the fingerprint file, and checks the APK's single signer against the
-committed fingerprint. Installing a newer APK over an older one keeps the paired
-cars; uninstalling the app deletes its keys, so each car must be paired again.
+committed fingerprint. Kit APKs update earlier kit installs with the same signing
+key. A Play-installed app updates through Google Play, which uses a different
+signing certificate. Keep the existing app installed to preserve paired cars and
+keys; uninstalling deletes its keys and requires pairing again.
 
 ## Store builds (EAS)
 
 Google Play builds run on Expo's servers (project `@nbtfoundry/manager`, `eas.json`):
 
 ```sh
-yarn play                                         # Play bundle, released to internal testers once built
-yarn play:closed                                  # the same, released to closed testing (Google reviews it)
+yarn play                                         # Play bundle, submitted to closed testing automatically
+yarn play:closed                                  # compatible explicit closed-testing command
 npx eas-cli build -p android --profile preview    # an APK with an install link
 ```
 
-`yarn play` submits the build when it finishes, with the Play service account key held
-in EAS's credentials. A version code goes to one track; Play Console's Promote release
+`yarn play` submits the build to closed testing (track `alpha`) when it finishes,
+with the Play service account key held in EAS's credentials. Google reviews the
+submission before testers receive it. A version code goes to one track; Play Console's Promote release
 moves it to another, and to production. Anyone can join closed testing:
 [nbtfoundry.github.io/beta.html](https://nbtfoundry.github.io/beta.html).
 

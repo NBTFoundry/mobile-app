@@ -51,11 +51,12 @@ yarn test:contract                                # protocol against the manager
 
 ## Store builds (EAS)
 
-`yarn play`: the Play bundle, submitted by EAS when it finishes and released
-to internal testers (`eas.json` submit profile; the service account key is in
-EAS's credentials, Submissions slot). `yarn play:closed` releases it to closed
-testing instead (track `alpha`, submit profile `closed`; Google reviews each
-closed release). Play refuses a version code twice: a build goes to one track,
+Use `yarn play` for requested Play builds: EAS submits the finished bundle to
+closed testing automatically (track `alpha`; the service account key is in EAS's
+credentials, Submissions slot). `yarn play:closed` is the compatible explicit
+closed-testing command. Use a build-only command when the user explicitly asks
+for a build without submission. Google reviews each closed release.
+Play refuses a version code twice: a build goes to one track,
 Play Console's Promote release moves it to another. `npx eas-cli build -p android --profile
 preview --non-interactive --no-wait` gives an APK with an install link. Then
 `npx eas-cli build:list` or the build page for status and logs; a build alone

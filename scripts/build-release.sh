@@ -58,6 +58,8 @@ rm -f "$apk"
 )
 unset NBT_ANDROID_KEYSTORE_PASSWORD
 
+echo "Kit-signed APK: updates kit installs only. For a Play-installed app, use yarn play and keep the existing app installed." >&2
+
 [[ -f "$apk" ]] || fail "Gradle produced no signed release APK"
 "$apksigner" verify --min-sdk-version 29 "$apk" >/dev/null || fail "the APK signature does not verify"
 certs="$("$apksigner" verify --print-certs "$apk")"
