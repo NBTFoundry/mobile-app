@@ -135,8 +135,19 @@ export async function onCarNetwork<T>(car: Network, run: () => Promise<T>, id?: 
       if (!CarLink.openUsb || !CarLink.usbAvailable?.()) throw new LinkError('usb-unavailable');
       setConnection({ state: 'joining', method: 'usb', carId: car.id });
       if (cableCar && cableCar !== car.usbId) CarLink.closeUsb?.();
-      try { await CarLink.openUsb(`usb:${car.usbId}:worker`); }
-      catch (error) { throw new LinkError(linkCode(error)); }
+      const target = `usb:${car.usbId}:worker`;
+      try {
+        await CarLink.openUsb(target);
+      } catch (error) {
+        const code = linkCode(error);
+        if (code !== 'usb-lost') throw new LinkError(code);
+        // A re-enumeration can invalidate the descriptor while opening it.
+        // Retry before sending any car request.
+        await realWait(750);
+        if (backgroundSince) throw new LinkError('cancelled');
+        try { await CarLink.openUsb(target); }
+        catch (retryError) { throw new LinkError(linkCode(retryError)); }
+      }
       cableCar = car.usbId;
       setConnection({ state: 'connected', method: 'usb', carId: car.id });
     } else {

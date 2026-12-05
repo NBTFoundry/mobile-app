@@ -56,8 +56,10 @@ export function pairUsbCar(onStarted?: (id: number) => void): Promise<CarRecord 
       paired = true;
       return { value: car, phase: 'done', detail: t('op.paired') };
     } finally {
-      if (!paired) await removeKey(alias);
-      CarLink.closeUsb?.();
+      if (!paired) {
+        CarLink.closeUsb?.();
+        await removeKey(alias);
+      }
       deactivateKeepAwake('nbt-usb-pair');
     }
   }, onStarted, true).then(async car => {

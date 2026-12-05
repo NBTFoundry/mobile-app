@@ -41,6 +41,15 @@ it('a missing cable or wrong-car error never executes the operation or falls bac
     expect(CarLink.join).not.toHaveBeenCalled();
   }
 });
+it('retries an interrupted USB open before sending the operation', async () => {
+  jest.mocked(CarLink.openUsb!).mockRejectedValueOnce(new Error('usb-lost'))
+    .mockResolvedValueOnce(target);
+  const operation = jest.fn(async () => 'done');
+  await expect(onCarNetwork(usb, operation)).resolves.toBe('done');
+  expect(CarLink.openUsb).toHaveBeenCalledTimes(2);
+  expect(CarLink.openUsb).toHaveBeenNthCalledWith(2, target);
+  expect(operation).toHaveBeenCalledTimes(1);
+});
 it.each(['dial', 'accept'])('signs the same requests on an established %s stream', async () => {
   const key = new SoftwareKey();
   const nonce = '01'.repeat(32);
