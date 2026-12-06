@@ -2,7 +2,7 @@
 /** The selected car: its link, its NBT Manager, its health (what was read last) and its tools.
  * The applications are on the Apps tab. Connections begin with a user action. */
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { AppState } from '../App';
 import { useConnection, useHttpActivity } from '../car/connection';
 import { usbAvailable } from '../car/usbPairing';
@@ -50,7 +50,7 @@ export function CarScreen({ state }: { state: AppState }) {
               <Strong>{t('installer.title')}</Strong>
             </View>
           </View>
-          <Body muted>{t('car.installDetail')}</Body>
+          <Body muted>{t(Platform.OS === 'ios' ? 'car.installDetailIos' : 'car.installDetail')}</Body>
           <Button label={t('car.startInstall')} onPress={() => state.go({ page: 'installer' })} />
         </Panel>
       ) : null}

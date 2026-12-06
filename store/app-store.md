@@ -73,7 +73,11 @@ NBTFoundry is not affiliated with or endorsed by BMW AG or Toyota Motor Corporat
 Sign-in required: no. Contact: the developer account's.
 
 **Notes** (also TestFlight's Beta App Review notes):
-The app has no account. It manages apps on a car's BMW NBT Evo head unit running NBT Manager, which is installed once with our desktop installer. Everything goes over the car's own Wi-Fi, so most functions need such a car. Without a car you can open Apps (the online catalog of signed packages from github.com/NBTFoundry; a download goes to the Library), an app's page, and More › Settings (themes, languages, beta releases). Pairing needs the Wi-Fi code shown on the car's screen: the app joins that network with NEHotspotConfiguration (Hotspot Configuration entitlement) and reaches the head unit on the local network (Local Network permission). The packages are programs for the head unit: the phone stores and forwards them and never runs them. Source: https://github.com/NBTFoundry/mobile-app
+The app has no account. It installs and manages apps on a car's BMW NBT Evo head unit (iDrive 6):
+- Over the car's own Wi-Fi (`NEHotspotConfiguration`, Hotspot Configuration entitlement) or a USB data cable once NBT Manager is paired.
+- First-time head-unit installation (`Install NBT Manager` over SSH) connects via a Wi-Fi ENET adapter or a USB Ethernet adapter on the car's OBD-II port (`Local Network` permission + `com.apple.developer.networking.multicast` entitlement for standard BMW vehicle identification UDP broadcast to port 6811 when enabling SSH).
+- The installer uses open-source Rust SSH/TLS libraries (`russh`, `rustls`; source in `NBTFoundry/installer`) to transfer signed NBT Manager releases and run head-unit checks only when initiated by the user.
+Most car functions require physical access to a BMW NBT Evo head unit. Without a car you can open Apps (the online catalog of signed packages from github.com/NBTFoundry; a download goes to the Library), an app's page, More › Settings (themes, languages, beta releases), and the first steps of Car › Install NBT Manager. The packages are programs for the head unit: the phone verifies, stores, and forwards them and never executes head-unit binaries. Source: https://github.com/NBTFoundry/mobile-app
 
 ## TestFlight › Test Information
 

@@ -4,7 +4,7 @@
  * Connection method (Wi-Fi ENET adapter vs ENET cable / Ethernet tethering), and
  * Connect (method-tailored checklist, quick Android settings, SSH confirmation).
  */
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { t, type Key } from '../i18n';
 import type { CatalogApp, CatalogRelease } from '../store/catalog';
 import { isDownloading, startDownload, type DownloadState } from '../store/downloads';
@@ -18,6 +18,10 @@ import { Checklist } from './WizardChrome';
 import type { ConnectionMethod } from './wizard';
 
 function openWifiSettings(): void {
+  if (Platform.OS === 'ios') {
+    void Linking.openSettings().catch(() => undefined);
+    return;
+  }
   void Linking.sendIntent('android.settings.WIFI_SETTINGS')
     .catch(() => Linking.sendIntent('android.settings.SETTINGS'))
     .catch(() => undefined);
@@ -115,6 +119,7 @@ export function MethodStep({
   onBack: () => void;
 }) {
   const styles = useStyles(makeStyles);
+  const isIos = Platform.OS === 'ios';
   return (
     <View style={styles.step}>
       <View style={styles.hero}>
@@ -134,12 +139,14 @@ export function MethodStep({
               <View style={styles.methodHeader}>
                 <IconTile name={opt.icon} />
                 <View style={styles.flex}><Strong>{t(opt.title)}</Strong></View>
-                <Text style={[styles.tag, selected && styles.tagSelected]}>{t(opt.tag)}</Text>
+                <Text style={[styles.tag, selected && styles.tagSelected]}>
+                  {t(isIos && opt.id === 'cable' ? 'installer.methodCableTagIos' : opt.tag)}
+                </Text>
                 <View style={[styles.radio, selected && styles.radioSelected]}>
                   {selected ? <View style={styles.radioDot} /> : null}
                 </View>
               </View>
-              <Body muted>{t(opt.body)}</Body>
+              <Body muted>{t(isIos && opt.id === 'cable' ? 'installer.methodCableBodyIos' : opt.body)}</Body>
             </Pressable>
           );
         })}
@@ -162,6 +169,7 @@ export function ConnectStep({
   onOpenLogs: () => void;
 }) {
   const styles = useStyles(makeStyles);
+  const isIos = Platform.OS === 'ios';
   const bar = overall(state);
 
   if (state.ask) {
@@ -210,8 +218,9 @@ export function ConnectStep({
 
   const checklist = method === 'wifi'
     ? [t('installer.wifiStep1'), t('installer.wifiStep2'), t('installer.wifiStep3'), t('installer.wifiStep4')]
-    : [t('installer.cableStep1'), t('installer.cableStep2'), t('installer.cableStep3'), t('installer.cableStep4')];
-  const needsTetheringPanel = state.cableNeedsTethering && !state.connected;
+    : [t('installer.cableStep1'), t('installer.cableStep2'),
+      t(isIos ? 'installer.cableStep3Ios' : 'installer.cableStep3'), t('installer.cableStep4')];
+  const needsTetheringPanel = !isIos && state.cableNeedsTethering && !state.connected;
   const hasFeedback = needsTetheringPanel || !!state.result;
 
   return (
@@ -240,7 +249,11 @@ export function ConnectStep({
       <Panel>
         <Checklist items={checklist} />
       </Panel>
-      {!(needsTetheringPanel && method === 'cable') ? (
+      {isIos ? (
+        method === 'wifi' ? (
+          <Button kind="secondary" label={t('installer.openSettings')} onPress={openWifiSettings} />
+        ) : null
+      ) : !(needsTetheringPanel && method === 'cable') ? (
         <Button kind="secondary"
           label={t(method === 'wifi' ? 'installer.openWifiSettings' : 'installer.openTetheringSettings')}
           onPress={method === 'wifi' ? openWifiSettings : openTetheringSettings} />

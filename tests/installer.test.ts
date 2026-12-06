@@ -201,7 +201,12 @@ describe('installer state', () => {
   it('turns native codes into sentences, never raw errors', () => {
     expect(connectError('no-wifi')).toBe('Join the adapter’s Wi-Fi, or plug in the cable and turn on Ethernet tethering.');
     expect(connectError('no-wifi', true)).toBe('Ethernet cable has no address. Turn on Ethernet tethering.');
+    expect(connectError('no-wifi', false, true)).toBe('Join the adapter’s Wi-Fi, or plug in the ENET cable through a USB Ethernet adapter.');
     expect(connectError('java.lang.IllegalStateException: x')).toBe('Could not start.');
+    const iosFail = run(started(initialState()), [{ type: 'finished', text: 'Enabling SSH failed.' }]);
+    expect(iosFail.result).toBe('Could not connect. Check the adapter’s Wi-Fi, or turn on Ethernet tethering if using a cable.');
+    expect(reduce(started(initialState()), { type: 'finished', text: 'No link.' }, 0, true).result)
+      .toBe('Could not connect. Check the adapter’s Wi-Fi or the USB Ethernet cable.');
   });
 
   it('asks to turn on Ethernet tethering when an unaddressed cable falls back to Wi-Fi and fails', () => {

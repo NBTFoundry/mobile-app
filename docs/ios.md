@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # iOS
 
-In progress, on main since 3 December 2026. `device-key` and `car-link` have their iOS side (Swift under
-`modules/<name>/ios/`): pairing, the apps, settings, logs and files work as on Android. The
-installer (`car-install`, the Rust core) is Android only for now: `installerAvailable` is false
-on iOS and its rows are hidden. Not yet run with a car.
+In progress, on main since 3 December 2026. `device-key`, `car-link`, and `car-install` all
+have their iOS sides (Swift under `modules/<name>/ios/`, plus the Rust installer XCFramework
+in `car-install`): pairing, the apps, settings, logs, files, and the in-app installer all work
+on iOS. Not yet run with a car.
 
 Build on an iPhone from a Mac: `yarn expo prebuild --platform ios`, `pod install` in `ios/`,
 then `yarn expo run:ios --device` (or Xcode, with a team of the Apple Developer Program: free
@@ -24,7 +24,7 @@ iOS sides. The one Android call in shared code, the Wi-Fi permission
 | --- | --- |
 | `device-key` | Done: a P-256 key per car in the Secure Enclave (Keychain, this device only, while unlocked; reported as `strongbox`); the public key (04‖X‖Y) and DER signatures as on Android |
 | `car-link` | Done: joins with `NEHotspotConfiguration` (`joinOnce`), or uses the car's network when the phone is already on it; the allow-listed HTTP (`RouteGuard`, `HttpWire`) on BSD sockets bound to the car's interface (`IP_BOUND_IF`); hashing, saved logs, the installed version. The desk car only in development-signed builds (`get-task-allow`) and the simulator |
-| `car-install` | To write: the installer core (`../installer`, Rust) built for iOS with its UniFFI Swift binding; the adapter's Wi-Fi held while mobile data stays up |
+| `car-install` | Done: the installer core (`../installer`, Rust static XCFramework via `scripts/build-installer-core-ios.sh`) with its UniFFI Swift binding and `CarInstallModule` (`ActionHost` v1 + `CoreEnvelope` verification); selects USB Ethernet or Wi-Fi ENET interfaces while mobile data stays up |
 
 ## Wi-Fi and Ethernet on iOS
 
@@ -60,17 +60,21 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 ## Differences to settle
 
 - App Store Connect asks what Play's Data safety form asks (`store/listing.md`): the account
-  owner's answers. Encryption: `ITSAppUsesNonExemptEncryption` is false (system HTTPS, signing
-  only); the installer core (SSH) on iOS makes it true, with the export answers that follow.
-- An application's package picked from Files, a log shared: check both on a device.
+  owner's answers. Encryption: `ITSAppUsesNonExemptEncryption` is `true` (the installer core
+  embeds `russh`/`rustls` for SSH and the activation relay TLS connection); answer the App Store
+  Connect export compliance prompts accordingly (open-source publicly available encryption).
+- An application's package picked from Files, a log shared, and an in-car installer run: check on a real device.
 
 ## In place
 
 - `app.config.ts`: `ios` in `platforms` and the `ios` block (bundle identifier
-  `org.nbtfoundry.manager`, the local network text, and the Hotspot Configuration and
-  Multicast Networking entitlements: `com.apple.developer.networking.HotspotConfiguration` and
+  `org.nbtfoundry.manager`, the local network text, `ITSAppUsesNonExemptEncryption: true`, and
+  the Hotspot Configuration and Multicast Networking entitlements:
+  `com.apple.developer.networking.HotspotConfiguration` and
   `com.apple.developer.networking.multicast`); no Face ID text (SecureStore without
   authentication); the permission texts in the seven languages (`locales`).
+- `scripts/build-installer-core-ios.sh` & `eas/build-core.sh`: builds `nbt_installerFFI.xcframework`
+  and the UniFFI Swift binding for iOS builds on EAS and macOS CI.
 - Privacy and storage (`src/store/cars.ts`, `src/store/iosStorage.ts`, `src/store/library.ts`,
   `CarLink.excludeFromBackup`, `DeviceKey.removeAll`): paired cars use
   `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; fresh iOS installs wipe leftover Keychain cars and keys

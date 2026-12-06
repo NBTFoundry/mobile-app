@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MPL-2.0
 # EAS Build hook (package.json "eas-build-post-install"): builds the installer
-# core for a cloud build, as scripts/build-installer-core.sh --release does on a
-# workstation, from the pins in eas/pins.env: Rust and cargo-ndk, and the
-# installer at its pinned commit, with the manager's public key built in and no
-# manager release (the app downloads it). Does nothing outside EAS.
+# core for a cloud build (Android or iOS), from the pins in eas/pins.env,
+# with the manager's public key built in and no manager release (the app
+# downloads it). Does nothing outside EAS.
 set -euo pipefail
 
 [[ -n "${EAS_BUILD:-}" ]] || { echo "eas/build-core.sh: only for EAS builds"; exit 0; }
-[[ "${EAS_BUILD_PLATFORM:-android}" == android ]] || exit 0
+platform="${EAS_BUILD_PLATFORM:-android}"
+[[ "$platform" == "android" || "$platform" == "ios" ]] || exit 0
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=pins.env
@@ -24,8 +24,6 @@ fi
 export PATH="$HOME/.cargo/bin:$PATH"
 rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal >/dev/null
 rustup default "$RUST_TOOLCHAIN" >/dev/null
-rustup target add aarch64-linux-android >/dev/null
-command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked --version "$CARGO_NDK_VERSION"
 
 git init -q "$work/installer"
 git -C "$work/installer" fetch -q --depth 1 https://github.com/NBTFoundry/installer.git "$INSTALLER_REF"
@@ -33,7 +31,24 @@ git -C "$work/installer" checkout -q FETCH_HEAD
 
 [[ -s "$root/eas/manager-public.pem" ]] || fail "no manager public key in eas/"
 
-# The key only: the core checks the release the app downloads against it.
-env -u NBT_MANAGER_RELEASE NBT_INSTALLER_SOURCE="$work/installer" \
-  NBT_MANAGER_PUBLIC_KEY="$root/eas/manager-public.pem" \
-  "$root/scripts/build-installer-core.sh" --release
+if [[ "$platform" == "android" ]]; then
+  rustup target add aarch64-linux-android >/dev/null
+  command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked --version "$CARGO_NDK_VERSION"
+
+  # The key only: the core checks the release the app downloads against it.
+  env -u NBT_MANAGER_RELEASE NBT_INSTALLER_SOURCE="$work/installer" \
+    NBT_MANAGER_PUBLIC_KEY="$root/eas/manager-public.pem" \
+    "$root/scripts/build-installer-core.sh" --release
+else
+  if [[ "${EAS_BUILD_PROFILE:-}" == "simulator" ]]; then
+    rustup target add aarch64-apple-ios-sim >/dev/null
+    ios_flag="--simulator-only"
+  else
+    rustup target add aarch64-apple-ios >/dev/null
+    ios_flag="--device-only"
+  fi
+
+  env -u NBT_MANAGER_RELEASE NBT_INSTALLER_SOURCE="$work/installer" \
+    NBT_MANAGER_PUBLIC_KEY="$root/eas/manager-public.pem" \
+    "$root/scripts/build-installer-core-ios.sh" --release "$ios_flag"
+fi

@@ -114,19 +114,56 @@ jobs:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: app
+      - name: Read the installer pins (eas/pins.env)
+        run: grep -E '^[A-Z_]+=' app/eas/pins.env >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NBTFoundry/installer
+          ref: ${{ env.INSTALLER_REF }}
+          path: installer
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            app/build/installer-core-ios
+          key: installer-core-ios-${{ env.INSTALLER_REF }}-${{ env.RUST_TOOLCHAIN }}
+      - name: Install Rust for iOS simulator
+        run: |
+          if ! command -v rustup >/dev/null; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+              | sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" >/dev/null
+          fi
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-apple-ios-sim
+          rustup default "$RUST_TOOLCHAIN"
       - name: Install dependencies
+        working-directory: app
         run: |
           corepack enable
           yarn install --immutable
+      - name: Build the installer core for iOS simulator
+        working-directory: app
+        env:
+          NBT_INSTALLER_SOURCE: ${{ github.workspace }}/installer
+        run: bash scripts/build-installer-core-ios.sh --simulator-only
       - name: Check USB stream framing and HTTP
+        working-directory: app
         run: yarn test:ios-usb
+      - name: Check iOS CoreEnvelope and network selection
+        working-directory: app
+        run: yarn test:ios-installer
       - name: Generate the iOS project (with CocoaPods)
+        working-directory: app
         run: yarn expo prebuild --platform ios
       - name: Build for the simulator, unsigned
+        working-directory: app
         run: |
           xcodebuild -quiet -workspace ios/NBTManager.xcworkspace -scheme NBTManager \
             -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build

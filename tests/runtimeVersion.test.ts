@@ -14,6 +14,7 @@ beforeEach(() => {
   for (const name of ['plugins', 'assets', 'eas']) cpSync(join(root, name), join(copy, name), { recursive: true });
   mkdirSync(join(copy, 'scripts'));
   cpSync(join(root, 'scripts/build-installer-core.sh'), join(copy, 'scripts/build-installer-core.sh'));
+  cpSync(join(root, 'scripts/build-installer-core-ios.sh'), join(copy, 'scripts/build-installer-core-ios.sh'));
   mkdirSync(join(copy, 'modules/car-link/android/src'), { recursive: true });
   writeFileSync(join(copy, 'modules/car-link/android/src/Module.kt'), 'class Module');
   writeFileSync(join(copy, 'modules/car-link/index.ts'), 'export {};');

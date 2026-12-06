@@ -1,6 +1,6 @@
 # Downloaded installer actions
 
-Android keeps the Rust installer library for SSH, discovery, activation, bounded
+Both Android and iOS keep the Rust installer library for SSH, discovery, activation, bounded
 command execution, verified release snapshots and coding parsing. The phone
 loads the install/update/tool and coding actions from a signed JavaScript
 package published with `NBTFoundry/installer` releases.
@@ -30,7 +30,7 @@ and embeds it. The manager kit builder builds and signs that package with the
 dedicated installer-core key. Rust, cargo-ndk, UniFFI, JNA and EAS native build
 pins remain required.
 
-The public key is in the car-install module's Android resources, matching
+The public key is in the car-install module's Android and iOS resources, matching
 `installer/release/installer-core-public.pem`. The manager public key retains
 its separate role of verifying manager releases. Private signing keys never
 enter the app or the car.

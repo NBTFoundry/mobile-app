@@ -32,7 +32,7 @@ const config: ExpoConfig = {
       'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.VIBRATE',
       'android.permission.USE_BIOMETRIC', 'android.permission.USE_FINGERPRINT'],
   },
-  // Builds (docs/ios.md), without the native modules' iOS side yet.
+  // Builds (docs/ios.md), with device-key, car-link, and car-install native Swift/Rust modules.
   ios: {
     bundleIdentifier: 'org.nbtfoundry.manager',
     supportsTablet: false,
@@ -40,10 +40,9 @@ const config: ExpoConfig = {
     icon: { light: './assets/icon.png', dark: './assets/icon-dark.png', tinted: './assets/icon-tinted.png' },
     runtimeVersion: runtimeVersion(__dirname, 'ios'),
     // Mixed localizations: iOS shows the permission texts of `locales` in the phone's language.
-    // No encryption of its own: HTTPS is the system's, and the car key only signs (owner's
-    // answer, 3 Dec). The installer core (SSH) on iOS changes this.
-    infoPlist: { NSLocalNetworkUsageDescription: 'Reach your car over its Wi-Fi.',
-      CFBundleAllowMixedLocalizations: true, ITSAppUsesNonExemptEncryption: false },
+    // Non-exempt encryption: the installer core embeds russh/rustls (SSH + TLS activation relay).
+    infoPlist: { NSLocalNetworkUsageDescription: 'Reach your car over Wi-Fi or an Ethernet adapter.',
+      CFBundleAllowMixedLocalizations: true, ITSAppUsesNonExemptEncryption: true },
     // Joining the car's Wi-Fi and finding its gateway by UDP broadcast (installer Enable SSH).
     entitlements: {
       'com.apple.developer.networking.HotspotConfiguration': true,
@@ -53,17 +52,17 @@ const config: ExpoConfig = {
   // iOS permission texts (Info.plist), worded as src/i18n's pair.cameraWhy and common.joining.
   locales: {
     fr: { ios: { NSCameraUsageDescription: 'Scannez le code Wi-Fi de la voiture.',
-      NSLocalNetworkUsageDescription: 'Communiquer avec la voiture par son Wi-Fi.' } },
+      NSLocalNetworkUsageDescription: 'Communiquer avec la voiture par Wi-Fi ou adaptateur Ethernet.' } },
     de: { ios: { NSCameraUsageDescription: 'Scannen Sie den WLAN-Code des Fahrzeugs.',
-      NSLocalNetworkUsageDescription: 'Mit dem Fahrzeug über sein WLAN kommunizieren.' } },
+      NSLocalNetworkUsageDescription: 'Mit dem Fahrzeug über WLAN oder einen Ethernet-Adapter kommunizieren.' } },
     it: { ios: { NSCameraUsageDescription: 'Scansiona il codice Wi-Fi dell’auto.',
-      NSLocalNetworkUsageDescription: 'Comunicare con l’auto tramite il suo Wi-Fi.' } },
+      NSLocalNetworkUsageDescription: 'Comunicare con l’auto tramite Wi-Fi o adattatore Ethernet.' } },
     es: { ios: { NSCameraUsageDescription: 'Escanea el código Wi-Fi del coche.',
-      NSLocalNetworkUsageDescription: 'Comunicarse con el coche a través de su Wi-Fi.' } },
+      NSLocalNetworkUsageDescription: 'Comunicarse con el coche mediante Wi-Fi o un adaptador Ethernet.' } },
     'zh-Hans': { ios: { NSCameraUsageDescription: '扫描车辆的 Wi-Fi 码。',
-      NSLocalNetworkUsageDescription: '通过车辆的 Wi-Fi 与车辆通信。' } },
+      NSLocalNetworkUsageDescription: '通过 Wi-Fi 或以太网适配器与车辆通信。' } },
     ja: { ios: { NSCameraUsageDescription: '車両の Wi-Fi コードをスキャンします。',
-      NSLocalNetworkUsageDescription: '車両の Wi-Fi を通じて車両と通信します。' } },
+      NSLocalNetworkUsageDescription: 'Wi-Fi またはイーサネットアダプターを通じて車両と通信します。' } },
   },
   // The Expo project (expo.dev/accounts/nbtfoundry/projects/manager) that cloud builds use (eas.json).
   extra: { eas: { projectId: PROJECT } },

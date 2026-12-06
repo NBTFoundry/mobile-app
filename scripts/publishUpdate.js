@@ -20,7 +20,7 @@ const path = require('node:path');
 
 /** What plugins/runtimeVersion.js hashes, with package.json; a module's TypeScript is not native. */
 const NATIVE = ['package.json', 'app.config.ts', 'eas/pins.env', 'eas/build-core.sh',
-  'scripts/build-installer-core.sh', 'plugins', 'assets', 'modules'];
+  'scripts/build-installer-core.sh', 'scripts/build-installer-core-ios.sh', 'plugins', 'assets', 'modules'];
 
 /** @param {string} file A path from the project folder. */
 const isNative = file =>

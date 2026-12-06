@@ -94,7 +94,7 @@ export const working = (state: InstallerState, restarting = false): InstallerSta
   ({ ...state, busy: true, phase: undefined, progress: { sent: 0, total: 0 }, result: undefined, restart: false,
     lastOutcome: undefined, restarting });
 
-export function reduce(state: InstallerState, event: InstallerEvent, at: number): InstallerState {
+export function reduce(state: InstallerState, event: InstallerEvent, at: number, ios = false): InstallerState {
   const line = (text: string, detail = false) => addLine(state, text, at, detail);
   const said = (text: string) => outcome(state, text, at);
   switch (event.type) {
@@ -151,7 +151,7 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number)
         ? t('installer.disconnected')
         : state.cableNeedsTethering
           ? t('installer.enableTethering')
-          : t('installer.couldNotConnect');
+          : t(ios ? 'installer.couldNotConnectIos' : 'installer.couldNotConnect');
       return { ...outcome(line(event.text), message, at),
         running: false, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
         restart: false, coding: undefined, thirdParty: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };
@@ -179,10 +179,10 @@ export function logText(state: InstallerState, details: boolean, newestFirst = f
 }
 
 /** Fixed native error codes as sentences. */
-export function connectError(code: string, cableNeedsTethering = false): string {
+export function connectError(code: string, cableNeedsTethering = false, ios = false): string {
   switch (code) {
     case 'no-wifi':
-      return t(cableNeedsTethering ? 'installer.enableTethering' : 'installer.noWifi');
+      return t(cableNeedsTethering ? 'installer.enableTethering' : ios ? 'installer.noWifiIos' : 'installer.noWifi');
     case 'no-address':
       return t('installer.noAddress');
     case 'invalid':

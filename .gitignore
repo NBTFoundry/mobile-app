@@ -12,8 +12,10 @@ build/
 !eas/manager-public.pem
 # Public installer verification key; private PEM files remain ignored.
 !modules/car-install/android/src/main/res/raw/installer_core_public.pem
+!modules/car-install/ios/Resources/installer_core_public.pem
 .env*
 *.log
 __pycache__/
 .yarn/
 modules/car-install/android/generated/
+modules/car-install/ios/generated/

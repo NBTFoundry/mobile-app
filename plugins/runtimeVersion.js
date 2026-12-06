@@ -15,9 +15,15 @@ const path = require('node:path');
  * - `modules/<name>/android/` and its `expo-module.config.json`, without generated files;
  *   for iOS `modules/<name>/ios/` instead: one platform's native code never moves the other's
  * - the installer core's inputs: `eas/pins.env`, `eas/build-core.sh`,
- *   `scripts/build-installer-core.sh`
+ *   `scripts/build-installer-core.sh`, `scripts/build-installer-core-ios.sh`
  */
-const FILES = ['app.config.ts', 'eas/pins.env', 'eas/build-core.sh', 'scripts/build-installer-core.sh'];
+const FILES = [
+  'app.config.ts',
+  'eas/pins.env',
+  'eas/build-core.sh',
+  'scripts/build-installer-core.sh',
+  'scripts/build-installer-core-ios.sh',
+];
 const FOLDERS = ['plugins', 'assets', 'modules'];
 const SKIPPED = new Set(['build', 'generated', 'node_modules', '.gradle', '.cxx', '.kotlin']);
 

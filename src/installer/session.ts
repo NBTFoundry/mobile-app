@@ -5,6 +5,7 @@
  * state (state.ts) that the installer screen reads.
  */
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { CarInstall, installerAvailable, type ConnectSettings, type InstallTool } from '../../modules/car-install';
 import { releaseCarNetwork } from '../car/operations';
@@ -40,7 +41,7 @@ function subscribe(): void {
   if (subscribed || !installerAvailable) return;
   subscribed = true;
   CarInstall.addListener('onEvent', event => {
-    const reduced = reduce(current(), event, now());
+    const reduced = reduce(current(), event, now(), Platform.OS === 'ios');
     if (!reduced) return;
     if (event.type === 'toolFinished' && pendingInstall !== undefined) {
       const next = pendingInstall;
@@ -119,7 +120,7 @@ export async function connect(settings: ConnectSettings): Promise<void> {
   } catch (error) {
     const text = error instanceof Error ? error.message : '';
     const code = CODES.find(c => text.trim().endsWith(c)) ?? '';
-    set({ ...outcome(current(), connectError(code, current().cableNeedsTethering), now()), running: false });
+    set({ ...outcome(current(), connectError(code, current().cableNeedsTethering, Platform.OS === 'ios'), now()), running: false });
     deactivateKeepAwake(KEEP_AWAKE);
   }
 }

@@ -3,6 +3,7 @@ import {
   answerActivation, bundled, chosenRelease, connect, defaults, disconnect, install, runTool, update,
 } from '../src/installer/session';
 
+jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
 jest.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: jest.fn(), deactivateKeepAwake: jest.fn() }));
 jest.mock('../modules/car-install', () => ({ installerAvailable: false, CarInstall: null }));
