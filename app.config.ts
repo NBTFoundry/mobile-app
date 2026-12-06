@@ -44,8 +44,11 @@ const config: ExpoConfig = {
     // answer, 3 Dec). The installer core (SSH) on iOS changes this.
     infoPlist: { NSLocalNetworkUsageDescription: 'Reach your car over its Wi-Fi.',
       CFBundleAllowMixedLocalizations: true, ITSAppUsesNonExemptEncryption: false },
-    // Joining the car's Wi-Fi: a capability of the Apple Developer Program.
-    entitlements: { 'com.apple.developer.networking.HotspotConfiguration': true },
+    // Joining the car's Wi-Fi and finding its gateway by UDP broadcast (installer Enable SSH).
+    entitlements: {
+      'com.apple.developer.networking.HotspotConfiguration': true,
+      'com.apple.developer.networking.multicast': true,
+    },
   },
   // iOS permission texts (Info.plist), worded as src/i18n's pair.cameraWhy and common.joining.
   locales: {

@@ -67,9 +67,10 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 ## In place
 
 - `app.config.ts`: `ios` in `platforms` and the `ios` block (bundle identifier
-  `org.nbtfoundry.manager`, the local network text, the Hotspot Configuration entitlement);
-  no Face ID text (SecureStore without authentication); the permission texts in the seven
-  languages (`locales`).
+  `org.nbtfoundry.manager`, the local network text, and the Hotspot Configuration and
+  Multicast Networking entitlements: `com.apple.developer.networking.HotspotConfiguration` and
+  `com.apple.developer.networking.multicast`); no Face ID text (SecureStore without
+  authentication); the permission texts in the seven languages (`locales`).
 - Privacy and storage (`src/store/cars.ts`, `src/store/iosStorage.ts`, `src/store/library.ts`,
   `CarLink.excludeFromBackup`, `DeviceKey.removeAll`): paired cars use
   `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; fresh iOS installs wipe leftover Keychain cars and keys
