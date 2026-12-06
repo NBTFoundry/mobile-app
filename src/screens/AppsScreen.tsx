@@ -8,11 +8,13 @@ import { installerAvailable } from '../../modules/car-install';
 import type { AppState } from '../App';
 import { useConnection } from '../car/connection';
 import { describeError } from '../car/messages';
-import { install, refreshApps } from '../car/operations';
+import { install, installAll, refreshApps } from '../car/operations';
+import { compareU64 } from '../protocol/bytes';
+import { newestFor, type LibraryEntry } from '../store/library';
 import { appItem, appList, type AppItem } from '../store/appList';
 import { checkAppUpdate } from '../store/appUpdate';
 import { fetchCatalog } from '../store/catalog';
-import { isDownloading, startDownload, useDownloads, type DownloadState } from '../store/downloads';
+import { heldLibrary, isDownloading, startDownload, useDownloads, type DownloadState } from '../store/downloads';
 import { useBetas } from '../store/preferences';
 import { AppIcon } from '../ui/AppIcon';
 import { Body, Button, Heading, IconTile, Label, Panel, Pill, Progress, Row, Title, useColors, useStyles } from '../ui/kit';
@@ -74,14 +76,31 @@ export function AppsScreen({ state }: { state: AppState }) {
     }
     setReading(false);
   };
+  /** "Update all": the downloads first (online), then every package to the car in one action. */
+  const [updatingAll, setUpdatingAll] = useState(false);
+  const updateAll = async (items: AppItem[]) => {
+    if (!car || updatingAll) return;
+    setUpdatingAll(true);
+    await Promise.all(items.map(item => (item.step === 'get' && item.entry && item.online
+      ? startDownload(item.entry, item.online) : true)));
+    const now = heldLibrary();
+    const entries = items.map(item => ({ item, held: newestFor(now, item.id) }))
+      .filter((x): x is { item: AppItem; held: LibraryEntry } => !!x.held
+        && (!x.item.installed || compareU64(x.held.info.sequence, x.item.installed.sequence) > 0))
+      .map(x => x.held);
+    setUpdatingAll(false);
+    if (entries.length) void installAll(car, entries, setFollowing).then(() => state.reloadCars());
+  };
   const act = (item: AppItem) => {
-    if (item.step === 'get' && item.entry && item.online) startDownload(item.entry, item.online);
+    if (item.step === 'get' && item.entry && item.online) void startDownload(item.entry, item.online);
     else if (car && item.held && item.step !== 'none') {
       void install(car, item.held, setFollowing).then(() => state.reloadCars());
     }
   };
 
   const list = appList(car, library, catalog, betas);
+  /** Applications the car runs with a version to take now; NBT Manager's own update goes alone. */
+  const updatable = list.updates.filter(item => item.id !== 'manager' && (item.step === 'update' || item.step === 'get'));
   const managerItem = !car && installerAvailable ? appItem('manager', car, library, catalog, betas) : undefined;
   const managerDetail = (item: AppItem) => {
     const download = downloads[item.id];
@@ -148,6 +167,8 @@ export function AppsScreen({ state }: { state: AppState }) {
       {list.updates.length ? <View>
         <Label>{tn('apps.updates', list.updates.length)}</Label>
         {list.updates.map(row)}
+        {car && updatable.length > 1 ? <Button label={t('apps.updateAll')} disabled={updatingAll}
+          onPress={() => void updateAll(updatable)} /> : null}
       </View> : null}
       {car ? <View>
         <Label>{t('apps.onCar')}</Label>

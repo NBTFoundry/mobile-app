@@ -29,21 +29,35 @@ export function bindLibrary(get: () => LibraryEntry[], set: (entries: LibraryEnt
 export const isDownloading = (state: DownloadState | undefined): state is { fraction: number } =>
   !!state && 'fraction' in state;
 
-/** Starts the download unless it already runs; it waits for the one before it. */
-export function startDownload(app: CatalogApp, release: CatalogRelease): void {
-  if (isDownloading(states[app.id])) return;
+/** The library as it is now, after the downloads that ended. */
+export const heldLibrary = (): LibraryEntry[] => library?.get() ?? [];
+
+const running = new Map<string, Promise<boolean>>();
+
+/** Starts the download unless it already runs; it waits for the one before it. Whether it
+ * ended in the library. */
+export function startDownload(app: CatalogApp, release: CatalogRelease): Promise<boolean> {
+  const already = running.get(app.id);
+  if (already) return already;
   put(app.id, { fraction: 0 });
-  queue = queue.then(async () => {
+  const done = queue.then(async () => {
     try {
       if (!library) throw new Error('no library');
       const result = await downloadRelease(library.get(), app, release,
         progress => put(app.id, { fraction: progress.done / Math.max(progress.total, 1) }));
       library.set(result.entries);
       put(app.id, undefined);
+      return true;
     } catch (error) {
       put(app.id, { problem: describeError(error) });
+      return false;
+    } finally {
+      running.delete(app.id);
     }
   });
+  running.set(app.id, done);
+  queue = done.then(() => undefined);
+  return done;
 }
 
 export function useDownloads(): Readonly<Record<string, DownloadState>> {

@@ -215,6 +215,45 @@ export async function installPackage(session: CarSession, file: PackageFile,
   return followStatus(session, follow, 11 * 60_000);
 }
 
+export type RunHooks = {
+  /** Package `index` (from 0) is about to be sent. */
+  onStart: (index: number) => void;
+  onProgress: (sent: number, total: number) => void;
+  onStatus: (index: number, status: Status) => void;
+};
+
+/** "Update all": the packages one after the other, with one approval on the car (PROTOCOL.md,
+ * "Update runs"). The car's NBT Manager is told how many follow; one before 0.32.0 does not know
+ * of runs and reviews each. Returns each package's outcome, in order: a package the car fails to
+ * install does not stop the others; a review the driver leaves, or no answer, does. */
+export async function installRun(session: CarSession, files: PackageFile[], hooks: RunHooks,
+  follow: Pick<Follow, 'cancel' | 'wait'>): Promise<Status[]> {
+  if (files.length > 1) {
+    await sendCompanionEvent(session, 'manager', 'update-all', String(files.length)).catch(error => {
+      if (!(error instanceof CarError)) throw error;
+    });
+  }
+  const outcomes: Status[] = [];
+  for (const [index, file] of files.entries()) {
+    let status: Status;
+    // The car ends the package before (it restarts the application), then takes the next.
+    for (let attempt = 0; ; attempt += 1) {
+      hooks.onStart(index);
+      try {
+        status = await installPackage(session, file, hooks.onProgress,
+          { ...follow, onStatus: s => hooks.onStatus(index, s) });
+        break;
+      } catch (error) {
+        if (!(error instanceof CarError) || ![403, 409, 503].includes(error.status) || attempt >= 8) throw error;
+        await follow.wait(1000);
+      }
+    }
+    outcomes.push(status);
+    if (status.state !== 'installed' && status.state !== 'failed') break;
+  }
+  return outcomes;
+}
+
 /** Asks the car to uninstall; the driver confirms there. */
 export async function removeApp(session: CarSession, app: string, follow: Follow): Promise<Status> {
   const response = await session.ok('/v1/remove', { kind: 'text', text: `${app}\n` });

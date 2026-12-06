@@ -2,7 +2,7 @@
 /** Every phone action: join the car's Wi-Fi (or reuse it), act, record the outcome. */
 import { CarLink } from '../../modules/car-link';
 import { changeAutostart, changeSetting, installPackage, listApps, pairPhone, readAutostart, readManager, readTheme,
-  readSettings, realWait, removeApp, type Cancel, type Follow } from '../protocol/actions';
+  readSettings, realWait, removeApp, installRun, type Cancel, type Follow } from '../protocol/actions';
 import { compareU64, ProtocolError } from '../protocol/bytes';
 import { fileFormat } from '../protocol/packageHeader';
 import { pairHosts, reachManager } from '../protocol/opening';
@@ -248,6 +248,35 @@ export function install(car: CarRecord, entry: LibraryEntry,
         (sent, total) => updateActivity(id, { progress: total ? sent / total : 0 }), follow(id, cancel));
     }).then(result => (manager && result.phase === 'done' ? afterManagerUpdate(car, id, cancel, result) : result)), id),
   onStarted);
+}
+
+/** "Update all": every package in one action, with one approval on the car (`installRun`). */
+export function installAll(car: CarRecord, entries: LibraryEntry[],
+  onStarted?: (id: number) => void): Promise<Status | undefined> {
+  const count = entries.length;
+  const label = (index: number) => t('op.updateAllStep', { app: appLabel(entries[index]!.info.app),
+    version: entries[index]!.info.version, index: index + 1, count });
+  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => onCarNetwork(car, async () => {
+    const worker = await reachWorker(car, id, cancel);
+    const followed = follow(id, cancel);
+    const outcomes = await installRun(worker,
+      entries.map(entry => ({ uri: packageFile(entry.sha256).uri, size: entry.size, sha256: entry.sha256 })), {
+        onStart: index => updateActivity(id, { detail: `${label(index)}\n${t('op.sending')}`, progress: 0, stage: 'transfer' }),
+        onProgress: (sent, total) => updateActivity(id, { progress: total ? sent / total : 0 }),
+        onStatus: (index, status) => {
+          followed.onStatus(status);
+          updateActivity(id, { detail: `${label(index)}\n${describeStatus(status)}`, progress: undefined });
+        },
+      }, followed);
+    await remember(car, worker).catch(() => undefined);
+    const done = outcomes.filter(s => s.state === 'installed').length;
+    const failed = outcomes.flatMap((s, index) => (s.state === 'failed' ? [appLabel(entries[index]!.info.app)] : []));
+    const last = outcomes[outcomes.length - 1];
+    const stopped = !!last && last.state !== 'installed' && last.state !== 'failed';
+    const detail = done === count ? t('op.updateAllDone', { count })
+      : `${t('op.updateAllPartial', { done, count })}${failed.length ? ` ${t('op.updateAllFailed', { apps: failed.join(', ') })}` : ''}`;
+    return { value: last, phase: done === count ? 'done' as const : stopped ? 'refused' as const : 'failed' as const, detail };
+  }, id), onStarted);
 }
 
 /** The car keeps an approved manager release: a manager from 0.5.2 starts it at once

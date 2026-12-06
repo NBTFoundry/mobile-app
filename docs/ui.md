@@ -35,6 +35,9 @@ flowchart TD
   active to download for the installer when the installer is available, and catalog applications
   are greyed out. The row opens
   the application's page.
+  With two or more application updates, *Update all* under them downloads what is missing,
+  then sends every package in one action with one approval on the car (`installRun`;
+  the manager's PROTOCOL.md, "Update runs"). NBT Manager's own update goes alone.
 - **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
   one panel for the next step. The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page
   are read when their page opens. Files shows unless the version on the car takes none
