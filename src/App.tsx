@@ -3,7 +3,7 @@
  * every screen shares. No router: the route is state here (route.ts). */
 import { ObserveRoot, useObserve } from 'expo-observe';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Appearance, BackHandler, Linking, StatusBar, StyleSheet, View } from 'react-native';
+import { Appearance, BackHandler, Linking, Platform, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { setSystemLocale, t, useLanguage } from './i18n';
 import { systemLocale } from './i18n/system';
@@ -17,8 +17,10 @@ import { followPlayUpdates } from './store/playUpdate';
 import { currentCatalog, fetchCatalog, loadCachedCatalog, setLatestCatalog, type Catalog } from './store/catalog';
 import { flushOutbox, followCrashUploads } from './crash/upload';
 import { bindLibrary } from './store/downloads';
+import { prepareIosStorage } from './store/iosStorage';
 import { loadLibrary, type LibraryEntry } from './store/library';
 import { loadPreferences, preferences, usePreferences } from './store/preferences';
+import { EdgeSwipeBack } from './ui/EdgeSwipeBack';
 import { Button, useColors, useStyles } from './ui/kit';
 import { Enter } from './ui/motion';
 import { setCarTheme } from './ui/theme';
@@ -113,7 +115,7 @@ function App() {
       if (live) setPreferencesReady(true);
     });
     // Without a car, the app opens on the tab that pairs one.
-    void reloadCars().then(count => {
+    void prepareIosStorage().then(() => reloadCars()).then(count => {
       if (live && !count) setShown(old => (depth(old.route) === 0 && old.route.tab === HOME ? { route: { tab: 'car' }, from: 'none' } : old));
     });
     void loadLibrary().then(entries => {
@@ -215,7 +217,9 @@ function App() {
       {paged ? (
         <View style={styles.back}><Button label={t('common.back')} kind="plain" onPress={state.back} /></View>
       ) : null}
-      <Enter key={`${screenKey(route)}:${car?.id ?? ''}`} from={shown.from} style={styles.content}>{screen}</Enter>
+      <EdgeSwipeBack enabled={Platform.OS === 'ios' && paged} onBack={state.back} style={styles.content}>
+        <Enter key={`${screenKey(route)}:${car?.id ?? ''}`} from={shown.from} style={styles.content}>{screen}</Enter>
+      </EdgeSwipeBack>
       <WhatsNewSheet ready={ready} usedBefore={cars.length > 0 || library.length > 0} />
       {route.page === 'activity' || route.page === 'pairing' ? null
         : <><UpdateBar /><StoreBar catalog={catalog} /><ActivityBar onOpen={() => state.go({ page: 'activity' })} /></>}

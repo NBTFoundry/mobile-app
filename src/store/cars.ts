@@ -128,7 +128,12 @@ async function readIndex(): Promise<Index> {
   }
 }
 
-const writeIndex = (index: Index) => SecureStore.setItemAsync(INDEX, JSON.stringify(index));
+const storeOptions = (): SecureStore.SecureStoreOptions | undefined =>
+  SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY !== undefined
+    ? { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
+    : undefined;
+const putItem = (key: string, value: string) => SecureStore.setItemAsync(key, value, storeOptions());
+const writeIndex = (index: Index) => putItem(INDEX, JSON.stringify(index));
 
 export async function loadCars(): Promise<{ cars: CarRecord[]; selected?: string }> {
   const index = await readIndex();
@@ -154,7 +159,7 @@ function mutate<T>(run: () => Promise<T>): Promise<T> {
 
 export function saveCar(car: CarRecord, select = false): Promise<void> {
   return mutate(async () => {
-    await SecureStore.setItemAsync(entry(car.id), JSON.stringify(car));
+    await putItem(entry(car.id), JSON.stringify(car));
     const index = await readIndex();
     if (!index.ids.includes(car.id)) index.ids.push(car.id);
     if (select) index.selected = car.id;
@@ -178,6 +183,31 @@ export function forgetCar(id: string): Promise<void> {
   });
 }
 
+/** Rewrites existing entries with current storage options (e.g. device-only Keychain on iOS). */
+export function tightenCarStorage(): Promise<void> {
+  return mutate(async () => {
+    const rawIndex = await SecureStore.getItemAsync(INDEX);
+    if (rawIndex !== null) await putItem(INDEX, rawIndex);
+    const index = await readIndex();
+    for (const id of index.ids) {
+      const raw = await SecureStore.getItemAsync(entry(id));
+      if (raw !== null) await putItem(entry(id), raw);
+    }
+  });
+}
+
+/** Removes every paired car and the index, returning any car ids that were listed. */
+export function clearAllCars(): Promise<string[]> {
+  return mutate(async () => {
+    const index = await readIndex();
+    for (const id of index.ids) {
+      await SecureStore.deleteItemAsync(entry(id));
+    }
+    await SecureStore.deleteItemAsync(INDEX);
+    return index.ids;
+  });
+}
+
 /** 16 hex digits from the platform's SecureRandom. */
 export function newCarId(): string {
   return CarLink.randomHex(8);
@@ -191,7 +221,7 @@ function patchCar(id: string, patch: Partial<Pick<CarRecord, 'name' | 'apps' | '
     const current = cars.find(car => car.id === id);
     if (!current) return undefined;
     const updated = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) };
-    await SecureStore.setItemAsync(entry(id), JSON.stringify(updated));
+    await putItem(entry(id), JSON.stringify(updated));
     return updated;
   });
 }
@@ -220,7 +250,7 @@ export function rememberConnection(id: string, keyId: string, connection: CarCon
     if (!current) return undefined;
     const record = checkRecord(usingConnection(current, connection));
     if (!record) throw new Error('Invalid car connection');
-    await SecureStore.setItemAsync(entry(id), JSON.stringify(record));
+    await putItem(entry(id), JSON.stringify(record));
     return record;
   });
 }

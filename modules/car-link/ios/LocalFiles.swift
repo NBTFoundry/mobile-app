@@ -23,6 +23,21 @@ enum LocalFiles {
     return file
   }
 
+  /** Marks an existing file or directory inside the app's Documents or Library folders as
+   * excluded from iCloud and device backups. */
+  static func excludeFromBackup(_ uri: String) throws {
+    guard uri.hasPrefix("file://"), let url = URL(string: uri), url.isFileURL else { throw LinkError("file") }
+    let target = url.standardizedFileURL.resolvingSymlinksInPath()
+    let home = URL(fileURLWithPath: NSHomeDirectory())
+    let allowed = ["Documents", "Library"].map { home.appendingPathComponent($0).resolvingSymlinksInPath().path }
+    guard allowed.contains(where: { target.path == $0 || target.path.hasPrefix($0 + "/") }),
+          FileManager.default.fileExists(atPath: target.path) else { throw LinkError("file") }
+    var mutable = target
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    do { try mutable.setResourceValues(values) } catch { throw LinkError("file") }
+  }
+
   static func size(_ file: URL) -> Int64 {
     ((try? FileManager.default.attributesOfItem(atPath: file.path)[.size]) as? NSNumber)?.int64Value ?? -1
   }

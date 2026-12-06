@@ -31,6 +31,8 @@ type CarLinkNative = {
   appVersion(): { name: string; code: number };
   /** Stops the upload of a request in flight (its progress id): it fails with `stopped`. */
   cancel(progressId: string): void;
+  /** iOS only: marks an existing file or folder inside app storage as excluded from backups. */
+  excludeFromBackup?(uri: string): void;
   readRange?(uri: string, offset: number, length: number): Promise<string>;
   inspect(uri: string, headSize: number): Promise<{ size: number; sha256: string; head: string }>;
   request(request: NativeLinkRequest): Promise<{

@@ -66,6 +66,16 @@ public class CarLinkModule: Module {
     Name("CarLink")
     Events("onProgress", "onNetwork")
 
+    OnCreate {
+      if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+        try? LocalFiles.excludeFromBackup(docs.absoluteString)
+      }
+    }
+
+    Function("excludeFromBackup") { (uri: String) in
+      try? LocalFiles.excludeFromBackup(uri)
+    }
+
     AsyncFunction("join") { (ssid: String, passphrase: String, promise: Promise) in
       self.joins.async {
         do { promise.resolve(try self.network.join(ssid: ssid, passphrase: passphrase)) } catch { Self.reject(promise, error) }

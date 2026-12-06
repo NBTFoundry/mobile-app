@@ -59,14 +59,10 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 
 ## Differences to settle
 
-- No back button on the phone: every page has Back; a swipe from the edge is to add.
-- The QR scanner is the system's, not Google's ML Kit: the privacy page gets an iOS part.
 - App Store Connect asks what Play's Data safety form asks (`store/listing.md`): the account
   owner's answers. Encryption: `ITSAppUsesNonExemptEncryption` is false (system HTTPS, signing
   only); the installer core (SSH) on iOS makes it true, with the export answers that follow.
 - An application's package picked from Files, a log shared: check both on a device.
-- The Car tab's first screen still says to install NBT Manager first, which an iPhone cannot
-  do yet: an iOS text (seven languages) pointing to the desktop installer or an Android phone.
 
 ## In place
 
@@ -74,6 +70,14 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
   `org.nbtfoundry.manager`, the local network text, the Hotspot Configuration entitlement);
   no Face ID text (SecureStore without authentication); the permission texts in the seven
   languages (`locales`).
+- Privacy and storage (`src/store/cars.ts`, `src/store/iosStorage.ts`, `src/store/library.ts`,
+  `CarLink.excludeFromBackup`, `DeviceKey.removeAll`): paired cars use
+  `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; fresh iOS installs wipe leftover Keychain cars and keys
+  while upgrades tighten existing records in place; `Documents/` and `library/` are marked
+  excluded from backups.
+- Car tab onboarding (`src/screens/CarScreen.tsx`): iOS copy in seven languages pointing to the
+  desktop installer, with Wi-Fi QR and USB pairing.
+- Navigation (`src/ui/EdgeSwipeBack.tsx`): left-edge swipe-back on pushed screens on iOS.
 - The home-screen icon in light, dark and tinted (iOS 18 and later; `scripts/ios_icons.py` draws
   the last two from the website's mark).
 - The Google Play bar (`StoreBar`) stays off on iOS: the catalog's `phone` is the Play build.

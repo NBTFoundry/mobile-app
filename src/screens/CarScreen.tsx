@@ -39,7 +39,7 @@ export function CarScreen({ state }: { state: AppState }) {
       <Panel style={styles.heroPanel}>
         <CarHero state="off" />
         <Heading center>{t('car.welcome')}</Heading>
-        <Body muted center>{t('car.setupIntro')}</Body>
+        <Body muted center>{t(installerAvailable ? 'car.setupIntro' : 'car.setupIntroNoInstaller')}</Body>
       </Panel>
       {installerAvailable ? (
         <Panel>
@@ -62,8 +62,8 @@ export function CarScreen({ state }: { state: AppState }) {
             <Strong>{t('common.pairCar')}</Strong>
           </View>
         </View>
-        <Body muted>{t('car.pairDetail')}</Body>
-        <Button label={t('common.pairCar')} kind="secondary" onPress={() => state.go({ page: 'pairing' })} />
+        <Body muted>{t(usbAvailable() ? 'car.pairDetailUsb' : 'car.pairDetail')}</Body>
+        <Button label={t('common.pairCar')} kind={installerAvailable ? 'secondary' : 'primary'} onPress={() => state.go({ page: 'pairing' })} />
       </Panel>
       {__DEV__ ? <Row title={t('car.development')} onPress={() => state.go({ page: 'cars' })} /> : null}
     </ScrollView>

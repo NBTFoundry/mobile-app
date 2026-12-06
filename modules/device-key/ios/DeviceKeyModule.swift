@@ -39,6 +39,10 @@ public class DeviceKeyModule: Module {
     AsyncFunction("remove") { (alias: String) in
       Self.delete(try Self.tag(alias))
     }
+
+    AsyncFunction("removeAll") {
+      Self.deleteAll()
+    }
   }
 
   static func fail(_ code: String) -> Exception {
@@ -71,6 +75,25 @@ public class DeviceKeyModule: Module {
 
   private static func delete(_ tag: Data) {
     SecItemDelete(query(tag) as CFDictionary)
+  }
+
+  private static func deleteAll() {
+    let q: [CFString: Any] = [
+      kSecClass: kSecClassKey,
+      kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
+      kSecAttrKeyClass: kSecAttrKeyClassPrivate,
+      kSecMatchLimit: kSecMatchLimitAll,
+      kSecReturnAttributes: true,
+    ]
+    var items: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &items) == errSecSuccess,
+          let list = items as? [[String: Any]] else { return }
+    let prefix = Data("nbtmgr-".utf8)
+    for entry in list {
+      if let tag = entry[kSecAttrApplicationTag as String] as? Data, tag.starts(with: prefix) {
+        delete(tag)
+      }
+    }
   }
 
   /** The Secure Enclave first; a software key only where it is missing. */

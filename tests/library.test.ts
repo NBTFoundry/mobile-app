@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** The library keeps one version per application: the newest. */
 import { createHash } from 'crypto';
+import { CarLink } from '../modules/car-link';
 import { addPackage, loadLibrary, managerChoice, type LibraryEntry } from '../src/store/library';
 
 const files = new Map<string, string>();
@@ -37,8 +38,10 @@ jest.mock('../modules/car-link', () => ({
       const sha256 = jest.requireActual('crypto').createHash('sha256').update(content).digest('hex');
       return { size: content.length, sha256, head: Buffer.from(content).toString('hex') };
     },
+    excludeFromBackup: jest.fn(),
   },
 }));
+const carLinkMock = CarLink as { excludeFromBackup?: jest.Mock };
 jest.mock('../src/protocol/packageHeader', () => ({
   HEAD_READ: 64,
   parsePackageHead: (head: Uint8Array) => {
@@ -55,7 +58,7 @@ const pick = (content: string) => {
 const stored = () => [...files.keys()].filter(uri => uri.startsWith('doc:/library/') && uri.endsWith('.nbt'));
 const add = (entries: LibraryEntry[], content: string) => addPackage(entries, pick(content), `${content}.nbt`);
 
-beforeEach(() => files.clear());
+beforeEach(() => { files.clear(); carLinkMock.excludeFromBackup = jest.fn(); });
 
 it('replaces an older version of the same application', async () => {
   const first = await add([], 'snes9x 1.0 5');
@@ -131,4 +134,16 @@ describe('managerChoice', () => {
     expect(managerChoice([full], undefined)).toBe(full);
     expect(managerChoice([full], null)).toBe(full);
   });
+});
+
+it('marks the library folder excluded from backups when available and ignores its absence', async () => {
+  await add([], 'snes9x 1.0 5');
+  expect(carLinkMock.excludeFromBackup).toHaveBeenCalledWith('doc:/library');
+
+  carLinkMock.excludeFromBackup!.mockClear();
+  await loadLibrary();
+  expect(carLinkMock.excludeFromBackup).toHaveBeenCalledWith('doc:/library');
+
+  delete carLinkMock.excludeFromBackup;
+  await expect(add([], 'pcsx 0.1 3')).resolves.toMatchObject({ outcome: 'added' });
 });

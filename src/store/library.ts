@@ -19,6 +19,13 @@ export type LibraryEntry = {
 const dir = () => new Directory(Paths.document, 'library');
 const indexFile = () => new File(dir(), 'index.json');
 export const packageFile = (sha256: string) => new File(dir(), `${sha256}.nbt`);
+const excludeLibrary = () => {
+  try {
+    CarLink.excludeFromBackup?.(dir().uri);
+  } catch {
+    // Best-effort on iOS.
+  }
+};
 
 export class LibraryError extends Error {
   constructor(readonly code: 'not-a-package' | 'unreadable' | 'storage') {
@@ -53,6 +60,7 @@ export async function loadLibrary(): Promise<LibraryEntry[]> {
   try {
     const file = indexFile();
     if (!file.exists) return [];
+    excludeLibrary();
     const raw = JSON.parse(await file.text()) as unknown;
     if (!Array.isArray(raw)) return [];
     const entries: LibraryEntry[] = [];
@@ -103,6 +111,7 @@ function forget(dropped: LibraryEntry[]): void {
 async function save(entries: LibraryEntry[]): Promise<void> {
   try {
     if (!dir().exists) dir().create({ intermediates: true });
+    excludeLibrary();
     await indexFile().write(JSON.stringify(entries.map(({ sha256, fileName, addedAt }) => ({ sha256, fileName, addedAt }))));
   } catch {
     throw new LibraryError('storage');
@@ -128,6 +137,7 @@ export async function addPackage(entries: LibraryEntry[], cacheUri: string, file
   const held = newestFor(entries, place);
   try {
     if (!dir().exists) dir().create({ intermediates: true });
+    excludeLibrary();
     const target = packageFile(checked.sha256);
     if (target.exists) target.delete();
     await new File(cacheUri).move(target);

@@ -8,6 +8,8 @@ type DeviceKeyNative = {
   publicKey(alias: string): Promise<string | null>;
   sign(alias: string, text: string): Promise<string>;
   remove(alias: string): Promise<void>;
+  /** iOS only: deletes every car signing key created by this app (fresh-install cleanup). */
+  removeAll?(): Promise<void>;
 };
 
 /** P-256 keys in the Android Keystore, one per car; alias `car-<16 hex>`. */

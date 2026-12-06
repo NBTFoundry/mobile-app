@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
-import { checkRecord, forgetCar, loadCars, rememberApps, rememberHealth, rememberConnection, renameCar, savedConnection, saveCar, type CarRecord } from '../src/store/cars';
-/** Delayed car reads must preserve edits and respect a forgotten pairing. */
+import {
+  checkRecord, clearAllCars, forgetCar, loadCars, rememberApps, rememberHealth, rememberConnection,
+  renameCar, savedConnection, saveCar, tightenCarStorage, type CarRecord,
+} from '../src/store/cars';
+
 const storage = new Map<string, string>();
+let deviceOnly: number | undefined;
+const setCalls: { key: string; value: string; options: unknown }[] = [];
 jest.mock('expo-secure-store', () => ({
+  get WHEN_UNLOCKED_THIS_DEVICE_ONLY() { return deviceOnly; },
   getItemAsync: async (key: string) => storage.get(key) ?? null,
-  setItemAsync: async (key: string, value: string) => { storage.set(key, value); },
+  setItemAsync: async (key: string, value: string, options?: unknown) => {
+    setCalls.push({ key, value, options });
+    storage.set(key, value);
+  },
   deleteItemAsync: async (key: string) => { storage.delete(key); },
 }));
 jest.mock('../modules/car-link', () => ({ CarLink: {} }));
@@ -15,7 +24,7 @@ const car: CarRecord = {
   keyId: 'ab'.repeat(32), protection: 'tee',
 };
 const apps = [{ id: 'test', version: 'v2', sequence: '2', running: false }];
-beforeEach(() => storage.clear());
+beforeEach(() => { storage.clear(); setCalls.length = 0; deviceOnly = undefined; });
 
 it('preserves a rename when an outstanding application read completes', async () => {
   await saveCar(car, true);
@@ -121,4 +130,37 @@ it('drops malformed, nested and same-method alternates while preserving the orig
   expect(checkRecord({ ...car, alternate: { ...usb, usbId: 'invalid' } })?.alternate).toBeUndefined();
   expect(checkRecord({ ...car, alternate: car })?.alternate).toBeUndefined();
   expect(checkRecord({ ...car, alternate: { ...usb, alternate: car } })?.alternate).toEqual(usb);
+});
+
+it('uses device-only Keychain accessibility when defined and tightens existing records', async () => {
+  const rawCar = JSON.stringify(car);
+  const rawIndex = JSON.stringify({ ids: [car.id], selected: car.id });
+  storage.set(`car.${car.id}`, rawCar);
+  storage.set('cars.index', rawIndex);
+  deviceOnly = 6;
+  await tightenCarStorage();
+  expect(storage.get(`car.${car.id}`)).toBe(rawCar);
+  expect(storage.get('cars.index')).toBe(rawIndex);
+  expect(setCalls).toEqual([
+    { key: 'cars.index', value: rawIndex, options: { keychainAccessible: 6 } },
+    { key: `car.${car.id}`, value: rawCar, options: { keychainAccessible: 6 } },
+  ]);
+
+  setCalls.length = 0;
+  await saveCar(car, true);
+  await renameCar(car.id, 'Updated');
+  await rememberConnection(car.id, car.keyId, { connection: 'usb', usbId: 'ab'.repeat(16) });
+  expect(setCalls.length).toBeGreaterThan(0);
+  for (const call of setCalls) {
+    expect(call.options).toEqual({ keychainAccessible: 6 });
+  }
+});
+
+it('clears all paired cars and returns the cleared ids', async () => {
+  const other = { ...car, id: 'fedcba9876543210', keyAlias: 'car-fedcba9876543210' };
+  await saveCar(car);
+  await saveCar(other, true);
+  expect(await clearAllCars()).toEqual([car.id, other.id]);
+  expect(storage.size).toBe(0);
+  expect((await loadCars()).cars).toEqual([]);
 });
