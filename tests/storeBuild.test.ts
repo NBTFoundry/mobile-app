@@ -6,6 +6,7 @@ import { catalogStoreBuild, newestStoreBuild, STORE_HOLD_MS, storeBuildToOffer, 
 
 jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
 jest.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
+jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 
 const phone = { version: '0.4.0', build: 1014, runtime: '0.4.0-f0f4e761e3e6' };
 

@@ -40,9 +40,9 @@ const config: ExpoConfig = {
     icon: { light: './assets/icon.png', dark: './assets/icon-dark.png', tinted: './assets/icon-tinted.png' },
     runtimeVersion: runtimeVersion(__dirname, 'ios'),
     // Mixed localizations: iOS shows the permission texts of `locales` in the phone's language.
-    // Non-exempt encryption: the installer core embeds russh/rustls (SSH + TLS activation relay).
+    // Installer UI is hidden on iOS pending approval; the russh/rustls core remains bundled.
     infoPlist: { NSLocalNetworkUsageDescription: 'Reach your car over Wi-Fi or an Ethernet adapter.',
-      CFBundleAllowMixedLocalizations: true, ITSAppUsesNonExemptEncryption: true },
+      CFBundleAllowMixedLocalizations: true, ITSAppUsesNonExemptEncryption: false },
     // Joining the car's Wi-Fi and finding its gateway by UDP broadcast (installer Enable SSH).
     entitlements: {
       'com.apple.developer.networking.HotspotConfiguration': true,

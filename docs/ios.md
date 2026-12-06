@@ -4,7 +4,9 @@
 In progress, on main since 3 December 2026. `device-key`, `car-link`, and `car-install` all
 have their iOS sides (Swift under `modules/<name>/ios/`, plus the Rust installer XCFramework
 in `car-install`): pairing, the apps, settings, logs, files, and the in-app installer all work
-on iOS. Not yet run with a car.
+on iOS. The installer UI is temporarily hidden by `IOS_INSTALLER_VISIBLE` in
+`modules/car-install/index.ts` pending approval; the native core stays bundled. Changing
+that JavaScript gate can restore the UI through a compatible OTA update. Not yet run with a car.
 
 Build on an iPhone from a Mac: `yarn expo prebuild --platform ios`, `pod install` in `ios/`,
 then `yarn expo run:ios --device` (or Xcode, with a team of the Apple Developer Program: free
@@ -60,15 +62,17 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 ## Differences to settle
 
 - App Store Connect asks what Play's Data safety form asks (`store/listing.md`): the account
-  owner's answers. Encryption: `ITSAppUsesNonExemptEncryption` is `true` (the installer core
-  embeds `russh`/`rustls` for SSH and the activation relay TLS connection); answer the App Store
-  Connect export compliance prompts accordingly (open-source publicly available encryption).
+  owner's answers. `ITSAppUsesNonExemptEncryption` is temporarily `false` while the installer
+  UI is hidden. The bundled core still embeds `russh`/`rustls` for SSH and activation relay
+  TLS; hiding the UI does not establish an export-compliance exemption. Approval and the
+  appropriate declaration must be settled before release. Info.plist changes, including
+  `ITSEncryptionExportComplianceCode`, require a new native build and cannot travel through OTA.
 - An application's package picked from Files, a log shared, and an in-car installer run: check on a real device.
 
 ## In place
 
 - `app.config.ts`: `ios` in `platforms` and the `ios` block (bundle identifier
-  `org.nbtfoundry.manager`, the local network text, `ITSAppUsesNonExemptEncryption: true`, and
+  `org.nbtfoundry.manager`, the local network text, `ITSAppUsesNonExemptEncryption: false`, and
   the Hotspot Configuration and Multicast Networking entitlements:
   `com.apple.developer.networking.HotspotConfiguration` and
   `com.apple.developer.networking.multicast`); no Face ID text (SecureStore without
