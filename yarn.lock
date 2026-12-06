@@ -5132,6 +5132,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-insights@npm:58.0.11":
+  version: 58.0.11
+  resolution: "expo-insights@npm:58.0.11"
+  dependencies:
+    expo-eas-client: "npm:~58.0.2"
+  peerDependencies:
+    expo: "*"
+  checksum: 10c0/ff82574a9e1a650d4777823d73240408797d4da62e57ebd76ea95e6fb30ceee8968fe1d162158ab685375971456cc504ddd85c9bddd856ee095149de4f36f938
+  languageName: node
+  linkType: hard
+
 "expo-json-utils@npm:~58.0.1":
   version: 58.0.1
   resolution: "expo-json-utils@npm:58.0.1"
@@ -8021,6 +8032,7 @@ __metadata:
     expo-dev-client: "npm:58.0.20"
     expo-document-picker: "npm:58.0.5"
     expo-file-system: "npm:58.0.13"
+    expo-insights: "npm:58.0.11"
     expo-keep-awake: "npm:58.0.4"
     expo-observe: "npm:58.1.0"
     expo-secure-store: "npm:58.0.3"

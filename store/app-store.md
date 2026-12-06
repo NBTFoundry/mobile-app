@@ -32,8 +32,10 @@ Tracking: no. Data collected, none linked to the user's identity:
 - **Diagnostics › Crash data, Performance data:** analytics (start-up times, errors, crashes;
   turned off in More › Settings) and scrubbed car crash reports. Purposes: Analytics, App
   functionality.
-- **Identifiers › Device ID:** a random number for this installation, sent with update checks
-  and analytics. Purposes: App functionality, Analytics.
+- **Usage Data › Product Interaction:** basic cold-launch counts (`APP_LAUNCH`: app version and
+  iOS version; always sent once on cold start). Purpose: Analytics.
+- **Identifiers › Device ID:** a random number for this installation, sent with update checks,
+  cold-launch usage pings, and analytics. Purposes: App functionality, Analytics.
 
 Privacy policy: https://nbtfoundry.github.io/privacy.html
 
@@ -51,9 +53,10 @@ NBT Manager puts new apps on the iDrive 6 screen of a BMW, a MINI or a Toyota GR
 • Install, update and remove them over the car's Wi-Fi. The car checks every package's signature and you confirm each install on iDrive. A bad update rolls back by itself.
 • Change an application's settings while it runs, send it files such as games you own, read logs and crash reports.
 • Your car's look: the app takes the BMW, MINI or Supra theme of the car you select, in light or dark, or the one you choose.
+• First install: put NBT Manager on a car over a Wi-Fi ENET adapter, or an ENET cable with a USB Ethernet adapter.
 • English, French, German, Italian, Spanish, Chinese and Japanese.
 
-Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles) and NBT Manager on it, installed once with the free desktop installer (Windows, macOS, Linux) and an ENET cable. Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Start-up times, crashes and scrubbed car crash reports are shared to fix problems; switches in More › Settings turn them off.
+Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Install NBT Manager on it from this app or with the free desktop installer (Windows, macOS, Linux) and an ENET cable. Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Basic app launch counts are sent on start; start-up times, crashes and scrubbed car crash reports are shared to fix problems and can be turned off in More › Settings.
 
 Warning: installing or modifying head-unit software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided as is; use at your own risk. Use applications only while parked.
 
@@ -84,4 +87,4 @@ Most car functions require physical access to a BMW NBT Evo head unit. Without a
 - **Beta App Description:** NBT Manager is the phone side of NBTFoundry, a free, open-source project that adds apps to cars with a BMW NBT Evo head unit (iDrive 6): BMW, MINI and the Toyota GR Supra. Pair the phone with the car once, with a code shown on the car's screen. Then install, update and remove the car's apps over the car's own Wi-Fi, change their settings and read their logs. The car checks every package's signature and asks the driver to confirm each install.
 - **Feedback email:** the developer account's. **Marketing URL:** https://nbtfoundry.github.io.
   **Privacy Policy URL:** https://nbtfoundry.github.io/privacy.html
-- **What to Test** (per build, external group): First iPhone build. Please try: pairing (Car › Pair a car: scan the code on the iDrive screen, allow joining the car's Wi-Fi and Local Network access, compare the six digits); installing an app from Apps and confirming it on iDrive; Car › Self test and Car › Logs. NBT Manager's first install on the car still needs the desktop installer. Tell us whether wireless CarPlay was connected at the time.
+- **What to Test** (per build, external group): Build 10 adds in-app NBT Manager installation (`Car › Install NBT Manager`) over a Wi-Fi ENET adapter or a USB Ethernet ENET cable. Please try: installing or updating NBT Manager on the car if needed; pairing (`Car › Pair a car`: scan the code on the iDrive screen, allow joining the car's Wi-Fi and Local Network access, compare the six digits, or try a USB data cable); installing an app from Apps and confirming it on iDrive; `Car › Self test` and `Car › Logs`. Tell us whether wireless CarPlay was connected at the time.

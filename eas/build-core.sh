@@ -9,11 +9,20 @@ set -euo pipefail
 [[ -n "${EAS_BUILD:-}" ]] || { echo "eas/build-core.sh: only for EAS builds"; exit 0; }
 platform="${EAS_BUILD_PLATFORM:-android}"
 [[ "$platform" == "android" || "$platform" == "ios" ]] || exit 0
+phase="${1:-}"
+if [[ "$platform" == "ios" && "$phase" == "post-install" ]]; then exit 0; fi
+if [[ "$platform" == "android" && "$phase" == "pre-install" ]]; then exit 0; fi
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=pins.env
 source "$root/eas/pins.env"
 work="$(mktemp -d)"
+cleanup() {
+  local rc=$?
+  rm -rf "$work"
+  exit "$rc"
+}
+trap cleanup EXIT
 
 fail() { echo "eas/build-core.sh: $*" >&2; exit 1; }
 

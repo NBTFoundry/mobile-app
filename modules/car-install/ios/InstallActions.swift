@@ -59,11 +59,13 @@ final class InstallActions {
         maxStdout: UInt32(limit),
         seconds: UInt32(seconds)
       )
+      let exitValue: Any = result.exit.map { Double($0) as Any } ?? NSNull()
+      let signalValue: Any = result.signal ?? NSNull()
       return [
         "stdout": String(decoding: result.stdout, as: UTF8.self),
         "stderr": String(decoding: result.stderr, as: UTF8.self),
-        "exit": result.exit.map { Double($0) } ?? NSNull(),
-        "signal": result.signal ?? NSNull(),
+        "exit": exitValue,
+        "signal": signalValue,
         "truncated": result.truncated,
       ]
     }

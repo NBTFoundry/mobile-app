@@ -29,13 +29,13 @@ final class InstallNetworks {
           mobileData: selected.mobileData,
           cable: selected.cable
         )
-      case .failure(let code):
-        if code == "no-address" && attempt + 1 < Self.retryLimit {
+      case .failure(let err):
+        if err == .noAddress && attempt + 1 < Self.retryLimit {
           Thread.sleep(forTimeInterval: Self.retryDelay)
           continue
         }
-        detail(code == "no-address" ? "Car interface has no IPv4 address." : "No car network interface was available.")
-        throw InstallError(code: code)
+        detail(err == .noAddress ? "Car interface has no IPv4 address." : "No car network interface was available.")
+        throw InstallError(code: err.rawValue)
       }
     }
     throw InstallError(code: "no-wifi")
@@ -106,13 +106,5 @@ final class InstallNetworks {
       guard let index = indexes[name] else { return nil }
       return InterfaceSnapshot(name: name, index: index, addresses: addresses[name] ?? [])
     }
-  }
-}
-
-private extension NSLock {
-  func withLock<T>(_ body: () -> T) -> T {
-    lock()
-    defer { unlock() }
-    return body()
   }
 }

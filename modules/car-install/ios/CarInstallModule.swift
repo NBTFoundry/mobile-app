@@ -169,6 +169,8 @@ public class CarInstallModule: Module {
         ]
       } catch let error as InstallError {
         throw Self.fail(error)
+      } catch {
+        throw Self.fail(InstallError(code: "invalid"))
       }
     }
 
@@ -207,9 +209,9 @@ public class CarInstallModule: Module {
       }
     }
 
-    Function("confirmActivation") { (approve: Bool) in self.current()?.confirmActivation(approve: approve) }
-    Function("disconnect") { self.current()?.disconnect() }
-    OnDestroy { self.current()?.disconnect() }
+    Function("confirmActivation") { (approve: Bool) in _ = self.current()?.confirmActivation(approve: approve) }
+    Function("disconnect") { _ = self.current()?.disconnect() }
+    OnDestroy { _ = self.current()?.disconnect() }
   }
 
   private func handleEvent(_ event: InstallerEvent) {
@@ -228,7 +230,8 @@ public class CarInstallModule: Module {
     case .detail(let text):
       return ["type": "detail", "text": text]
     case .confirmActivation(let host, let hint):
-      return ["type": "confirmActivation", "host": host, "hint": hint ?? NSNull()]
+      let hintValue: Any = hint ?? NSNull()
+      return ["type": "confirmActivation", "host": host, "hint": hintValue]
     case .phase(let index, let count, let label, let bytes):
       return ["type": "phase", "index": Int(index), "count": Int(count), "label": label, "bytes": Double(bytes)]
     case .connected:

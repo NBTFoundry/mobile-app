@@ -16,14 +16,12 @@ out="$root/modules/car-install/ios/generated"
 
 fail() { echo "build-installer-core-ios: $*" >&2; exit 1; }
 
-profile=()
 profile_dir="debug"
 mode="all"
 
 for arg in "$@"; do
   case "$arg" in
     --release)
-      profile=(--release)
       profile_dir="release"
       ;;
     --device-only)
@@ -67,13 +65,22 @@ done
 
 export IPHONEOS_DEPLOYMENT_TARGET=16.4
 bindgen_dir="$(mktemp -d)"
-trap 'rm -rf "$bindgen_dir"' EXIT
+cleanup() {
+  local rc=$?
+  rm -rf "$bindgen_dir"
+  exit "$rc"
+}
+trap cleanup EXIT
 
 cd "$source_dir"
 libs=()
 for rust_target in "${targets[@]}"; do
-  CARGO_PROFILE_DEV_DEBUG=false \
-    cargo build -p nbt-installer-mobile --target "$rust_target" "${profile[@]}" --locked --target-dir "$target"
+  if [[ "$profile_dir" == "release" ]]; then
+    cargo build -p nbt-installer-mobile --target "$rust_target" --release --locked --target-dir "$target"
+  else
+    CARGO_PROFILE_DEV_DEBUG=false \
+      cargo build -p nbt-installer-mobile --target "$rust_target" --locked --target-dir "$target"
+  fi
   lib="$target/$rust_target/$profile_dir/libnbt_installer.a"
   [[ -f "$lib" ]] || fail "cargo produced no static library at $lib"
   libs+=("$lib")

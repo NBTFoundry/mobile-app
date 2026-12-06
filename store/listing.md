@@ -49,12 +49,15 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
     Send crash reports from the car, both on by default with separate switches in More › Settings),
     purpose Analytics / App functionality. Car crash reports from all valid applications use a diagnostic-only format filtered on the phone before upload,
     after the crash disclosure. They carry no user or installation identifier; unknown log prose is omitted.
+  - App activity → App interactions: collected, not shared, required (cold-launch usage
+    count with app version, platform, and Android version sent once on cold start via
+    `expo-insights`; no switch), purpose Analytics.
   - App info and performance → Diagnostics: collected, not shared, purpose Analytics. Required
     for Google's ML Kit (the QR scanner sends device information); the app's own start-up
     times and car crash diagnostics are optional.
   - Device or other IDs: collected, not shared, purpose Analytics and App functionality: a
     random id of the installation, sent to Expo with an app update check (when the app opens or comes back to the front,
-    always) and with analytics. (Car crash report uploads send no installation id.)
+    always), with a cold-launch usage ping (always), and with analytics. (Car crash report uploads send no installation id.)
 - **Advertising ID:** no.
 - **Target audience:** 18 and over.
 - **Content rating:** utility; no user-generated content, no sharing of location, no purchases.

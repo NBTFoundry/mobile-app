@@ -94,3 +94,14 @@ Start-up times, unhandled errors and crashes, sent to Expo with the same install
 - Read them in the Expo dashboard's Observe tab, or `npx eas-cli observe:metrics-summary`.
 - The app's own texts never name Expo: users see "updates" and "analytics".
 - Source maps go up with store builds (`uploadSourceMaps`) and with `yarn ota`.
+
+## Usage insights (expo-insights)
+
+One cold-launch `APP_LAUNCH` ping (`eas_client_id`, project id, app version, platform, and
+OS version), sent natively to Expo (`https://i.expo.dev/v1/c/<projectId>`) once per cold
+start with no consent switch.
+
+- Autolinked via `expo-insights` (no JS import or config plugin needed; reads `extra.eas.projectId`).
+- Read in the Expo dashboard's Insights tab.
+- Documented alongside update checks in `site/privacy.html`, `store/listing.md`, and
+  `store/app-store.md`.

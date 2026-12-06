@@ -165,13 +165,13 @@ struct CarInstallTests {
       interfaces: [vpn, usbDown],
       path: PathSnapshot(wiredNames: ["en3"], wifiNames: [], cellularSatisfied: true, wifiSatisfied: false)
     )
-    check(noAddrRes == .failure("no-address"), "unaddressed wired interface must return no-address")
+    check(noAddrRes == .failure(.noAddress), "unaddressed wired interface must return no-address")
 
     let noWifiRes = selectInstallNetwork(
       interfaces: [vpn],
       path: PathSnapshot(wiredNames: [], wifiNames: [], cellularSatisfied: true, wifiSatisfied: false)
     )
-    check(noWifiRes == .failure("no-wifi"), "only VPN/cellular interfaces must return no-wifi")
+    check(noWifiRes == .failure(.noWifi), "only VPN/cellular interfaces must return no-wifi")
 
     print("CarInstallTests: all passed")
   }

@@ -83,9 +83,9 @@ export type CarInstallNative = {
   addListener(event: 'onEvent', listener: (event: InstallerEvent) => void): EventSubscription;
 };
 
-/** Installs NBT Manager over a Wi-Fi ENET adapter. Errors carry a fixed code in `message`. */
+/** Installs NBT Manager on a car via the Rust installer core (Android and iOS). Errors carry a fixed code in `message`. */
 const native = requireOptionalNativeModule<ActionHost>('CarInstall');
-/** Android only for now: the installer core has no iOS side yet (docs/ios.md). */
+/** Available when either the Android or iOS `CarInstall` native module is linked. */
 export const installerAvailable = native !== null;
 /** Use only when `installerAvailable`: the installer's screens and rows are hidden otherwise. */
 export const CarInstallHost = native;

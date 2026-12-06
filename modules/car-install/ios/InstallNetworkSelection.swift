@@ -40,12 +40,17 @@ private func isLocalCarAddress(_ ip: String) -> Bool {
   return (16...31).contains(second)
 }
 
+enum NetworkSelectionError: String, Error, Equatable {
+  case noAddress = "no-address"
+  case noWifi = "no-wifi"
+}
+
 /** Pure car-interface selection for iOS wired USB Ethernet adapters and Wi-Fi ENET adapters. */
 func selectInstallNetwork(
   interfaces: [InterfaceSnapshot],
   path: PathSnapshot,
   networkOrder: [String]? = nil
-) -> Result<SelectedCarNetwork, String> {
+) -> Result<SelectedCarNetwork, NetworkSelectionError> {
   let valid = interfaces.filter { $0.index > 0 && !isExcluded($0.name) }
 
   let wiredAll = valid.filter {
@@ -112,7 +117,7 @@ func selectInstallNetwork(
     return .success(selected)
   }
   if !wiredAll.isEmpty || !wifiAll.isEmpty {
-    return .failure("no-address")
+    return .failure(.noAddress)
   }
-  return .failure("no-wifi")
+  return .failure(.noWifi)
 }

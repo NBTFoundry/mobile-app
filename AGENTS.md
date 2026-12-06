@@ -29,9 +29,11 @@ native module. Test fixtures do not establish compatibility with a car.
   and release-signing checks separately.
 - Debug builds may reach a desk car through the workstation (`setDeskIp`); keep
   that path unavailable in release builds.
-- Nothing goes to the car by itself, and the app goes online by itself for four
+- Nothing goes to the car by itself, and the app goes online by itself for five
   things only: its own update (expo-updates: looked for when it opens
   or comes back to the front, downloaded, started the next time; no switch),
+  a cold-launch usage ping (expo-insights: `app_version`, `platform`,
+  `os_version`, and the installation id, sent once per cold start; no switch),
   the catalog when it opens (no switch either), analytics (Expo Observe;
   log no car, package or file data in them), on until turned off in More,
   and scrubbed car crash reports (no personal data or installation id), on
@@ -39,8 +41,9 @@ native module. Test fixtures do not establish compatibility with a car.
   until chosen. On Android it also asks the Play Store app on the phone
   whether Play has a newer build (In-App Updates, `modules/play-update`).
   The app's texts say "updates" and "analytics", never Expo.
-  The privacy page (NBTFoundry.github.io `site/privacy.html`) and
-  `store/listing.md` must say what the app sends: change them with it.
+  The privacy page (NBTFoundry.github.io `site/privacy.html`),
+  `store/listing.md`, and `store/app-store.md` must say what the app sends:
+  change them with it.
 - An update between store builds (`yarn ota`) carries JavaScript only. Native
   changes change `plugins/runtimeVersion.js`'s value by themselves and take a
   store build; never pin the runtime version by hand (`docs/updates.md`).
