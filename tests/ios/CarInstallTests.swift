@@ -82,6 +82,52 @@ private func pack(
   return signed + signature + payloadData
 }
 
+/** CorePackages in a temporary folder: accepted copy, Documents leftover, refusal of a bad saved copy. */
+private func corePackagesTests(pem: String, privateKey: SecKey) {
+  let fm = FileManager.default
+  let root = fm.temporaryDirectory.appendingPathComponent("nbt-core-\(UUID().uuidString)", isDirectory: true)
+  defer { try? fm.removeItem(at: root) }
+  let keys = root.appendingPathComponent("keys", isDirectory: true)
+  let support = root.appendingPathComponent("support", isDirectory: true)
+  let documents = root.appendingPathComponent("documents", isDirectory: true)
+  try! fm.createDirectory(at: keys, withIntermediateDirectories: true)
+  try! fm.createDirectory(at: documents, withIntermediateDirectories: true)
+  try! pem.write(to: keys.appendingPathComponent("installer_core_public.pem"), atomically: true, encoding: .utf8)
+  let bundle = Bundle(url: keys)!
+  let store = { CorePackages(directory: support, legacy: documents, bundles: [bundle]) }
+  func file(_ name: String, _ bytes: Data) -> URL {
+    let url = root.appendingPathComponent(name)
+    try! bytes.write(to: url)
+    return url
+  }
+  let v601 = pack(privateKey: privateKey)
+  let v600 = pack(privateKey: privateKey, version: "0.6.0", sequence: "6000")
+  let v700 = pack(privateKey: privateKey, version: "0.7.0", sequence: "7000")
+  let saved = support.appendingPathComponent("installer-core.nbtc")
+
+  check((try? store().inspect(nil)) == nil, "no accepted core must be refused")
+  check((try? store().accept(file("a.nbtc", v601), expected: CoreEnvelope.sha256Hex(v601))) != nil, "valid core must be accepted")
+  check(fm.fileExists(atPath: saved.path), "accepted core must be kept in Application Support")
+  check((try? store().inspect(nil))?["sequence"] as? Double == 6001, "accepted core must be read back")
+  check((try? store().inspect(file("b.nbtc", v600))) == nil, "older core must be refused after acceptance")
+  check((try? store().accept(file("c.nbtc", v700), expected: "00")) == nil, "wrong digest must be refused")
+
+  var bad = try! Data(contentsOf: saved)
+  bad[bad.count - 1] ^= 1
+  try! bad.write(to: saved)
+  check((try? store().inspect(nil)) == nil, "a saved core failing verification must be refused, not skipped")
+  check((try? store().inspect(file("d.nbtc", v600))) == nil, "a bad saved core must not lower the floor")
+  check((try? store().accept(file("e.nbtc", v600), expected: CoreEnvelope.sha256Hex(v600))) == nil,
+        "a bad saved core must not be replaced by an older one")
+
+  try! fm.removeItem(at: saved)
+  try! v700.write(to: documents.appendingPathComponent("installer-core.nbtc"))
+  check((try? store().inspect(nil))?["sequence"] as? Double == 7000, "a core left in Documents must be moved and kept")
+  check(fm.fileExists(atPath: saved.path) && !fm.fileExists(atPath: documents.appendingPathComponent("installer-core.nbtc").path),
+        "the Documents copy must move to Application Support")
+  check((try? store().inspect(file("f.nbtc", v601))) == nil, "the moved core keeps its floor")
+}
+
 private func refused(_ bytes: Data, pem: String, floor: Int64 = 0, host: Int = 1, _ label: String) {
   do {
     _ = try CoreEnvelope.read(bytes: bytes, pem: pem, floor: floor, hostVersion: host)
@@ -130,6 +176,8 @@ struct CarInstallTests {
     refused(pack(privateKey: pair.privateKey, sequence: "06001"), pem: pem, "leading zero sequence")
     refused(pack(privateKey: pair.privateKey, payloadData: Data([0xff, 0xfe, 0xfd])), pem: pem, "invalid UTF-8")
     refused(pack(privateKey: pair.privateKey, payloadData: Data([0x61, 0x00, 0x62])), pem: pem, "NUL byte")
+
+    corePackagesTests(pem: pem, privateKey: pair.privateKey)
 
     // Network selection tests.
     let usb = InterfaceSnapshot(name: "en3", index: 7, addresses: [InterfaceAddress(ip: "169.254.12.34", prefix: 16)])

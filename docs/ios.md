@@ -12,6 +12,8 @@ Build on an iPhone from a Mac: `yarn expo prebuild --platform ios`, `pod install
 then `yarn expo run:ios --device` (or Xcode, with a team of the Apple Developer Program: free
 accounts lack the Hotspot Configuration capability) and `yarn start` for Metro. Built on an
 iPhone and on EAS (`--profile simulator`, 3 Dec).
+The accepted installer actions are kept in Application Support (`installer-core.nbtc`, excluded
+from backup); a copy that fails verification is refused, as on Android.
 
 ## Already shared
 

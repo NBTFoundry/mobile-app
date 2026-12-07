@@ -361,7 +361,6 @@ export const en = {
   'installer.cableStep3Ios': 'Wait a few seconds for your iPhone to configure the Ethernet adapter automatically.',
   'installer.cableStep4': 'Keep mobile data turned on, then tap Connect.',
   'installer.openWifiSettings': 'Open Wi-Fi settings',
-  'installer.openSettings': 'Open Settings',
   'installer.openDebugLog': 'View debug log',
   'installer.tryAgain': 'Try again',
   'installer.changeMethod': 'Change connection method',
