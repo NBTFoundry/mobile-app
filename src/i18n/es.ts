@@ -359,7 +359,6 @@ export const es: Messages = {
   'installer.cableStep3Ios': 'Espera unos segundos a que el iPhone configure automáticamente el adaptador Ethernet.',
   'installer.cableStep4': 'Mantén los datos móviles activados y pulsa Conectar.',
   'installer.openWifiSettings': 'Abrir ajustes de Wi-Fi',
-  'installer.openSettings': 'Abrir Ajustes',
   'installer.openDebugLog': 'Ver registro de depuración',
   'installer.tryAgain': 'Intentar de nuevo',
   'installer.changeMethod': 'Cambiar método de conexión',

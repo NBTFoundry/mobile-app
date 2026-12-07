@@ -359,7 +359,6 @@ export const ja: Messages = {
   'installer.cableStep3Ios': 'iPhone がイーサネットアダプターを自動設定するまで数秒お待ちください。',
   'installer.cableStep4': 'モバイルデータをオンにしたまま「接続」をタップします。',
   'installer.openWifiSettings': 'Wi-Fi 設定を開く',
-  'installer.openSettings': '設定を開く',
   'installer.openDebugLog': 'デバッグログを見る',
   'installer.tryAgain': '再試行',
   'installer.changeMethod': '接続方法を変える',

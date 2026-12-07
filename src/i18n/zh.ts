@@ -359,7 +359,6 @@ export const zh: Messages = {
   'installer.cableStep3Ios': '等待几秒钟，让 iPhone 自动配置以太网适配器。',
   'installer.cableStep4': '保持移动数据开启，然后点击“连接”。',
   'installer.openWifiSettings': '打开 Wi-Fi 设置',
-  'installer.openSettings': '打开设置',
   'installer.openDebugLog': '查看调试日志',
   'installer.tryAgain': '重试',
   'installer.changeMethod': '更换连接方式',

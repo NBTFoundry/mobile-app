@@ -18,10 +18,6 @@ import { Checklist } from './WizardChrome';
 import type { ConnectionMethod } from './wizard';
 
 function openWifiSettings(): void {
-  if (Platform.OS === 'ios') {
-    void Linking.openSettings().catch(() => undefined);
-    return;
-  }
   void Linking.sendIntent('android.settings.WIFI_SETTINGS')
     .catch(() => Linking.sendIntent('android.settings.SETTINGS'))
     .catch(() => undefined);
@@ -249,11 +245,8 @@ export function ConnectStep({
       <Panel>
         <Checklist items={checklist} />
       </Panel>
-      {isIos ? (
-        method === 'wifi' ? (
-          <Button kind="secondary" label={t('installer.openSettings')} onPress={openWifiSettings} />
-        ) : null
-      ) : !(needsTetheringPanel && method === 'cable') ? (
+      {/* iOS lets an app open only its own page in Settings, not Wi-Fi: no button there. */}
+      {!isIos && !(needsTetheringPanel && method === 'cable') ? (
         <Button kind="secondary"
           label={t(method === 'wifi' ? 'installer.openWifiSettings' : 'installer.openTetheringSettings')}
           onPress={method === 'wifi' ? openWifiSettings : openTetheringSettings} />

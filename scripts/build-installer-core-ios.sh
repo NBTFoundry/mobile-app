@@ -57,7 +57,8 @@ case "$mode" in
   all) targets=(aarch64-apple-ios aarch64-apple-ios-sim) ;;
 esac
 
-installed_targets="$(rustup target list --installed)"
+# The toolchain cargo builds with below: the source checkout's (rust-toolchain file or rustup override).
+installed_targets="$(cd "$source_dir" && rustup target list --installed)"
 for rust_target in "${targets[@]}"; do
   grep -qx "$rust_target" <<<"$installed_targets" \
     || fail "install the Rust target: rustup target add $rust_target"
