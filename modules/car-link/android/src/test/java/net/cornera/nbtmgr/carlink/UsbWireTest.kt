@@ -73,10 +73,83 @@ class UsbWireTest {
       try { wire.write(UsbWire.OPEN, 1); fail("a blocked write returned") }
       catch (e: LinkException) { assertEquals("usb-lost", e.message) }
       assertTrue(System.nanoTime() - started < 4_000_000_000L)
-      assertTrue(wire.isClosed())
-      try { wire.write(UsbWire.OPEN, 2); fail("a closed stream accepted a write") }
+      // The stream is kept: closing it under its reader would leave the accessory unusable.
+      assertFalse(wire.isClosed()); assertFalse(wire.ready())
+      try { wire.write(UsbWire.OPEN, 2); fail("a stalled stream accepted a write") }
       catch (e: LinkException) { assertEquals("usb-lost", e.message) }
+      val asked = System.nanoTime()
+      try { wire.hello(); fail("a car that reads nothing answered") }
+      catch (e: LinkException) { assertEquals("usb-cable", e.message) }
+      assertTrue(System.nanoTime() - asked < 1_000_000_000L)
     } finally { stuck.countDown(); wire.close(); feed.close() }
+  }
+  /** A scripted car on piped streams. */
+  private class Car(script: Car.() -> Unit) {
+    val incoming = PipedInputStream(32768); private val hostOut = PipedOutputStream(incoming)
+    private val hostIn = PipedInputStream(32768); val outgoing = PipedOutputStream(hostIn)
+    val target = "usb:" + "ab".repeat(16) + ":worker"
+    val failure = AtomicReference<Throwable?>()
+    val wire = UsbWire(incoming, outgoing, disconnect = { incoming.close(); outgoing.close() })
+    private val host = thread { try { script() } catch (e: Throwable) { failure.set(e) } }
+    /** The next frame that is not a heartbeat. */
+    fun receive(): UsbWire.Frame {
+      val data = DataInputStream(hostIn)
+      while (true) {
+        val head = ByteArray(12); data.readFully(head)
+        val body = ByteArray(UsbWire.frameSize(head) - 12); data.readFully(body)
+        if (head[4].toInt() != UsbWire.HEARTBEAT) return UsbWire.Frame(head[4].toInt(), java.nio.ByteBuffer.wrap(head, 8, 4).int, body)
+      }
+    }
+    fun send(kind: Int, id: Int, text: String = "") { hostOut.write(UsbWire.encode(UsbWire.Frame(kind, id, text.toByteArray()))); hostOut.flush() }
+    fun serve(reply: String) {
+      val open = receive(); assertEquals(UsbWire.OPEN, open.kind)
+      assertEquals(UsbWire.DATA, receive().kind); send(UsbWire.ACK, open.id)
+      assertEquals(UsbWire.END, receive().kind)
+      send(UsbWire.DATA, open.id, reply); assertEquals(UsbWire.ACK, receive().kind); send(UsbWire.END, open.id)
+    }
+    fun ask(): String { val input = wire.open(); wire.data("request".toByteArray()); wire.end(); return input.readBytes().toString(Charsets.UTF_8) }
+    fun finish() {
+      host.join(3000); assertFalse(host.isAlive)
+      wire.close(); hostIn.close(); hostOut.close()
+      failure.get()?.let { throw AssertionError(it) }
+    }
+  }
+  @Test fun aSessionEndedHereStartsAgainOnTheSameStream() {
+    val car = Car {
+      assertEquals(UsbWire.HELLO, receive().kind); send(UsbWire.HELLO, 0, target)
+      val open = receive(); assertEquals(UsbWire.OPEN, open.kind)
+      assertEquals(UsbWire.HELLO, receive().kind)
+      // What the car still had under way for the old request comes before its answer.
+      send(UsbWire.DATA, open.id, "stale"); send(UsbWire.END, open.id)
+      send(UsbWire.HELLO, 0, target)
+      serve("fresh")
+    }
+    assertEquals(car.target, car.wire.hello())
+    car.wire.open()
+    car.wire.reset()
+    assertFalse(car.wire.ready()); assertFalse(car.wire.isClosed())
+    try { car.wire.open(); fail("a request without a session") } catch (e: LinkException) { assertEquals("usb-lost", e.message) }
+    assertEquals(car.target, car.wire.hello())
+    assertTrue(car.wire.ready())
+    assertEquals("fresh", car.ask())
+    car.finish()
+  }
+  @Test fun aCarThatStartedOverRefusesTheRequestAndTakesItAfterAHandshake() {
+    val car = Car {
+      assertEquals(UsbWire.HELLO, receive().kind); send(UsbWire.HELLO, 0, target)
+      val open = receive(); assertEquals(UsbWire.OPEN, open.kind)
+      send(UsbWire.RESET, open.id)
+      while (true) { val frame = receive(); if (frame.kind == UsbWire.HELLO) break }
+      send(UsbWire.HELLO, 0, target)
+      send(UsbWire.HELLO, 0, target) // a late second answer is passed over
+      serve("served")
+    }
+    assertEquals(car.target, car.wire.hello())
+    try { car.ask(); fail("a refused request was answered") } catch (e: LinkException) { assertEquals("usb-reset", e.message) }
+    assertFalse(car.wire.isClosed())
+    assertEquals(car.target, car.wire.hello())
+    assertEquals("served", car.ask())
+    car.finish()
   }
   @Test fun aSilentCarAnswersTheHandshakeWithOpenAppManager() {
     val incoming = PipedInputStream(64)

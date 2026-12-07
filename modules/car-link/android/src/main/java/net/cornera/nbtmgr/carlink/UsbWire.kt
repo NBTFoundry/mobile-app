@@ -7,11 +7,21 @@ import java.nio.ByteBuffer
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-/** Transport-neutral established-stream framing; a future accepted iPhone stream uses this contract. */
+/**
+ * Transport-neutral established-stream framing; a future accepted iPhone stream uses this contract.
+ *
+ * One of these lives as long as the accessory stream itself. A read on an Android accessory
+ * cannot be interrupted, and closing the descriptor under it leaves that read waiting in the
+ * kernel: the accessory then cannot be opened again, or the old read takes the car's next
+ * answer. So ending a session ([reset]) keeps the stream and its reader, and the next one starts
+ * with a new handshake on it ([hello]); only a stream that failed is closed ([close]).
+ */
 class UsbWire(private val raw: InputStream, private val out: OutputStream,
               private val writeSeconds: Long = WRITE_SECONDS, private val helloSeconds: Long = HELLO_SECONDS,
               private val disconnect: () -> Unit) {
@@ -19,6 +29,15 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
   private val replies = ArrayBlockingQueue<Frame>(4)
   private val credits = ArrayBlockingQueue<Boolean>(1)
   @Volatile private var closed = false
+  /** A handshake stands: requests may be sent. */
+  @Volatile private var session = false
+  /** A handshake was sent: everything before the car's answer belongs to an older session. */
+  @Volatile private var syncing = false
+  /** The car answered RESET: it holds no session for this request and served nothing of it. */
+  @Volatile private var refused = false
+  /** A write the car has not taken yet; nothing else is written until it has. */
+  @Volatile private var stalled: Future<*>? = null
+  private var beat: ScheduledFuture<*>? = null
   @Volatile private var requestId = 0
   @Volatile var earlyReply = false
     private set
@@ -35,26 +54,59 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
   }
   init {
     reader.isDaemon = true
-    heartbeat.scheduleAtFixedRate({
-      try { write(HEARTBEAT, 0) } catch (_: Exception) { close() }
-    }, 2, 2, TimeUnit.SECONDS)
+    beats()
     reader.start()
+  }
+  @Synchronized private fun beats() {
+    if (closed || beat?.isDone == false) return
+    beat = try {
+      heartbeat.scheduleWithFixedDelay({ try { write(HEARTBEAT, 0) } catch (_: Exception) { } }, 2, 2, TimeUnit.SECONDS)
+    } catch (_: RejectedExecutionException) { null }
   }
 
   fun write(kind: Int, id: Int, data: ByteArray = byteArrayOf()) {
-    if (closed) throw LinkException("usb-lost")
+    if (closed || stalled != null) throw LinkException("usb-lost")
     val bytes = encode(Frame(kind, id, data))
     val sent = try { writer.submit { out.write(bytes); out.flush() } }
       catch (_: RejectedExecutionException) { throw LinkException("usb-lost") }
     try { sent.get(writeSeconds, TimeUnit.SECONDS) }
-    catch (_: TimeoutException) { close(); throw LinkException("usb-lost") }
+    catch (_: TimeoutException) { stall(sent); throw LinkException("usb-lost") }
     catch (_: ExecutionException) { close(); throw LinkException("usb-lost") }
     catch (_: java.util.concurrent.CancellationException) { throw LinkException("usb-lost") }
   }
+  /** The car reads nothing (App Manager is closed): the frame goes out whole when it reads again. */
+  @Synchronized private fun stall(sent: Future<*>) {
+    if (closed) return
+    stalled = sent
+    beat?.cancel(false)
+    release()
+  }
+  private fun release() {
+    session = false
+    replies.clear(); replies.offer(Frame(RESET, requestId)); credits.offer(false)
+  }
 
+  /** The stream itself is gone; a new one has to be opened. */
   fun isClosed() = closed
+  /** A session stands on a stream that works. */
+  fun ready() = !closed && session && stalled == null
+  /** Ends the session and whatever waits on it; the stream stays for the next handshake. */
+  fun reset() { if (!closed) release() }
 
+  /** Starts a session, on a new stream or over an older session: the car starts over at HELLO. */
   fun hello(): String {
+    if (closed) throw LinkException("usb-lost")
+    val waiting = stalled
+    if (waiting != null) {
+      // Still not taken: App Manager is not open on the car.
+      if (!waiting.isDone) throw LinkException("usb-cable")
+      stalled = null
+      beats()
+    }
+    session = false; refused = false
+    syncing = true
+    awaitingCredit = false
+    replies.clear(); credits.clear()
     write(HELLO, 0)
     // No answer: the cable reaches a car whose App Manager is not open.
     val frame = replies.poll(helloSeconds, TimeUnit.SECONDS) ?: throw LinkException("usb-cable")
@@ -62,13 +114,15 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
     if (frame.kind != HELLO || frame.id != 0) throw LinkException("bad-reply")
     val target = frame.data.toString(Charsets.US_ASCII)
     if (!TARGET.matches(target)) throw LinkException("bad-reply")
+    session = true
     return target
   }
 
   fun open(): InputStream {
-    if (closed || counter == Int.MAX_VALUE || replies.isNotEmpty()) throw LinkException("usb-lost")
+    if (!ready() || counter == Int.MAX_VALUE || replies.isNotEmpty()) throw LinkException("usb-lost")
     requestId = ++counter
     earlyReply = false
+    refused = false
     credits.clear()
     write(OPEN, requestId)
     return object : InputStream() {
@@ -103,7 +157,8 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
       val n = minOf(PAYLOAD, size - offset)
       awaitingCredit = true
       write(DATA, requestId, bytes.copyOfRange(offset, offset + n))
-      if (credits.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS) != true) throw LinkException(if (closed) "usb-lost" else "timeout")
+      val credit = credits.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+      if (credit != true) throw LinkException(if (refused) "usb-reset" else if (credit == false) "usb-lost" else "timeout")
       offset += n
     }
   }
@@ -114,12 +169,13 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
     disconnect()
     heartbeat.shutdownNow()
     writer.shutdownNow()
-    replies.clear(); replies.offer(Frame(RESET, requestId)); credits.offer(false)
+    release()
     reader.interrupt()
   }
   private fun next(): Frame {
     val frame = replies.poll(TIMEOUT_SECONDS, TimeUnit.SECONDS) ?: throw LinkException("timeout")
-    if (closed || frame.kind == RESET) throw LinkException("usb-lost")
+    if (frame.kind == RESET) throw LinkException(if (refused && !closed) "usb-reset" else "usb-lost")
+    if (closed) throw LinkException("usb-lost")
     return frame
   }
   private fun readLoop() {
@@ -140,9 +196,21 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
           head.position(used + 8)
           val id = head.int
           val kind = pending[used + 4].toInt()
-          if ((kind == HELLO) != (id == 0) || id != requestId) throw LinkException("bad-reply")
+          if ((kind == HELLO) != (id == 0)) throw LinkException("bad-reply")
           val frame = Frame(kind, id, pending.copyOfRange(used + HEADER, used + size))
-          if (kind == ACK) {
+          if (syncing || kind == HELLO) {
+            // Until the car answers a handshake, frames are an older session's; an answer
+            // nobody waits for is one that came late.
+            if (syncing && kind == HELLO) {
+              syncing = false
+              if (!replies.offer(frame)) throw LinkException("bad-reply")
+            }
+          } else if (id != requestId) {
+            throw LinkException("bad-reply")
+          } else if (kind == RESET) {
+            refused = true
+            replies.clear(); replies.offer(frame); credits.offer(false)
+          } else if (kind == ACK) {
             if (!awaitingCredit) throw LinkException("bad-reply")
             awaitingCredit = false
             if (!credits.offer(true)) throw LinkException("bad-reply")

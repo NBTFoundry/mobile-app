@@ -9,10 +9,24 @@ class UsbHttp(private val accessory: UsbAccessoryLink) {
   fun send(host: String, method: String, route: String, headers: Map<String, String>, body: Body?,
            save: File?, progress: (Long, Long) -> Unit): CarResponse {
     RouteGuard.checkUsb(host, method, route)
-    val channel = accessory.channel(host)
+    var channel = accessory.channel(host)
     val text = (body as? Body.Text)?.text?.toByteArray(Charsets.UTF_8)
     val length = text?.size?.toLong() ?: (body as? Body.Upload)?.size ?: 0L
     try {
+      // RESET: the car started over (App Manager reopened) and served nothing of this request.
+      return try { exchange(channel, host, method, route, headers, body, text, length, save, progress) }
+      catch (e: LinkException) {
+        if (e.message != "usb-reset") throw e
+        channel = accessory.again(host)
+        try { exchange(channel, host, method, route, headers, body, text, length, save, progress) }
+        catch (again: LinkException) { throw if (again.message == "usb-reset") LinkException("usb-lost") else again }
+      }
+    } catch (e: LinkException) { accessory.close(); throw e }
+    catch (e: IOException) { accessory.close(); throw LinkException("usb-lost") }
+    catch (e: InterruptedException) { accessory.close(); throw LinkException("cancelled") }
+  }
+  private fun exchange(channel: UsbWire, host: String, method: String, route: String, headers: Map<String, String>,
+                       body: Body?, text: ByteArray?, length: Long, save: File?, progress: (Long, Long) -> Unit): CarResponse {
       val input = channel.open()
       channel.data(HttpWire.head(method, route, host, headers, length))
       if (text != null) channel.data(text)
@@ -34,8 +48,5 @@ class UsbHttp(private val accessory: UsbAccessoryLink) {
       val result = HttpWire.readResponse(input, save, if (route == "/v1/apps/icon") 128L * 1024 else HttpWire.SAVED_MAX)
       if (input.read() != -1) throw LinkException("bad-reply")
       return result
-    } catch (e: LinkException) { accessory.close(); throw e }
-    catch (e: IOException) { accessory.close(); throw LinkException("usb-lost") }
-    catch (e: InterruptedException) { accessory.close(); throw LinkException("cancelled") }
   }
 }

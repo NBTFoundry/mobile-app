@@ -104,6 +104,8 @@ phone locks or the app leaves the foreground. Cable operations share the saved
 per-car method, signatures, sessions and car approval with Android.
 `device-key` accepts NBT-REQ-USB-1 only with a USB car identity.
 
+- The listener and the car's stream stay while the app is in front; `closeUsb` ends the
+  session only, and the next action sends HELLO again on the same stream (`UsbWire.reset`).
 - The link stays open while idle: the car's heartbeat, not a read timeout,
   decides it is gone. A car that says nothing after connecting is dropped
   after 5 s.

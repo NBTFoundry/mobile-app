@@ -14,12 +14,19 @@ final class Peer: CableStream {
   var replyAcks = 0
   var corrupt = false
   var silent = false
+  var refuse = false, refused = false
   let target = "usb:0123456789abcdef0123456789abcdef:worker"
   func shutdown() {
     condition.lock(); closed = true; condition.broadcast(); condition.unlock()
   }
   func enqueue(_ frame: UsbWire.Frame) throws {
     bytes.append(try UsbWire.encode(frame)); condition.broadcast()
+  }
+  /// What the car still had under way for an older request.
+  func enqueueStale() throws {
+    condition.lock(); defer { condition.unlock() }
+    try enqueue(.init(kind: 3, id: id, data: Data("stale".utf8)))
+    try enqueue(.init(kind: 4, id: id))
   }
   func response() throws {
     answered = true
@@ -41,11 +48,14 @@ final class Peer: CableStream {
     case 2:
       precondition(frameId == id + 1)
       id = frameId; current = Data(); answered = false
+      if refuse { refuse = false; refused = true; try enqueue(.init(kind: 5, id: id)) } else { refused = false }
     case 3:
+      if refused { break }
       current.append(data.dropFirst(12))
       try enqueue(.init(kind: 6, id: id))
       if early && !answered { try response() }
     case 4:
+      if refused { break }
       requests.append(current)
       if !answered { try response() }
     case 6: replyAcks += 1
@@ -104,6 +114,23 @@ final class Peer: CableStream {
     _ = try UsbHttp.send(wire, host: target, method: "POST", route: "/v1/upload", headers: headers,
                         body: .upload(file, 12288), save: nil) { _, _ in }
     precondition(peer.requests.last!.count < 12288)
+    // A session ended here starts again on the same stream; nothing is sent without one.
+    peer.early = false
+    wire.reset()
+    precondition(!wire.ready && !wire.isClosed)
+    do { try wire.open(); preconditionFailure() }
+    catch let error as LinkError { precondition(error.code == "usb-lost") }
+    try peer.enqueueStale()
+    let renewed = try wire.hello()
+    precondition(renewed == target && wire.ready)
+    let again = try UsbHttp.send(wire, host: target, method: "GET", route: "/v1/nonce",
+                                 headers: [:], body: nil, save: nil) { _, _ in }
+    precondition(again.status == 200)
+    // A car that started over answers RESET: one new handshake, then the request is served.
+    peer.refuse = true
+    let served = try UsbHttp.send(wire, host: target, method: "GET", route: "/v1/nonce",
+                                  headers: [:], body: nil, save: nil) { _, _ in }
+    precondition(served.status == 200 && !peer.refuse && wire.ready)
     wire.close()
     precondition(wire.isClosed)
     do { try wire.open(); preconditionFailure() }

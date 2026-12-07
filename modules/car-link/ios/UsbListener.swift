@@ -42,7 +42,9 @@ final class CableSocket: CableStream {
 
 /** usbmux connects host -> iPhone app port. The app still initiates HELLO and
  * every signed request. Loopback only: no LAN or Bonjour service is exposed.
- * One foreground listener; no private entitlements or Apple trust credentials. */
+ * One foreground listener; no private entitlements or Apple trust credentials.
+ * The listener and the car's stream stay while the app is in front: `close` ends a session,
+ * the next `open` handshakes again on the same stream. iOS takes both away in the background. */
 final class UsbListener {
   static let port: UInt16 = 17651
   private let lock = NSLock()
@@ -54,14 +56,24 @@ final class UsbListener {
 
   init() {
     for event in [UIApplication.didEnterBackgroundNotification, UIApplication.protectedDataWillBecomeUnavailableNotification] {
-      observers.append(NotificationCenter.default.addObserver(forName: event, object: nil, queue: nil) { [weak self] _ in self?.close() })
+      observers.append(NotificationCenter.default.addObserver(forName: event, object: nil, queue: nil) { [weak self] _ in self?.stop() })
     }
   }
   deinit {
-    close()
+    stop()
     for observer in observers { NotificationCenter.default.removeObserver(observer) }
   }
+  /** Ends the session and an open in progress; the stream and the listener stay. */
   func close() {
+    lock.lock()
+    generation &+= 1
+    let kept = wire
+    target = nil
+    lock.unlock()
+    kept?.reset()
+  }
+  /** Closes the stream and the listener: background, locked phone, the module going away. */
+  func stop() {
     lock.lock()
     generation &+= 1
     let old = wire, socket = listener
@@ -99,12 +111,31 @@ final class UsbListener {
     guard usable else { throw LinkError("usb-unlock") }
     lock.lock()
     guard generation == epoch else { lock.unlock(); throw LinkError("cancelled") }
-    if let wire, !wire.isClosed, let target {
+    if let wire, wire.ready, let target {
       lock.unlock()
       if let expected, target != expected { throw LinkError("usb-wrong-car") }
       return target
     }
-    wire?.close(); wire = nil; target = nil
+    target = nil
+    if let kept = wire, !kept.isClosed {
+      // The car's stream is still there: a new handshake on it, not a new connection.
+      lock.unlock()
+      do {
+        let identity = try kept.hello()
+        if let expected, identity != expected { throw LinkError("usb-wrong-car") }
+        lock.lock()
+        if generation != epoch { lock.unlock(); throw LinkError("cancelled") }
+        target = identity
+        lock.unlock()
+        return identity
+      } catch {
+        kept.reset()
+        if !kept.isClosed { throw error }
+      }
+      lock.lock()
+      guard generation == epoch else { lock.unlock(); throw LinkError("cancelled") }
+    }
+    wire?.close(); wire = nil
     do { if listener == nil { listener = try Self.makeListener() } }
     catch { lock.unlock(); throw error }
     let socket = listener!
@@ -142,7 +173,12 @@ final class UsbListener {
         target = identity
         lock.unlock()
         return identity
-      } catch { close(); throw error }
+      } catch {
+        // No answer on a stream that works: App Manager is closed; the stream waits for it.
+        if channel.isClosed { lock.lock(); if wire === channel { wire = nil }; lock.unlock() }
+        else { channel.reset() }
+        throw error
+      }
     }
     throw LinkError("usb-cable")
   }
@@ -150,7 +186,7 @@ final class UsbListener {
   func channel(_ host: String) throws -> UsbWire {
     lock.lock(); defer { lock.unlock() }
     guard RouteGuard.isUsbTarget(host), host == target else { throw LinkError("usb-wrong-car") }
-    guard let wire, !wire.isClosed else { throw LinkError("usb-cable") }
+    guard let wire, wire.ready else { throw LinkError("usb-cable") }
     return wire
   }
 }

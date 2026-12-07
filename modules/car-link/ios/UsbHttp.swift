@@ -15,6 +15,19 @@ enum UsbHttp {
     case nil: text = nil; length = 0
     }
     do {
+      // RESET: the car started over (App Manager reopened) and served nothing of this request.
+      do { return try exchange(channel, host, method, route, headers, body, text, length, save, progress) }
+      catch let error as LinkError where error.code == "usb-reset" {
+        guard try channel.hello() == host else { throw LinkError("usb-wrong-car") }
+        do { return try exchange(channel, host, method, route, headers, body, text, length, save, progress) }
+        catch let again as LinkError where again.code == "usb-reset" { throw LinkError("usb-lost") }
+      }
+    } catch { channel.reset(); throw error }
+  }
+
+  private static func exchange(_ channel: UsbWire, _ host: String, _ method: String, _ route: String,
+                               _ headers: [String: String], _ body: Body?, _ text: Data?, _ length: Int64,
+                               _ save: URL?, _ progress: (Int64, Int64) throws -> Void) throws -> CarResponse {
       try channel.open()
       try channel.data(HttpWire.head(method: method, route: route, host: host, headers: headers, length: length))
       if let text { try channel.data(text) }
@@ -41,6 +54,5 @@ enum UsbHttp {
         savedLimit: route == "/v1/apps/icon" ? 128 * 1024 : HttpWire.savedMax)
       if !(try channel.read(max: 1)).isEmpty { throw LinkError("bad-reply") }
       return result
-    } catch { channel.close(); throw error }
   }
 }

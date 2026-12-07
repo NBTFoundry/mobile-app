@@ -39,6 +39,7 @@ let releasedAt = 0;
 /** Seen in the car (dev45): a join right after pairing released the network got no
  * network for 60 s, the same join a minute later worked. Rejoins wait this long. */
 const REJOIN_PAUSE_MS = 3000;
+const cableHeldInBackground = Platform.OS === 'android';
 let running = 0;
 let releaseRequested = false;
 /** When the app went to the background (ms since epoch), 0 while in the foreground. */
@@ -73,8 +74,12 @@ function releaseLater(ms: number): void {
 AppState.addEventListener('change', state => {
   if (state === 'background') {
     backgroundSince = Date.now();
-    CarLink.closeUsb?.();
-    if (cableCar) { cableCar = undefined; setConnection({ state: 'none', method: 'usb' }); }
+    // iOS stops the app's cable listener in the background. Android keeps the cable as it keeps
+    // Wi-Fi: saving a log through another app must not cut the link (released with the network).
+    if (!cableHeldInBackground) {
+      CarLink.closeUsb?.();
+      if (cableCar) { cableCar = undefined; setConnection({ state: 'none', method: 'usb' }); }
+    }
     if (!running) releaseLater(releaseDelay(backgroundSince, backgroundSince));
   } else if (state === 'active' && backgroundSince) {
     const away = releaseDelay(backgroundSince, Date.now());
@@ -131,7 +136,7 @@ export async function onCarNetwork<T>(car: Network, run: () => Promise<T>, id?: 
   idleTimer = undefined;
   try {
     if (car.connection === 'usb') {
-      if (AppState.currentState === 'background') throw new LinkError('cancelled');
+      if (!cableHeldInBackground && AppState.currentState === 'background') throw new LinkError('cancelled');
       if (!CarLink.openUsb || !CarLink.usbAvailable?.()) throw new LinkError('usb-unavailable');
       setConnection({ state: 'joining', method: 'usb', carId: car.id });
       if (cableCar && cableCar !== car.usbId) CarLink.closeUsb?.();
@@ -144,7 +149,7 @@ export async function onCarNetwork<T>(car: Network, run: () => Promise<T>, id?: 
         // A re-enumeration can invalidate the descriptor while opening it.
         // Retry before sending any car request.
         await realWait(750);
-        if (backgroundSince) throw new LinkError('cancelled');
+        if (!cableHeldInBackground && backgroundSince) throw new LinkError('cancelled');
         try { await CarLink.openUsb(target); }
         catch (retryError) { throw new LinkError(linkCode(retryError)); }
       }

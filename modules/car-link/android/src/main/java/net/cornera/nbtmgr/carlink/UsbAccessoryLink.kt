@@ -11,7 +11,6 @@ import android.content.pm.PackageManager
 import android.hardware.usb.UsbAccessory
 import android.hardware.usb.UsbManager
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import java.io.FileInputStream
 import java.io.FileOutputStream
 
@@ -21,13 +20,11 @@ class UsbAccessoryLink(private val context: Context) {
   private val action = context.packageName + ".USB_PERMISSION"
   @Volatile private var denied = false
   @Volatile private var cancelled = false
-  @Volatile private var descriptor: ParcelFileDescriptor? = null
-  @Volatile private var wire: UsbWire? = null
   @Volatile private var target: String? = null
   private val receiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       if (intent.action == action) denied = !intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
-      if (intent.action == UsbManager.ACTION_USB_ACCESSORY_DETACHED) close()
+      if (intent.action == UsbManager.ACTION_USB_ACCESSORY_DETACHED) { cancelled = true; discard() }
     }
   }
   init {
@@ -36,13 +33,25 @@ class UsbAccessoryLink(private val context: Context) {
     else context.registerReceiver(receiver, filter)
   }
   fun supported() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_USB_ACCESSORY)
+  /** The stream outlives this object (an app reload makes a new one): see [stream]. */
   fun destroy() { close(); context.unregisterReceiver(receiver) }
+  /** Ends the session and its request. The stream stays open for the next one (UsbWire). */
   fun close() {
     cancelled = true
+    target = null
+    wire?.reset()
+  }
+  /** Closes the stream itself: it failed, or the accessory is gone. */
+  private fun discard() {
     val old = wire; wire = null; target = null
     old?.close()
-    val fd = descriptor; descriptor = null
-    try { fd?.close() } catch (_: Exception) { }
+  }
+  /** A new handshake on the stream of [host], after the car answered RESET. */
+  fun again(host: String): UsbWire {
+    val kept = wire ?: throw LinkException("usb-lost")
+    if (kept.hello() != host) { close(); throw LinkException("usb-wrong-car") }
+    target = host
+    return kept
   }
   private fun accessory(): UsbAccessory {
     if (!supported()) throw LinkException("usb-unavailable")
@@ -54,11 +63,25 @@ class UsbAccessoryLink(private val context: Context) {
   }
   fun open(expected: String?): String {
     if (expected != null && !UsbWire.TARGET.matches(expected)) throw LinkException("not-allowed")
-    if (wire?.isClosed() == false && target != null) {
+    if (wire?.ready() == true && target != null) {
       if (expected != null && target != expected) throw LinkException("usb-wrong-car")
       return target!!
     }
-    close(); cancelled = false; denied = false
+    target = null; cancelled = false; denied = false
+    val kept = wire
+    if (kept != null && !kept.isClosed()) {
+      // The stream of this plugging in: a new handshake on it, never a second open.
+      try {
+        val identity = kept.hello()
+        if (expected != null && identity != expected) throw LinkException("usb-wrong-car")
+        target = identity
+        return identity
+      } catch (e: LinkException) {
+        kept.reset()
+        if (!kept.isClosed()) throw e
+      }
+    }
+    discard()
     if ((context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceLocked) {
       throw LinkException("usb-unlock")
     }
@@ -77,17 +100,28 @@ class UsbAccessoryLink(private val context: Context) {
     }
     if (cancelled) throw LinkException("cancelled")
     val fd = manager.openAccessory(accessory) ?: throw LinkException("usb-lost")
-    descriptor = fd
+    val channel = UsbWire(FileInputStream(fd.fileDescriptor), FileOutputStream(fd.fileDescriptor),
+      disconnect = { try { fd.close() } catch (_: Exception) { } })
+    wire = channel
     try {
-      val channel = UsbWire(FileInputStream(fd.fileDescriptor), FileOutputStream(fd.fileDescriptor),
-        disconnect = { try { fd.close() } catch (_: Exception) { } })
-      wire = channel
       val identity = channel.hello()
       if (expected != null && identity != expected) throw LinkException("usb-wrong-car")
       target = identity
       return identity
-    } catch (e: Exception) { close(); throw e }
+    } catch (e: Exception) {
+      // No answer (App Manager is closed) leaves a stream that works: it waits for the next try.
+      if (channel.isClosed()) discard() else channel.reset()
+      throw e
+    }
   }
+  companion object {
+    /** The accessory's stream, one for the process: closing it under its blocked read, as a
+     * second object would have to, leaves the accessory unusable until the car sends something. */
+    @Volatile private var stream: UsbWire? = null
+  }
+  private var wire: UsbWire?
+    get() = stream
+    set(value) { stream = value }
   fun channel(host: String): UsbWire {
     if (host != target || !UsbWire.TARGET.matches(host)) throw LinkException("usb-wrong-car")
     return wire ?: throw LinkException("usb-cable")

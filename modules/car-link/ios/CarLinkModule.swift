@@ -89,7 +89,7 @@ public class CarLinkModule: Module {
         do { promise.resolve(try self.usb.open(expected)) } catch { Self.reject(promise, error) }
       }
     }
-    OnDestroy { self.usb.close() }
+    OnDestroy { self.usb.stop() }
 
     Function("release") {
       self.network.release()

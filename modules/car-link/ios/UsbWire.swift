@@ -7,6 +7,9 @@ protocol CableStream: ByteSource {
   func shutdown()
 }
 
+/** Lives as long as its stream. Ending a session (`reset`) keeps the stream, and the next one
+ * starts with a new handshake on it (`hello`): the car keeps its link instead of opening the
+ * cable again. Only a stream that failed is closed. */
 final class UsbWire: ByteSource {
   struct Frame {
     let kind: UInt8
@@ -17,6 +20,14 @@ final class UsbWire: ByteSource {
   private let condition = NSCondition()
   private let writes = NSLock()
   private var closed = false
+  /// A handshake stands: requests may be sent.
+  private var session = false
+  /// A handshake was sent: everything before the car's answer belongs to an older session.
+  private var syncing = false
+  /// The session was ended here; whatever waits on it gives up.
+  private var aborted = false
+  /// The car answered RESET: it holds no session for this request and served nothing of it.
+  private var refused = false
   private var frames: [Frame] = []
   private var credit = false
   private var awaiting = false
@@ -45,6 +56,18 @@ final class UsbWire: ByteSource {
     condition.lock(); defer { condition.unlock() }
     return closed
   }
+  /// A session stands on a stream that works.
+  var ready: Bool {
+    condition.lock(); defer { condition.unlock() }
+    return !closed && session && !aborted
+  }
+  /// Ends the session and whatever waits on it; the stream stays for the next handshake.
+  func reset() {
+    condition.lock()
+    session = false; aborted = true; frames.removeAll()
+    condition.broadcast()
+    condition.unlock()
+  }
   var earlyReply: Bool {
     condition.lock(); defer { condition.unlock() }
     return early
@@ -66,7 +89,12 @@ final class UsbWire: ByteSource {
     try stream.write(Self.encode(frame))
   }
 
+  /// Starts a session, on a new stream or over an older session: the car starts over at HELLO.
   func hello() throws -> String {
+    condition.lock()
+    session = false; aborted = false; refused = false; syncing = true
+    credit = false; awaiting = false; frames.removeAll()
+    condition.unlock()
     try write(Frame(kind: 1, id: 0))
     // The car's USB side answers at once while App Manager is open.
     let frame: Frame
@@ -75,15 +103,22 @@ final class UsbWire: ByteSource {
     }
     guard frame.kind == 1, let target = String(data: frame.data, encoding: .ascii),
           RouteGuard.isUsbTarget(target) else { throw LinkError("bad-reply") }
+    condition.lock()
+    let kept = !closed && !aborted
+    session = kept
+    condition.unlock()
+    if !kept { throw LinkError("usb-lost") }
     return target
   }
 
   func open() throws {
     condition.lock()
-    guard !closed, request < UInt32.max, frames.isEmpty else { condition.unlock(); throw LinkError("usb-lost") }
+    guard !closed, session, !aborted, request < UInt32.max, frames.isEmpty else {
+      condition.unlock(); throw LinkError("usb-lost")
+    }
     request += 1
     let id = request
-    early = false; credit = false; awaiting = false
+    early = false; credit = false; awaiting = false; refused = false
     condition.unlock()
     pending = Data(); ended = false
     try write(Frame(kind: 2, id: id))
@@ -97,13 +132,14 @@ final class UsbWire: ByteSource {
       try write(Frame(kind: 3, id: id, data: bytes.subdata(in: offset..<offset + n)))
       condition.lock()
       let deadline = Date(timeIntervalSinceNow: 120)
-      while !closed && !credit {
+      while !closed && !aborted && !refused && !credit {
         if !condition.wait(until: deadline) { condition.unlock(); throw LinkError("timeout") }
       }
-      let lost = closed
+      let lost = closed || aborted, again = refused
       credit = false
       condition.unlock()
       if lost { throw LinkError("usb-lost") }
+      if again { throw LinkError("usb-reset") }
       offset += n
     }
   }
@@ -136,12 +172,12 @@ final class UsbWire: ByteSource {
   private func next(seconds: TimeInterval = 120) throws -> Frame {
     condition.lock(); defer { condition.unlock() }
     let deadline = Date(timeIntervalSinceNow: seconds)
-    while !closed && frames.isEmpty {
+    while !closed && !aborted && frames.isEmpty {
       if !condition.wait(until: deadline) { throw LinkError("timeout") }
     }
-    if closed { throw LinkError("usb-lost") }
+    if closed || aborted { throw LinkError("usb-lost") }
     let frame = frames.removeFirst()
-    if frame.kind == 5 { throw LinkError("usb-lost") }
+    if frame.kind == 5 { throw LinkError(refused ? "usb-reset" : "usb-lost") }
     return frame
   }
 
@@ -167,10 +203,21 @@ final class UsbWire: ByteSource {
               kind == 1 || kind == 3 || size == 0 else { throw LinkError("bad-reply") }
         let frame = Frame(kind: kind, id: id, data: try exact(size))
         condition.lock()
-        guard (kind == 1) == (id == 0), id == request, [1, 3, 4, 5, 6].contains(kind) else {
+        guard (kind == 1) == (id == 0), [1, 3, 4, 5, 6].contains(kind) else {
           condition.unlock(); throw LinkError("bad-reply")
         }
-        if kind == 6 {
+        if syncing || kind == 1 {
+          // Until the car answers a handshake, frames are an older session's; an answer
+          // nobody waits for is one that came late.
+          if syncing && kind == 1 { syncing = false; frames.append(frame) }
+          condition.broadcast(); condition.unlock()
+          continue
+        }
+        guard id == request else { condition.unlock(); throw LinkError("bad-reply") }
+        if kind == 5 {
+          refused = true
+          frames = [frame]
+        } else if kind == 6 {
           guard awaiting, !credit else { condition.unlock(); throw LinkError("bad-reply") }
           awaiting = false; credit = true
         } else {
