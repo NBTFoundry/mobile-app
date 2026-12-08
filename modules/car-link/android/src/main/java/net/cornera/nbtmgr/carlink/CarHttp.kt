@@ -102,7 +102,7 @@ class CarHttp(private val factory: SocketFactory) {
   companion object {
     const val CONNECT_MS = 5_000
     const val REPLY_MS = 15_000
-    const val UPLOAD_REPLY_MS = 120_000
+    const val UPLOAD_REPLY_MS = 600_000 // a 1 GiB zip is unpacked on the car before it answers
     const val PROGRESS_STEP = 256L * 1024
   }
 }

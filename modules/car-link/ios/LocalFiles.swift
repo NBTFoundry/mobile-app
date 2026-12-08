@@ -5,7 +5,7 @@ import Foundation
 /** Package files the link may read: only regular files inside the app's own storage. */
 enum LocalFiles {
   /** Header, manifest, signature and the 64 MiB payload limit. */
-  static let maxFile: Int64 = 24 + 2048 + 384 + 64 * 1024 * 1024
+  static let maxFile: Int64 = 1024 * 1024 * 1024 // a file for an application's folder; packages stay within 64 MiB (the car checks)
 
   /** Documents, Library (Caches among it) and tmp: where the app and the file picker put files. */
   private static var roots: [String] {

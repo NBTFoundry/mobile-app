@@ -98,7 +98,7 @@ final class CarSocket: ByteSource {
 enum CarHttp {
   static let connectMs: Int32 = 5_000
   static let replyMs = 15_000
-  static let uploadReplyMs = 120_000
+  static let uploadReplyMs = 600_000 // a 1 GiB zip is unpacked on the car before it answers
   static let progressStep: Int64 = 256 * 1024
 
   static func send(target: Target, interface: UInt32?, host: String, method: String, route: String,

@@ -66,8 +66,8 @@ class LocalFiles(private val roots: List<File>) {
   }
 
   companion object {
-    /** Header, manifest, signature and the 64 MiB payload limit. */
-    const val MAX_FILE = 24L + 2048 + 384 + 64L * 1024 * 1024
+    /** A file for an application's folder: 1 GiB (a package stays within 64 MiB, the car checks). */
+    const val MAX_FILE = 1024L * 1024 * 1024
 
     fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
   }

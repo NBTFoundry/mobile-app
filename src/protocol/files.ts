@@ -8,7 +8,7 @@ import { MAX_REPLY, parseOk } from './replies';
 import type { CarSession, Stop } from './session';
 
 /** The most a phone may send; larger files come from a USB stick on the car. */
-export const PHONE_FILE_MAX = 64 * 1024 * 1024;
+export const PHONE_FILE_MAX = 1024 * 1024 * 1024;
 export const FILE_NAME_MAX = 96;
 const MAX_FILES = 512;
 const PAGE = 20;
