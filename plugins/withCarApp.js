@@ -19,16 +19,16 @@ const configXml = debug => `<?xml version="1.0" encoding="utf-8"?>
 </network-security-config>
 `;
 
-// Release builds are signed only with the dedicated keystore that scripts/build-release.sh
-// names through the environment, or in a cloud build (EAS_BUILD) with the upload key EAS
-// fills in; without either they stay unsigned, never debug-signed.
+// Release builds stay unsigned unless NBT_RELEASE_STORE_FILE (local kit builds via
+// scripts/build-release.sh) or EAS_BUILD fills in signing; GitHub store releases build
+// unsigned and sign the bundle in the protected release environment.
 const RELEASE_SIGNING = `
         release {
             if (System.getenv('NBT_RELEASE_STORE_FILE')) {
                 storeFile file(System.getenv('NBT_RELEASE_STORE_FILE'))
                 storePassword System.getenv('NBT_RELEASE_STORE_PASSWORD')
                 keyAlias System.getenv('NBT_RELEASE_KEY_ALIAS')
-                keyPassword System.getenv('NBT_RELEASE_STORE_PASSWORD')
+                keyPassword(System.getenv('NBT_RELEASE_KEY_PASSWORD') ?: System.getenv('NBT_RELEASE_STORE_PASSWORD'))
             }
         }`;
 

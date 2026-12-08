@@ -261,35 +261,46 @@ key. A Play-installed app updates through Google Play, which uses a different
 signing certificate. Keep the existing app installed to preserve paired cars and
 keys; uninstalling deletes its keys and requires pairing again.
 
-## Store builds (EAS)
+## Store releases (GitHub Actions)
 
-Google Play builds run on Expo's servers (project `@nbtfoundry/manager`, `eas.json`):
+Store releases run on GitHub Actions (`.github/workflows/release.yml`) from a signed
+`vMAJOR.MINOR.PATCH` tag whose version matches `package.json` and `app.config.ts` and has
+release notes at `release/notes/X.Y.Z.md` (`workflow_dispatch` defaults to `platform=android`
+and accepts `android`, `ios`, or `both` for unsigned dry-run builds without signing or store
+submission):
 
 ```sh
-yarn play                                         # Play bundle, submitted to closed testing automatically
-yarn play:closed                                  # compatible explicit closed-testing command
-npx eas-cli build -p android --profile preview    # an APK with an install link
+git tag -s v0.9.1 -m "NBT Manager 0.9.1"
+git push origin v0.9.1
 ```
 
-`yarn play` submits the build to closed testing (track `alpha`) when it finishes,
-with the Play service account key held in EAS's credentials. Google reviews the
-submission before testers receive it. A version code goes to one track; Play Console's Promote release
-moves it to another, and to production. Anyone can join closed testing:
-[nbtfoundry.github.io/beta.html](https://nbtfoundry.github.io/beta.html).
+Both platforms use the monotonic store build number `X*1000000 + Y*1000 + Z` (`NBT_VERSION_CODE`
+on Android, `NBT_IOS_BUILD_NUMBER` on iOS). Unsigned `build-android` and `build-ios` jobs build
+the Rust installer core from `eas/pins.env` with `eas/manager-public.pem` (and no manager release),
+bake `expo-channel-name: production` via `app.config.ts`, and verify generated manifests/plists.
+After maintainer approval on the protected `release` environment:
 
-The cloud build builds the installer core itself (`eas/build-core.sh`, run as
-`eas-build-post-install`) from the pins in `eas/pins.env`: the installer commit,
-built with the manager's public key (`eas/manager-public.pem`) and no release.
-Play signs the app with its own key; EAS holds only the upload key. Version codes
-are EAS's, from 1000; kit APKs keep their own key and the kit sequence, so a phone
+- **Android** signs the `.aab` with the Google Play upload key (verified against
+  `android-play-upload-cert.sha256`), uploads `.aab` + R8 `mapping.txt` to Google Play closed
+  testing (`alpha`, `scripts/submit-play.py`), and registers the embedded bundle with Expo
+  (`scripts/upload-embedded-ota.sh` → `eas update:embedded:upload`) for bsdiff OTA patches.
+- **iOS** exports and cloud-signs the `.ipa` using the App Store Connect API Key
+  (`scripts/ios-export-upload.sh`, automatic cloud signing), verifies `Info.plist`, `Expo.plist`,
+  and the `HotspotConfiguration` + `multicast` entitlements, uploads to TestFlight, and registers
+  the embedded bundle for bsdiff OTA patches.
+- **Publish** creates GitHub release `vX.Y.Z` (`build-metadata.json` only, never public `.aab`/`.ipa`
+  binaries), appends both entries to the rolling `store-builds/builds.json` ledger, and triggers
+  `NBTFoundry.github.io`'s catalog rebuild when configured.
+
+Kit APKs keep their own signing key (`android-release-cert.sha256`) and kit sequence, so a phone
 moves between a store build and a kit APK only by uninstalling (and pairing again).
 
-Between store builds, `yarn ota "What changed"` publishes the committed JavaScript as an
-update for the two newest store builds, each with its own native side; phones download it by
-themselves and start it the next time the app opens.
-A native change takes a store build ([docs/updates.md](docs/updates.md)).
+Between store builds, `yarn ota "What changed"` reads `store-builds/builds.json` and publishes the
+committed JavaScript as an update for the two newest store builds, each with its own native side;
+phones download it by themselves and start it the next time the app opens.
+A native change takes a new `vX.Y.Z` store tag ([docs/updates.md](docs/updates.md)).
 
-iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.
+iOS details and entitlements: [docs/ios.md](docs/ios.md).
 
 ## Layout
 
@@ -306,8 +317,9 @@ iOS is planned, not built: [docs/ios.md](docs/ios.md) says what it takes.
 | `modules/device-key/` | P-256 keys in the Android Keystore (Kotlin) |
 | `modules/car-link/` | Wi-Fi join, allow-listed HTTP on the car network, file hashing (Kotlin) |
 | `modules/car-install/` | Rust transport through UniFFI and downloaded signed JS actions; holds the car network and mobile data (Kotlin) |
-| `plugins/` | `withCarApp.js`: backup off, network security config, Wi-Fi permissions; `runtimeVersion.js`: which builds an update reaches |
-| `scripts/` | Desk car, contract test, installer core, release build, README captures, application icons, Lottie animations, publishing an update |
+| `plugins/` | `withCarApp.js`: backup off, network security config, Wi-Fi permissions, release signing hook; `runtimeVersion.js`: which builds an update reaches |
+| `release/notes/` | Release notes (`X.Y.Z.md`) for tagged GitHub Actions store releases |
+| `scripts/` | Desk car, contract test, installer core, release build, Play/TestFlight upload and build ledger, README captures, application icons, Lottie animations, publishing an update |
 
 ## License
 

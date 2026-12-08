@@ -54,7 +54,7 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 
 | Step | Needs |
 | --- | --- |
-| Compiling anything | A Mac with Xcode, or a cloud build: `npx eas-cli build -p ios --profile simulator` needs no Apple account |
+| Compiling anything | A Mac with Xcode, or GitHub Actions (`macos-26` in `.github/workflows/ci.yml` for simulator checks and `.github/workflows/release.yml` for unsigned dry runs or `vX.Y.Z` TestFlight releases) |
 | Running the screens | A Mac's simulator: no Secure Enclave (software keys) and no Wi-Fi join |
 | Joining the car's Wi-Fi | An iPhone and the Apple Developer Program: the Hotspot Configuration capability is not given to free accounts |
 | Testers and the store | The Apple Developer Program: TestFlight, App Store Connect |
@@ -75,8 +75,8 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
   `com.apple.developer.networking.HotspotConfiguration` and
   `com.apple.developer.networking.multicast`); no Face ID text (SecureStore without
   authentication); the permission texts in the seven languages (`locales`).
-- `scripts/build-installer-core-ios.sh` & `eas/build-core.sh`: builds `nbt_installerFFI.xcframework`
-  and the UniFFI Swift binding for iOS builds on EAS and macOS CI.
+- `scripts/build-installer-core-ios.sh` & `.github/workflows/release.yml`: builds `nbt_installerFFI.xcframework`
+  and the UniFFI Swift binding for iOS builds on macOS CI and store releases.
 - Privacy and storage (`src/store/cars.ts`, `src/store/iosStorage.ts`, `src/store/library.ts`,
   `CarLink.excludeFromBackup`, `DeviceKey.removeAll`): paired cars use
   `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; fresh iOS installs wipe leftover Keychain cars and keys
@@ -90,7 +90,7 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 - The Google Play bar (`StoreBar`) stays off on iOS: the catalog's `phone` is the Play build.
 - `plugins/runtimeVersion.js`: a runtime version per platform, so that Swift work does not
   cut Android phones off from updates. `yarn ota` publishes for Android and iOS builds.
-- `eas.json`: the `simulator` build profile (`npx eas-cli build -p ios --profile simulator`) and `submit.production.ios` (`yarn testflight` builds and submits to TestFlight).
+- `.github/workflows/release.yml` & `scripts/ios-export-upload.sh`: `vX.Y.Z` tags archive unsigned and then automatic cloud-sign (`Apple Distribution` via App Store Connect API Key) and upload to TestFlight.
 
 ## USB (beta)
 

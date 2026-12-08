@@ -7,12 +7,13 @@ description: Maintain the online application catalog, landing page and phone app
 
 | Side | Files |
 | --- | --- |
-| `NBTFoundry/NBTFoundry.github.io` (checkout `../NBTFoundry.github.io`) | `apps.json` (the allowlist), `tools/build_catalog.py` (writes `catalog.json`), `tools/nbt_files.py` (verifies packages), `tools/catalog_icons.py` (copies repository PNGs), `site/`, `tools/render_site.py`, `.github/workflows/pages.yml` |
+| `NBTFoundry/NBTFoundry.github.io` (checkout `../NBTFoundry.github.io`) | `apps.json` (the allowlist), `tools/build_catalog.py` (writes `catalog.json`), `tools/play_build.py` and `tools/testflight_build.py` (read `NBTFoundry/mobile-app`'s `store-builds/builds.json`), `tools/nbt_files.py` (verifies packages), `tools/catalog_icons.py` (copies repository PNGs), `site/`, `tools/render_site.py`, `.github/workflows/pages.yml` |
 | Phone (this repository) | `src/store/catalog.ts` (parse, cache, `releaseFor`, `onlineUpdate`), `src/store/appIcons.ts` (artwork validation/cache), `src/protocol/packageIcon.ts` (local package presentation), `src/car/appIcons.ts` (installed car icons), `src/store/appList.ts`, `src/ui/AppIcon.tsx`, `tests/catalog.test.ts`, `tests/appIcons.test.ts` |
 
 The workflow runs on push, when a release run starts it (the manager's
 `update-catalog` action, last job of `release.yml` and `app-release.yml`, with
-the catalog application's secrets in the repository's `catalog` environment), every 30
+the catalog application's secrets in the repository's `catalog` environment,
+including `NBTFoundry/mobile-app` `v*` releases when configured), every 30
 minutes when GitHub's schedule allows, and by hand. It lists, per app, the
 newest six releases: stable ones and the pre-releases newer than the newest
 stable one (a `0.x` tag is one), the older ones for the phone's Versions page,

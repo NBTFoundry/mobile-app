@@ -35,6 +35,8 @@ const config: ExpoConfig = {
   // Builds (docs/ios.md), with device-key, car-link, and car-install native Swift/Rust modules.
   ios: {
     bundleIdentifier: 'org.nbtfoundry.manager',
+    buildNumber: process.env.NBT_IOS_BUILD_NUMBER || '1',
+    ...(process.env.APPLE_TEAM_ID ? { appleTeamId: process.env.APPLE_TEAM_ID } : {}),
     supportsTablet: false,
     // Dark and tinted home screens (iOS 18 and later): scripts/ios_icons.py draws them.
     icon: { light: './assets/icon.png', dark: './assets/icon-dark.png', tinted: './assets/icon-tinted.png' },
@@ -64,14 +66,22 @@ const config: ExpoConfig = {
     ja: { ios: { NSCameraUsageDescription: '車両の Wi-Fi コードをスキャンします。',
       NSLocalNetworkUsageDescription: 'Wi-Fi またはイーサネットアダプターを通じて車両と通信します。' } },
   },
-  // The Expo project (expo.dev/accounts/nbtfoundry/projects/manager) that cloud builds use (eas.json).
+  // The Expo project (expo.dev/accounts/nbtfoundry/projects/manager) used by EAS Update,
+  // Expo Observe, and Expo Insights.
   extra: { eas: { projectId: PROJECT } },
   // Updates between store builds (docs/updates.md): for the native side this commit builds, and
   // never checked on their own (the user asks, src/store/appUpdate.ts). Kit builds
   // (scripts/build-release.sh) turn them off: a test build runs the code it was built from.
   runtimeVersion: runtimeVersion(__dirname),
-  updates: { url: `https://u.expo.dev/${PROJECT}`, enabled: process.env.NBT_UPDATES !== '0',
-    checkAutomatically: 'NEVER', fallbackToCacheTimeout: 0 },
+  updates: {
+    url: `https://u.expo.dev/${PROJECT}`,
+    enabled: process.env.NBT_UPDATES !== '0',
+    checkAutomatically: 'NEVER',
+    fallbackToCacheTimeout: 0,
+    ...(process.env.NBT_UPDATES !== '0'
+      ? { requestHeaders: { 'expo-channel-name': process.env.NBT_UPDATES_CHANNEL || 'production' } }
+      : {}),
+  },
   plugins: [
     ['expo-splash-screen', {
       image: './assets/splash-light.png', imageWidth: 160, backgroundColor: '#f6f7fa',

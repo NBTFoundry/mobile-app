@@ -43,7 +43,8 @@ Rules:
   `transfer`, `confirm`, `working`) and its `progress` when it can be measured.
 - Native code, the Rust installer core (`eas/pins.env`), a native dependency,
   `plugins/`, `assets/` or `app.config.ts` changed: the runtime version changes,
-  and the next release must be a store build, not `yarn ota` (`docs/updates.md`).
+  and the next release must be a `vX.Y.Z` store release (`phone-build`, `release-version`,
+  `release-notes`), not `yarn ota` (`docs/updates.md`).
 - `yarn ota` also sends the JavaScript to the previous store build: code that
   needs native code it lacks checks for it, or raises `updates.oldestBuild`.
 - Every user-visible text in all seven languages (`gui-text`).

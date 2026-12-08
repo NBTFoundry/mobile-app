@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** `yarn ota`: which store builds an update goes to, and which changes it carries. */
-import { PLATFORMS, bundled, hasPlatform, isNative, isNativeFor, leadingJson, newestBuilds, parsePlatforms, versionBelow } from '../scripts/publishUpdate';
+import { PLATFORMS, bundled, hasPlatform, isNative, isNativeFor, leadingJson, ledgerBuilds, newestBuilds, parseOptions, parsePlatforms, versionBelow } from '../scripts/publishUpdate';
 
 const build = (code: number, version: string, runtime: string, created: string) => ({
   appBuildVersion: String(code),
@@ -44,7 +44,8 @@ it('counts a module’s native side as native, its TypeScript as JavaScript', ()
 
 it('sends what reaches the bundle, not docs, tests, scripts or the native side', () => {
   expect(bundled(['docs/updates.md', 'tests/a.test.ts', 'scripts/publishUpdate.js', 'package.json',
-    'yarn.lock', 'eas.json', 'plugins/withCarApp.js', 'modules/car-link/android/x.kt', 'README.md'])).toEqual([]);
+    'yarn.lock', 'eas.json', 'plugins/withCarApp.js', 'modules/car-link/android/x.kt', 'README.md',
+    'android-play-upload-cert.sha256', 'release/notes/0.9.1.md'])).toEqual([]);
   expect(bundled(['src/installer/CodingPanel.tsx', 'modules/car-install/index.ts', 'legal/notices.json', 'index.ts']))
     .toEqual(['src/installer/CodingPanel.tsx', 'modules/car-install/index.ts', 'legal/notices.json', 'index.ts']);
 });
@@ -72,4 +73,30 @@ it('parses target platforms and matches update platform lists', () => {
   expect(hasPlatform({ platforms: 'android' }, 'ios')).toBe(false);
   expect(hasPlatform({ platforms: 'android, ios' }, 'ios')).toBe(true);
   expect(hasPlatform({}, 'ios')).toBe(true);
+});
+
+it('reads schema-1 GitHub ledger builds by platform and channel and parses CLI options', () => {
+  const ledger = {
+    schema: 1,
+    builds: [
+      { platform: 'android', channel: 'production', version: '0.9.0', build: 1028, runtime: '0.9.0-aaa', commit: 'a'.repeat(40), created: '2026-12-05T10:00:00Z' },
+      { platform: 'android', channel: 'production', version: '0.9.1', build: 9001, runtime: '0.9.1-bbb', commit: 'b'.repeat(40), created: '2026-12-08T10:00:00Z' },
+      { platform: 'android', channel: 'preview', version: '0.9.1', build: 9002, runtime: '0.9.1-bbb', commit: 'c'.repeat(40), created: '2026-12-08T11:00:00Z' },
+      { platform: 'ios', channel: 'production', version: '0.9.1', build: 9001, runtime: '0.9.1-ccc', commit: 'b'.repeat(40), created: '2026-12-08T10:05:00Z' },
+    ],
+  };
+  expect(newestBuilds(ledgerBuilds(ledger, 'android', 'production'), 2).map(b => b.code)).toEqual(['9001', '1028']);
+  expect(newestBuilds(ledgerBuilds(ledger, 'ios', 'production'), 2).map(b => b.code)).toEqual(['9001']);
+  expect(() => ledgerBuilds({ schema: 2, builds: [] }, 'android', 'production')).toThrow();
+  expect(() => ledgerBuilds(null, 'android', 'production')).toThrow();
+
+  expect(parseOptions(['msg', 'production', '--builds-file', '/tmp/b.json', '--source=github', '--dry-run'])).toEqual({
+    dryRun: true,
+    buildsFile: '/tmp/b.json',
+    source: 'github',
+    platforms: [...PLATFORMS],
+    positional: ['msg', 'production'],
+  });
+  expect(() => parseOptions(['msg', '--source=other'])).toThrow();
+  expect(() => parseOptions(['msg', '--builds-file'])).toThrow();
 });

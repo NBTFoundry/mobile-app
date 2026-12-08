@@ -57,9 +57,11 @@ function parsePlatforms(args) {
   throw new Error(`unknown platform ${raw} (expected android, ios, all)`);
 }
 
+const DEFAULT_BUILDS_URL = 'https://github.com/NBTFoundry/mobile-app/releases/download/store-builds/builds.json';
+
 /** Files no update carries: the native side, and what never reaches the bundle. */
 const NOT_BUNDLED =
-  /^(docs|tests|store|scripts|eas|LICENSES|\.claude|\.github)\/|\.(md|license)$|^(eas\.json|jest\.config\.cjs|eslint\.config\.mjs|yarn\.lock|\.gitignore|\.gitattributes|\.yarnrc\.yml|android-release-cert\.sha256)$/;
+  /^(docs|tests|store|scripts|eas|release|LICENSES|\.claude|\.github)\/|\.(md|license)$|^(eas\.json|jest\.config\.cjs|eslint\.config\.mjs|yarn\.lock|\.gitignore|\.gitattributes|\.yarnrc\.yml|android-release-cert\.sha256|android-play-upload-cert\.sha256)$/;
 
 /** @param {string[]} files Changed files. @returns {string[]} Those an update carries. */
 const bundled = files => files.filter(file => !isNative(file) && !NOT_BUNDLED.test(file));
@@ -117,37 +119,91 @@ function newestBuilds(list, count) {
   return picked;
 }
 
-module.exports = { PLATFORMS, isNative, isNativeFor, hasPlatform, parsePlatforms, bundled, leadingJson, versionBelow, newestBuilds };
+/**
+ * @param {any} doc Parsed store-builds ledger (`builds.json`).
+ * @param {'android' | 'ios'} platform
+ * @param {string} channel
+ */
+function ledgerBuilds(doc, platform, channel) {
+  if (!doc || typeof doc !== 'object' || doc.schema !== 1 || !Array.isArray(doc.builds)) {
+    throw new Error('store builds ledger must be schema 1 with a builds array');
+  }
+  return doc.builds
+    .filter((/** @type {any} */ b) => b && b.platform === platform && b.channel === channel)
+    .map((/** @type {any} */ b) => ({
+      appBuildVersion: String(b.build ?? ''),
+      appVersion: String(b.version ?? ''),
+      runtimeVersion: String(b.runtime ?? ''),
+      gitCommitHash: String(b.commit ?? ''),
+      createdAt: String(b.created ?? ''),
+    }));
+}
 
-if (require.main === module) main();
-
-function main() {
-  const root = path.dirname(require.resolve('../package.json'));
-  process.chdir(root);
-  const args = process.argv.slice(2);
-  const dryRun = args.includes('--dry-run');
+/** @param {string[]} args */
+function parseOptions(args) {
+  let dryRun = false;
+  /** @type {string | undefined} */
+  let buildsFile;
+  /** @type {'github' | 'eas'} */
+  let source = 'github';
   /** @type {string[]} */
   const positional = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (!a || a === '--dry-run' || a.startsWith('--platform=')) continue;
+    if (!a) continue;
+    if (a === '--dry-run') { dryRun = true; continue; }
     if (a === '--platform') { i++; continue; }
+    if (a.startsWith('--platform=')) continue;
+    if (a === '--builds-file') {
+      buildsFile = args[++i];
+      if (!buildsFile) throw new Error('missing path after --builds-file');
+      continue;
+    }
+    if (a.startsWith('--builds-file=')) {
+      buildsFile = a.slice('--builds-file='.length);
+      if (!buildsFile) throw new Error('missing path after --builds-file=');
+      continue;
+    }
+    if (a === '--source' || a.startsWith('--source=')) {
+      const value = a === '--source' ? args[++i] : a.slice('--source='.length);
+      if (value !== 'github' && value !== 'eas') throw new Error(`unknown source ${value} (expected github, eas)`);
+      source = value;
+      continue;
+    }
     positional.push(a);
   }
-  const [message, channel = 'production'] = positional;
+  return { dryRun, buildsFile, source, platforms: parsePlatforms(args), positional };
+}
+
+module.exports = {
+  DEFAULT_BUILDS_URL, PLATFORMS, isNative, isNativeFor, hasPlatform,
+  parsePlatforms, parseOptions, bundled, leadingJson, versionBelow, newestBuilds, ledgerBuilds,
+};
+
+if (require.main === module) {
+  main().catch(error => {
+    console.error(`publish-update: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  });
+}
+
+async function main() {
+  const root = path.dirname(require.resolve('../package.json'));
+  process.chdir(root);
   /** @param {string} text @returns {never} */
   const fail = text => {
     console.error(`publish-update: ${text}`);
     process.exit(1);
   };
-  /** @type {('android' | 'ios')[]} */
-  let platforms;
+  let opts;
   try {
-    platforms = parsePlatforms(args);
+    opts = parseOptions(process.argv.slice(2));
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
-  if (!message) fail('say what changed: yarn ota "<message>" [production|preview] [--platform android|ios|all] [--dry-run]');
+  const { dryRun, buildsFile, source, platforms, positional } = opts;
+  const [message, channel = 'production'] = positional;
+  if (!message) fail('say what changed: yarn ota "<message>" [production|preview] [--platform android|ios|all] [--builds-file <path>] [--source github|eas] [--dry-run]');
   if (channel !== 'production' && channel !== 'preview') fail(`unknown channel ${channel}`);
 
   /** @param {string[]} a */
@@ -185,6 +241,22 @@ function main() {
     }
   }
 
+  /** @type {any} */
+  let ledgerDoc = null;
+  if (buildsFile) {
+    ledgerDoc = JSON.parse(readFileSync(buildsFile, 'utf8'));
+  } else if (source === 'github') {
+    const url = process.env.NBT_STORE_BUILDS_URL || DEFAULT_BUILDS_URL;
+    const response = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'nbtfoundry-mobile-app' } });
+    if (response.status === 404) {
+      console.warn(`publish-update: ${url} returned 404; falling back to eas build:list`);
+    } else if (!response.ok) {
+      fail(`failed to fetch ${url}: HTTP ${response.status}`);
+    } else {
+      ledgerDoc = await response.json();
+    }
+  }
+
   /** @type {any[]} */
   const updates = eas('update:list', '--branch', channel, '--limit', '50').currentPage ?? [];
 
@@ -201,7 +273,10 @@ function main() {
   let totalTargets = 0;
   for (const platform of platforms) {
     const ours = runtimeHere(platform);
-    const targets = newestBuilds(eas('build:list', '--platform', platform, '--channel', channel, '--status', 'finished', '--limit', '30'), count);
+    const rawList = ledgerDoc
+      ? ledgerBuilds(ledgerDoc, platform, channel)
+      : eas('build:list', '--platform', platform, '--channel', channel, '--status', 'finished', '--limit', '30');
+    const targets = newestBuilds(rawList, count);
     if (!targets.length) {
       console.log(`No finished ${channel} ${platform} build.`);
       continue;

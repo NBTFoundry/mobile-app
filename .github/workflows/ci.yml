@@ -34,6 +34,7 @@ jobs:
       - run: yarn typecheck
       - run: yarn lint
       - run: yarn test
+      - run: yarn test:release
       - name: Bundle for every platform in app.config.ts
         run: yarn expo export --output-dir "$RUNNER_TEMP/export"
 

@@ -49,5 +49,8 @@ native module. Test fixtures do not establish compatibility with a car.
   store build; never pin the runtime version by hand (`docs/updates.md`).
   `yarn ota` goes to the two newest store builds: JavaScript that needs native
   code the older one lacks checks for it, or raises `updates.oldestBuild`.
-- Release builds use the dedicated external keystore and must match the
-  committed certificate fingerprint. Preserve commit signing.
+- Kit release builds (`scripts/build-release.sh`) use the dedicated external
+  keystore matching `android-release-cert.sha256`; Google Play store releases
+  (`.github/workflows/release.yml` on `v*` tags with `release/notes/X.Y.Z.md`)
+  use the Play upload keystore matching `android-play-upload-cert.sha256`.
+  Preserve commit signing.

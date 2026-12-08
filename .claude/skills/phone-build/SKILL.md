@@ -1,6 +1,6 @@
 ---
 name: phone-build
-description: Build, test and run the NBT Manager phone app, including native modules, emulator checks, Google Play bundles and TestFlight submissions. Use for phone build, test and release tasks.
+description: Build, test and run the NBT Manager phone app, including native modules, emulator checks, and GitHub Actions Google Play / TestFlight store releases. Use for phone build, test and release tasks.
 ---
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # Building and running the phone app
@@ -49,64 +49,52 @@ yarn test:contract                                # protocol against the manager
   close the device there first). `--themes <folder>` adds the Apps tab in each theme, for
   the website's slides (`../NBTFoundry.github.io/tools/phone_car.py`).
 
-## Store builds (EAS)
+## Store builds (GitHub Actions)
 
-Use `yarn play` for requested Play builds: EAS submits the finished bundle to
-closed testing automatically (track `alpha`; the service account key is in EAS's
-credentials, Submissions slot). `yarn play:closed` is the compatible explicit
-closed-testing command. Use a build-only command when the user explicitly asks
-for a build without submission. Google reviews each closed release.
-Play refuses a version code twice: a build goes to one track,
-Play Console's Promote release moves it to another. `npx eas-cli build -p android --profile
-preview --non-interactive --no-wait` gives an APK with an install link. Then
-`npx eas-cli build:list` or the build page for status and logs; a build alone
-goes up with `npx eas-cli submit -p android --profile production --id <build>
---non-interactive`. Commit first: EAS builds the committed tree. A failing
-`eas/build-core.sh` shows in the "Run post-install hook" step. `eas/pins.env`
-moves when the installer core changed (its commit). A new NBT Manager release
-needs nothing here: no pin, build or update, since the app downloads the
-catalog's release and the core checks it against `eas/manager-public.pem`.
-Testers and production are the user's, in Play Console.
-`yarn testflight` builds and submits iOS using the production profile. Follow
-each platform's submission to success separately from its build; an accepted
-upload can still be processing or under store review. Report those states
-accurately and preserve the requested Play track.
+Store builds run via `.github/workflows/release.yml` on a signed `vMAJOR.MINOR.PATCH`
+tag matching `package.json` and `app.config.ts` version (`release-version` skill) with
+`release/notes/X.Y.Z.md` committed (`release-notes` skill). Manual `workflow_dispatch`
+defaults to `platform=android` (`android` | `ios` | `both`) for unsigned dry-run builds so
+test runs avoid scarce macOS runners unless requested.
 
-If EAS cannot start builds during a confirmed service incident, use the local
-Android production build with the same remote credentials and version source
-instead of repeatedly consuming version codes:
-
-```sh
-ANDROID_HOME=… npx eas-cli build --platform android --profile production \
-  --local --output /tmp/nbt-manager.aab --non-interactive
-npx eas-cli submit --platform android --profile closed \
-  --path /tmp/nbt-manager.aab --non-interactive --no-wait
-```
-
-The example preserves closed testing; choose the submit profile requested for
-the task. Check the signed AAB's native version code (the Expo app-config value
-can differ with remote versioning), production runtime and installer core before
-submission. Local iOS builds require macOS; retain a working cloud build when
-Android alone needs this fallback. If neither route is available, report the
-block and the build/submission ids already created.
+- Build numbers are monotonic `X*1000000 + Y*1000 + Z` (`NBT_VERSION_CODE` on Android,
+  `NBT_IOS_BUILD_NUMBER` on iOS), verified above `store-builds/builds.json`.
+- `meta` runs JS checks and `yarn test:release`; `build-android` (`ubuntu-24.04`) and
+  `build-ios` (`macos-26`) compile the Rust installer core (`eas/pins.env`,
+  `eas/manager-public.pem`, no manager release), inject `expo-channel-name: production` via
+  `app.config.ts`, and produce unsigned `.aab` / `.xcarchive` artifacts with no secrets.
+- `sign-submit-android` and `sign-submit-ios` wait on the protected `release` environment
+  (tags `v*` only, maintainer approval): Android signs with the Play upload keystore
+  (checked against `android-play-upload-cert.sha256`) and submits `.aab` + `mapping.txt` to
+  Play track `alpha` (`scripts/submit-play.py`); iOS cloud-signs via App Store Connect API
+  Key (`scripts/ios-export-upload.sh`, `-allowProvisioningUpdates`) and uploads `.ipa` to
+  TestFlight; both run `scripts/upload-embedded-ota.sh` (`eas update:embedded:upload`) for
+  SDK 58 bsdiff OTA patches.
+- `publish` creates GitHub release `vX.Y.Z` (`build-metadata.json` only, no public `.aab`/`.ipa`)
+  and appends both entries to `store-builds/builds.json` (`scripts/record-build.py`);
+  `catalog` optionally starts `NBTFoundry.github.io`'s rebuild.
+- `eas/pins.env` moves when the installer core changes (its commit). A new NBT Manager
+  release needs nothing here: no pin, build or update, since the app downloads the catalog's
+  release and the core checks it against `eas/manager-public.pem`.
 
 Phones from 0.6.4 ask Google Play itself (In-App Updates) and offer a new
 build as soon as Play serves it to them. The catalog lists it by itself too, for
-older builds (`phone`, from Google Play and Expo, 3 hours after Play first shows
-it: `docs/updates.md`, "New store builds"). Nothing to do, unless its Pages run
+older builds (`phone`, from Google Play and `store-builds/builds.json`, 3 hours after Play first
+shows it: `docs/updates.md`, "New store builds"). Nothing to do, unless its Pages run
 logs "Google Play not read".
 
 ## Updates between store builds
 
 `yarn ota "What changed"` (channel `production`; `preview` as a second
-argument; `--platform android|ios|all`; `--dry-run`) publishes the committed **JavaScript only** (including
+argument; `--platform android|ios|all`; `--builds-file <path>`; `--dry-run`) reads
+`store-builds/builds.json` and publishes the committed **JavaScript only** (including
 `src/installer/networkPolicy.ts` and the installer wizard UI) to the two newest
 store builds of each platform: clean tree, checks, then `eas update` per build, the older one
 with its own native side put back for the upload (`docs/updates.md`). It ends
 with what each build got. Changes to the **Rust installer core** (`eas/pins.env`
 / `libnbt_installer.so`) or Kotlin/Swift native modules (`modules/*/android`,
-`modules/*/ios`) are native, give another runtime version, and require a store
-build (`yarn play:closed`), not `yarn ota`. Only when the user asks, like a
+`modules/*/ios`) are native, give another runtime version, and require a `vX.Y.Z` store
+release, not `yarn ota`. Only when the user asks, like a
 store build. Phones check on open and on returning to the foreground an hour or
 more after the last check (`followAppUpdates`), download updates in the
 background, and start them on the next open or when Restart is tapped (plus

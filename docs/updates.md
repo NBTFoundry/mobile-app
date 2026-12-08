@@ -14,7 +14,7 @@ network and runs the installer core.
 | What | Where |
 | --- | --- |
 | Which builds an update reaches | `plugins/runtimeVersion.js`: the app version and a hash of the native side (native dependencies, `modules/*/android`, `plugins/`, `assets/`, `app.config.ts`, the installer core's pins, which name no manager release); iOS has its own, with `modules/*/ios` instead |
-| Channels | `eas.json`: `production` (Play builds), `preview` (the preview APK) |
+| Channels | `app.config.ts` (`updates.requestHeaders["expo-channel-name"]`): `production` (Play and TestFlight builds), `preview` (preview builds) |
 | When a phone looks | By itself, with no switch: when the app opens, and when it comes back to the front an hour or more after the last look (`followAppUpdates`, from JavaScript: `checkAutomatically` stays `NEVER`). Also More › About › Check for an app update, and with Apps › Check for new versions |
 | What it does | Downloads the update in the background, then says so in a bar over the tabs (`UpdateBar`) and with a dot on More |
 | When it starts | The next time the app opens, or at once with Restart in the bar or in About |
@@ -29,7 +29,7 @@ yarn ota "What changed" --platform ios
 yarn ota "What changed" --dry-run  # what it would do, nothing published
 ```
 
-- It goes to the two newest store builds (`updates.builds` in `package.json`) of each target
+- It reads `store-builds/builds.json` (`NBTFoundry/mobile-app` rolling release) and goes to the two newest store builds (`updates.builds` in `package.json`) of each target
   platform (Android and iOS by default; `--platform android|ios|all`), as a list at the end
   says. A build on this commit's runtime takes it as it is.
 - The older build takes this commit's JavaScript with its own native side, put back in the
@@ -41,7 +41,7 @@ yarn ota "What changed" --dry-run  # what it would do, nothing published
   that brings it. The script prints the native changes since the older build.
 - A build whose JavaScript has not changed since its last update is left alone.
 - A native change: no build on this commit's runtime yet, the script says so; it takes a store
-  build (`yarn play:closed`). Builds older than the two take the store bar.
+  build (tag `vX.Y.Z` for `.github/workflows/release.yml`). Builds older than the two take the store bar.
 - An update that fails to start is dropped by the phone, which goes back to the one before.
 - Updates are served by Expo over HTTPS and are not signed with a key of ours.
 - Each check sends Expo the runtime, the channel and a random id of the installation
@@ -60,10 +60,10 @@ builds never show it. Two sources, the newer build wins (`storeOffer`):
   A foreground check due during that minute runs when the minute ends if the app stays in front.
   Play knows the phone's testing track and whether a build passed review.
 - The catalog, for builds before the module and when Play cannot answer: `phone` in
-  NBTFoundry.github.io's `apps.json` (version, version code and runtime). Android compares the
+  NBTFoundry.github.io's `catalog.json` (version, version code and runtime). Android compares the
   catalog's version code with the installed version code, including builds that share a
   runtime. The catalog's Pages run lists a new build by
-  itself: the newest on the widest Play track that serves one, with its runtime from Expo,
+  itself: the newest on the widest Play track that serves one, mapped via `store-builds/builds.json`,
   3 hours after it first sees it (it may still be in review: Play's API does not say).
   Meanwhile it is in the catalog's `phoneNext` with the time it was first seen, and the phone
   offers it itself once the 3 hours have passed (`newestStoreBuild`), since GitHub can skip the
@@ -93,7 +93,9 @@ Start-up times, unhandled errors and crashes, sent to Expo with the same install
 - Nothing about the car, packages or files is logged: no custom events, no network traces.
 - Read them in the Expo dashboard's Observe tab, or `npx eas-cli observe:metrics-summary`.
 - The app's own texts never name Expo: users see "updates" and "analytics".
-- Source maps go up with store builds (`uploadSourceMaps`) and with `yarn ota`.
+- Source maps for `yarn ota` go up with `--upload-source-maps`; store builds register their
+  embedded bundles with `eas update:embedded:upload` for bsdiff OTA patches and archive native
+  source maps and symbols on GitHub Actions (plus Play `mapping.txt` and Apple `.dSYM`s).
 
 ## Usage insights (expo-insights)
 
