@@ -5,8 +5,9 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { CarLink } from '../../modules/car-link';
 import { deleteFile, isArchiveFor, loadFiles, uploadFile } from '../car/files';
-import { PHONE_FILE_MAX, extensionOf, isFolderEntry, storedName, type CarFile, type FileListing } from '../protocol/files';
+import { phoneFileMax, extensionOf, isFolderEntry, storedName, type CarFile, type FileListing } from '../protocol/files';
 import { Stop } from '../protocol/session';
 import type { CarRecord } from '../store/cars';
 import { Body, Busy, Button, Progress, Row, formatSize } from '../ui/kit';
@@ -73,7 +74,7 @@ export function FilesPanel({ car, appId }: { car: CarRecord; appId: string }) {
     const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: '*/*' })
       .catch(() => undefined);
     if (!picked || picked.canceled) return;
-    const limit = Math.min(current.largest, PHONE_FILE_MAX);
+    const limit = Math.min(current.largest, phoneFileMax(CarLink.fileMax?.()));
     const out: string[] = [];
     let failed = false;
     const stop = new Stop();
@@ -131,7 +132,7 @@ export function FilesPanel({ car, appId }: { car: CarRecord; appId: string }) {
             : <Body muted>{t('files.empty')}</Body>}
           <Button label={t('files.add')} disabled={!!busy} onPress={() => void add(listing)} />
           <Body muted>{t('files.accepts', { extensions: [...listing.extensions, ...(listing.extensions.includes('zip') ? [] : ['zip'])].map(e => `.${e}`).join(' '),
-            size: formatSize(Math.min(listing.largest, PHONE_FILE_MAX)) })}</Body>
+            size: formatSize(Math.min(listing.largest, phoneFileMax(CarLink.fileMax?.()))) })}</Body>
           <Body muted>{t('files.usb')}</Body>
         </>}
     {busy ? <Busy text={busy} /> : null}

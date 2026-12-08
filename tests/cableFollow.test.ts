@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import { cableMethod, probeCable } from '../src/car/cableFollow';
+import { Platform } from 'react-native';
 import { CarLink } from '../modules/car-link';
 import type { CarRecord } from '../src/store/cars';
 
@@ -48,5 +49,22 @@ describe('Following the cable', () => {
     link.usbAvailable = () => false;
     await expect(probeCable(car(wifi))).resolves.toBeUndefined();
     expect(openUsb).toHaveBeenCalledTimes(3);
+  });
+
+  it('probes on iOS only a car paired by cable', async () => {
+    const link = CarLink as unknown as Record<string, unknown>;
+    const openUsb = jest.fn().mockRejectedValue(new Error('usb-cable'));
+    Object.assign(link, { openUsb, usbAvailable: () => true });
+    const platform = Platform as { OS: string };
+    platform.OS = 'ios';
+    try {
+      await expect(probeCable(car(wifi))).resolves.toBeUndefined();
+      expect(openUsb).not.toHaveBeenCalled();
+      await expect(probeCable(car({ ...usb, alternate: wifi }))).resolves.toBe(false);
+      await expect(probeCable(car({ ...wifi, alternate: usb }))).resolves.toBe(false);
+      expect(openUsb).toHaveBeenCalledTimes(2);
+    } finally {
+      platform.OS = 'android';
+    }
   });
 });

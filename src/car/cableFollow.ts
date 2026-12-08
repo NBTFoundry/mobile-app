@@ -3,7 +3,8 @@
  * Wi-Fi. The same pairing either way (switchConnection checks the car on the cable is this one).
  * Absent on iOS. A native build without `usbAttached` (an update on an older build) has no cable
  * events: the cable is probed instead whenever the app comes to the front (Android brings it
- * there when the car's cable is plugged in). */
+ * there when the car's cable is plugged in). iOS has no cable events: it is probed the same way,
+ * only for a car paired by cable (the car's connection takes up to 5 s to come). */
 import { useEffect, useEffectEvent } from 'react';
 import { AppState, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
@@ -43,8 +44,9 @@ export async function followCable(car: CarRecord, attached: boolean, reload: () 
  * actions' queue, so it never meets an action using the cable. */
 export function probeCable(car: CarRecord): Promise<boolean | undefined> {
   const openUsb = CarLink.openUsb;
-  if (Platform.OS !== 'android' || car.desk || !openUsb || !CarLink.usbAvailable?.()) return Promise.resolve(undefined);
+  if (car.desk || !openUsb || !CarLink.usbAvailable?.()) return Promise.resolve(undefined);
   const usbId = savedConnection(car, 'usb')?.usbId;
+  if (Platform.OS !== 'android' && (Platform.OS !== 'ios' || !usbId)) return Promise.resolve(undefined);
   return serialized(async () => {
     try {
       await openUsb(usbId ? `usb:${usbId}:worker` : null);

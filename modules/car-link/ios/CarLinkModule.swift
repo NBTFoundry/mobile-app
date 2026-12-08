@@ -83,6 +83,7 @@ public class CarLinkModule: Module {
     }
 
     Function("usbAvailable") { true }
+    Function("fileMax") { Double(LocalFiles.maxFile) }
     Function("closeUsb") { self.usb.close() }
     AsyncFunction("openUsb") { (expected: String?, promise: Promise) in
       self.requests.async {

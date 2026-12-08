@@ -23,6 +23,8 @@ type CarLinkNative = {
   join(ssid: string, passphrase: string): Promise<string>;
   release(): void;
   usbAvailable?(): boolean;
+  /** The largest file the phone reads for the car (absent: 64 MiB, builds before 1 GiB). */
+  fileMax?(): number;
   /** Android: a car's NBT Manager is on the cable now (absent on iOS). */
   usbAttached?(): boolean;
   openUsb?(target: string | null): Promise<string>;

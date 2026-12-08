@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import { createHash, randomBytes } from 'node:crypto';
 import { ProtocolError } from '../src/protocol/bytes';
-import { PHONE_FILE_MAX, extensionOf, isFileName, listFiles, parseFiles, removeFile, sendFile,
+import { OLD_PHONE_FILE_MAX, PHONE_FILE_MAX, phoneFileMax, extensionOf, isFileName, listFiles, parseFiles, removeFile, sendFile,
   storedName } from '../src/protocol/files';
 import { CarError, CarSession, LinkError, Stop, type Link, type LinkRequest, type LinkResponse } from '../src/protocol/session';
 import { bodyDigest, canonicalText } from '../src/protocol/signing';
@@ -189,5 +189,14 @@ describe('sending and deleting files', () => {
     await expect(sendFile(new CarSession(car, key, HOST), 'psx', 'g.cue',
       { uri: 'file:///cache/g.cue', size: 1, sha256 }, () => undefined, stop)).rejects.toEqual(new LinkError('stopped'));
     expect(car.seen).toHaveLength(3); // the announcement only
+  });
+});
+
+describe('phoneFileMax', () => {
+  it('follows the native build', () => {
+    expect(phoneFileMax(undefined)).toBe(OLD_PHONE_FILE_MAX);
+    expect(phoneFileMax(0)).toBe(OLD_PHONE_FILE_MAX);
+    expect(phoneFileMax(1024 * 1024 * 1024)).toBe(PHONE_FILE_MAX);
+    expect(phoneFileMax(4 * 1024 * 1024 * 1024)).toBe(PHONE_FILE_MAX);
   });
 });
