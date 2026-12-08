@@ -25,7 +25,7 @@ class LocalFiles(private val roots: List<File>) {
   /** Bounded native reads for presentation extraction; never accepts arbitrary paths. */
   fun readRange(uri: String, offset: Long, length: Int): ByteArray {
     val file = resolve(uri)
-    if (offset < 0 || length < 1 || length > 65536 || file.length() > MAX_FILE ||
+    if (offset < 0 || length < 1 || length > 65536 ||
         offset > file.length() || length.toLong() > file.length() - offset) throw LinkException("file")
     return try {
       java.io.RandomAccessFile(file, "r").use { input ->
@@ -39,7 +39,7 @@ class LocalFiles(private val roots: List<File>) {
   fun inspect(uri: String, headSize: Int): Triple<Long, String, ByteArray> {
     val file = resolve(uri)
     val size = file.length()
-    if (size <= 0 || size > MAX_FILE) throw LinkException("file")
+    if (size <= 0) throw LinkException("file")
     val digest = MessageDigest.getInstance("SHA-256")
     val head = ByteArray(minOf(headSize.toLong(), size).toInt())
     var total = 0L
@@ -55,7 +55,7 @@ class LocalFiles(private val roots: List<File>) {
           }
           digest.update(buffer, 0, n)
           total += n
-          if (total > MAX_FILE) throw LinkException("file")
+          if (total > size) throw LinkException("file") // grew while read
         }
       }
     } catch (e: IOException) {
@@ -66,9 +66,6 @@ class LocalFiles(private val roots: List<File>) {
   }
 
   companion object {
-    /** A file for an application's folder: 1 GiB (a package stays within 64 MiB, the car checks). */
-    const val MAX_FILE = 1024L * 1024 * 1024
-
     fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
   }
 }

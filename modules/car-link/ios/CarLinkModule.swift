@@ -83,7 +83,8 @@ public class CarLinkModule: Module {
     }
 
     Function("usbAvailable") { true }
-    Function("fileMax") { Double(LocalFiles.maxFile) }
+    // Reads files of any size for the car (the limits are the app's and the car's).
+    Function("filesAnySize") { true }
     Function("closeUsb") { self.usb.close() }
     AsyncFunction("openUsb") { (expected: String?, promise: Promise) in
       self.requests.async {
@@ -119,7 +120,7 @@ public class CarLinkModule: Module {
     }
 
     AsyncFunction("readRange") { (uri: String, offset: Double, length: Int) -> String in
-      guard offset.isFinite, offset >= 0, offset <= Double(LocalFiles.maxFile), offset.rounded() == offset else { throw LinkError("file") }
+      guard offset.isFinite, offset >= 0, offset <= 9_007_199_254_740_991, offset.rounded() == offset else { throw LinkError("file") }
       return LocalFiles.hex(try LocalFiles.readRange(uri, offset: Int64(offset), length: length))
     }
 

@@ -5,7 +5,6 @@ import Foundation
 /** Package files the link may read: only regular files inside the app's own storage. */
 enum LocalFiles {
   /** Header, manifest, signature and the 64 MiB payload limit. */
-  static let maxFile: Int64 = 1024 * 1024 * 1024 // a file for an application's folder; packages stay within 64 MiB (the car checks)
 
   /** Documents, Library (Caches among it) and tmp: where the app and the file picker put files. */
   private static var roots: [String] {
@@ -45,7 +44,7 @@ enum LocalFiles {
   static func readRange(_ uri: String, offset: Int64, length: Int) throws -> Data {
     let file = try resolve(uri)
     let count = size(file)
-    guard offset >= 0, length > 0, length <= 65536, count <= maxFile,
+    guard offset >= 0, length > 0, length <= 65536,
           offset <= count, Int64(length) <= count - offset else { throw LinkError("file") }
     do {
       let input = try FileHandle(forReadingFrom: file)
@@ -61,7 +60,7 @@ enum LocalFiles {
   static func inspect(_ uri: String, headSize: Int) throws -> (Int64, String, Data) {
     let file = try resolve(uri)
     let size = size(file)
-    if size <= 0 || size > maxFile { throw LinkError("file") }
+    if size <= 0 { throw LinkError("file") }
     guard let input = try? FileHandle(forReadingFrom: file) else { throw LinkError("file") }
     defer { try? input.close() }
     var context = CC_SHA256_CTX()
@@ -75,7 +74,7 @@ enum LocalFiles {
       if head.count < headSize { head.append(chunk.prefix(headSize - head.count)) }
       chunk.withUnsafeBytes { _ = CC_SHA256_Update(&context, $0.baseAddress, CC_LONG(chunk.count)) }
       total += Int64(chunk.count)
-      if total > maxFile { throw LinkError("file") }
+      if total > size { throw LinkError("file") } // grew while read
     }
     if total != size { throw LinkError("file") }
     var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))

@@ -9,12 +9,12 @@ import type { CarSession, Stop } from './session';
 
 /** The most a phone may send; larger files come from a USB stick on the car. */
 export const PHONE_FILE_MAX = 1024 * 1024 * 1024;
-/** What a native build without `fileMax` reads (before 1 GiB). */
+/** What a native build without `filesAnySize` reads. */
 export const OLD_PHONE_FILE_MAX = 64 * 1024 * 1024;
 
-/** The most this phone's native build reads: `fileMax`, else the older limit. */
-export function phoneFileMax(nativeMax: number | undefined): number {
-  return nativeMax && nativeMax > 0 ? Math.min(nativeMax, PHONE_FILE_MAX) : OLD_PHONE_FILE_MAX;
+/** The most this phone sends: the app's limit, or the older native reader's. */
+export function phoneFileMax(anySize: boolean | undefined): number {
+  return anySize ? PHONE_FILE_MAX : OLD_PHONE_FILE_MAX;
 }
 export const FILE_NAME_MAX = 96;
 const MAX_FILES = 512;

@@ -195,8 +195,7 @@ describe('sending and deleting files', () => {
 describe('phoneFileMax', () => {
   it('follows the native build', () => {
     expect(phoneFileMax(undefined)).toBe(OLD_PHONE_FILE_MAX);
-    expect(phoneFileMax(0)).toBe(OLD_PHONE_FILE_MAX);
-    expect(phoneFileMax(1024 * 1024 * 1024)).toBe(PHONE_FILE_MAX);
-    expect(phoneFileMax(4 * 1024 * 1024 * 1024)).toBe(PHONE_FILE_MAX);
+    expect(phoneFileMax(false)).toBe(OLD_PHONE_FILE_MAX);
+    expect(phoneFileMax(true)).toBe(PHONE_FILE_MAX);
   });
 });

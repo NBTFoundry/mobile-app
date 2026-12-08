@@ -74,7 +74,7 @@ export function FilesPanel({ car, appId }: { car: CarRecord; appId: string }) {
     const picked = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: '*/*' })
       .catch(() => undefined);
     if (!picked || picked.canceled) return;
-    const limit = Math.min(current.largest, phoneFileMax(CarLink.fileMax?.()));
+    const limit = Math.min(current.largest, phoneFileMax(CarLink.filesAnySize?.()));
     const out: string[] = [];
     let failed = false;
     const stop = new Stop();
@@ -132,7 +132,7 @@ export function FilesPanel({ car, appId }: { car: CarRecord; appId: string }) {
             : <Body muted>{t('files.empty')}</Body>}
           <Button label={t('files.add')} disabled={!!busy} onPress={() => void add(listing)} />
           <Body muted>{t('files.accepts', { extensions: [...listing.extensions, ...(listing.extensions.includes('zip') ? [] : ['zip'])].map(e => `.${e}`).join(' '),
-            size: formatSize(Math.min(listing.largest, phoneFileMax(CarLink.fileMax?.()))) })}</Body>
+            size: formatSize(Math.min(listing.largest, phoneFileMax(CarLink.filesAnySize?.()))) })}</Body>
           <Body muted>{t('files.usb')}</Body>
         </>}
     {busy ? <Busy text={busy} /> : null}

@@ -63,7 +63,8 @@ class CarLinkModule : Module() {
     }
 
     Function("usbAvailable") { usb.supported() }
-    Function("fileMax") { LocalFiles.MAX_FILE.toDouble() }
+    // Reads files of any size for the car (the limits are the app's and the car's).
+    Function("filesAnySize") { true }
     Function("usbAttached") { usb.attached() }
     // Plugged into the car while the app runs: Android hands the activity the accessory.
     OnNewIntent { intent ->
