@@ -76,8 +76,11 @@ export function AppsScreen({ state }: { state: AppState }) {
     }
     setReading(false);
   };
-  /** "Update all": the downloads first (online), then every package to the car in one action. */
+  /** "Update all": the downloads first (online), then every package to the car in one action.
+   * NBT Manager's own update goes alone (`askManagerFirst`): it can restart iDrive, and the car
+   * may then offer more application updates, so the applications follow by hand once it is back. */
   const [updatingAll, setUpdatingAll] = useState(false);
+  const [askManagerFirst, setAskManagerFirst] = useState(false);
   const updateAll = async (items: AppItem[]) => {
     if (!car || updatingAll) return;
     setUpdatingAll(true);
@@ -89,7 +92,8 @@ export function AppsScreen({ state }: { state: AppState }) {
         && (!x.item.installed || compareU64(x.held.info.sequence, x.item.installed.sequence) > 0))
       .map(x => x.held);
     setUpdatingAll(false);
-    if (entries.length) void installAll(car, entries, setFollowing).then(() => state.reloadCars());
+    if (entries.length === 1) void install(car, entries[0]!, setFollowing).then(() => state.reloadCars());
+    else if (entries.length) void installAll(car, entries, setFollowing).then(() => state.reloadCars());
   };
   const act = (item: AppItem) => {
     if (item.step === 'get' && item.entry && item.online) void startDownload(item.entry, item.online);
@@ -100,7 +104,12 @@ export function AppsScreen({ state }: { state: AppState }) {
 
   const list = appList(car, library, catalog, betas);
   /** Applications the car runs with a version to take now; NBT Manager's own update goes alone. */
-  const updatable = list.updates.filter(item => item.id !== 'manager' && (item.step === 'update' || item.step === 'get'));
+  const takes = (item: AppItem) => item.step === 'update' || item.step === 'get';
+  const updatable = list.updates.filter(item => item.id !== 'manager' && takes(item));
+  /** NBT Manager's update, when the car has one to take: Update all offers it first. */
+  const managerUpdate = list.updates.find(item => item.id === 'manager' && takes(item));
+  const showUpdateAll = managerUpdate ? updatable.length + list.updates.filter(item => item.wait).length > 0
+    : updatable.length > 1;
   const managerItem = !car && installerAvailable ? appItem('manager', car, library, catalog, betas) : undefined;
   const managerDetail = (item: AppItem) => {
     const download = downloads[item.id];
@@ -167,8 +176,8 @@ export function AppsScreen({ state }: { state: AppState }) {
       {list.updates.length ? <View>
         <Label>{tn('apps.updates', list.updates.length)}</Label>
         {list.updates.map(row)}
-        {car && updatable.length > 1 ? <Button label={t('apps.updateAll')} disabled={updatingAll}
-          onPress={() => void updateAll(updatable)} /> : null}
+        {car && showUpdateAll ? <Button label={t('apps.updateAll')} disabled={updatingAll}
+          onPress={() => (managerUpdate ? setAskManagerFirst(true) : void updateAll(updatable))} /> : null}
       </View> : null}
       {car ? <View>
         <Label>{t('apps.onCar')}</Label>
@@ -197,6 +206,17 @@ export function AppsScreen({ state }: { state: AppState }) {
       {setupPrompt ? <Dialog title={t('apps.setupTitle')} onClose={() => setSetupPrompt(false)}>
         <Body>{t('apps.setupDialogBody')}</Body>
         <Button label={t('apps.goToCar')} onPress={() => { setSetupPrompt(false); state.go({ tab: 'car' }); }} />
+      </Dialog> : null}
+      {askManagerFirst && managerUpdate ? <Dialog title={t('apps.managerFirstTitle')} onClose={() => setAskManagerFirst(false)}>
+        <Body>{t('apps.managerFirstBody')}</Body>
+        <Button label={t('apps.managerFirst')} onPress={() => {
+          setAskManagerFirst(false);
+          void updateAll([managerUpdate]);
+        }} />
+        {updatable.length ? <Button label={t('apps.appsOnly')} kind="plain" onPress={() => {
+          setAskManagerFirst(false);
+          void updateAll(updatable);
+        }} /> : null}
       </Dialog> : null}
       {waiting ? <WaitDialog state={state} car={car} item={waiting} onClose={() => setWaiting(undefined)}
         onRead={() => void readCar()} /> : null}
