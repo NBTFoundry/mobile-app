@@ -10,7 +10,7 @@ Ran: 40.6 s
 Ended: ended by signal 11 (SIGSEGV, invalid memory access)
 NBT Manager: 0.14.0 (sequence 14000)
 Car tag: car-ef943271b766c4ac
-Scrubbed: 3 (phone app 0.4.0)
+Scrubbed: 4 (phone app 0.4.0)
 
 Its output and its host's notes, the end of this run:
 --- 2000-01-01 00:05:23 started 0.6.1 (pid 4907118)

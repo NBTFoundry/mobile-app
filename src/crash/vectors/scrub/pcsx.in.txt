@@ -1,0 +1,13 @@
+NBT Manager crash report
+Application: pcsx
+Version: 0.3.7
+Report: 1
+Time: 2026-12-08 10:00:00
+Ended: ended by signal 10 (SIGBUS, bus error)
+
+Its output and its host's notes, the end of this run:
+[pcsx] core: emulation cpu=dynarec bios=rom video=pal gpu_thread_pref=auto media=disc disc=1 state_loaded=1
+[pcsx] core: unaligned op=write16 addr=0x80100001 last_pc=0x80010000
+[pcsx] core: CD-ROM ID: SLUS12345
+[pcsx] core: emulation cpu=dynarec bios=Alice.bin video=pal gpu_thread_pref=auto media=disc disc=1 state_loaded=1
+[pcsx] core: unaligned op=write16 addr=0x80100001 last_pc=0x80010000 /fs/usb0/Alice.iso

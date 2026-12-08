@@ -9,7 +9,7 @@ Process: 5100
 Ran: 33.5 s
 Ended: ended by signal 11 (SIGSEGV, invalid memory access)
 NBT Manager: 0.5.5 (sequence 5005)
-Scrubbed: 3 (phone app 0.4.0)
+Scrubbed: 4 (phone app 0.4.0)
 
 Its output and its host's notes, the end of this run:
 [gauges] stage: startup

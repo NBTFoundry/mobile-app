@@ -9,7 +9,7 @@ Process: 9912
 Ran: 4.2 s
 Ended: stopped: no heartbeat ('R' on fd 3) for 3 s
 NBT Manager: 0.5.5 (sequence 5005)
-Scrubbed: 3 (phone app 0.4.0)
+Scrubbed: 4 (phone app 0.4.0)
 
 Its output and its host's notes, the end of this run:
 [... omitted ...]

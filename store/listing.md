@@ -49,6 +49,7 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
     Send crash reports from the car, both on by default with separate switches in More › Settings),
     purpose Analytics / App functionality. Car crash reports from all valid applications use a diagnostic-only format filtered on the phone before upload,
     after the crash disclosure. They carry no user or installation identifier; unknown log prose is omitted.
+    PCSX crash diagnostics can include emulation settings, disc slot, save-state status, and emulated memory access addresses.
   - App activity → App interactions: collected, not shared, required (cold-launch usage
     count with app version, platform, and Android version sent once on cold start via
     `expo-insights`; no switch), purpose Analytics.

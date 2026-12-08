@@ -9,7 +9,7 @@ Process: 4182
 Ran: 12.4 s
 Ended: ended by signal 11 (SIGSEGV, invalid memory access)
 NBT Manager: 0.5.5 (sequence 5005)
-Scrubbed: 3 (phone app 0.4.0)
+Scrubbed: 4 (phone app 0.4.0)
 
 Its output and its host's notes, the end of this run:
 --- 2026-11-22 14:01:58 started 1.0.24 (pid 4182)
