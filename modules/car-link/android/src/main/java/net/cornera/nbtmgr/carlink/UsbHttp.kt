@@ -32,7 +32,7 @@ class UsbHttp(private val accessory: UsbAccessoryLink) {
       if (text != null) channel.data(text)
       if (body is Body.Upload) {
         body.file.inputStream().use { file ->
-          val buffer = ByteArray(UsbWire.PAYLOAD)
+          val buffer = ByteArray(64 * 1024) // a progress step, as over Wi-Fi
           var sent = 0L
           while (sent < body.size && !channel.earlyReply) {
             progress(sent, body.size) // cancellation remains responsive at every bounded write

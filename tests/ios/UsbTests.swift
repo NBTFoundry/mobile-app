@@ -15,6 +15,9 @@ final class Peer: CableStream {
   var corrupt = false
   var silent = false
   var refuse = false, refused = false
+  /// A manager that grants the window; `holding`: its answers come a window at a time.
+  var grants = false, granted = false, holding = false
+  var held = 0, mostHeld = 0
   let target = "usb:0123456789abcdef0123456789abcdef:worker"
   func shutdown() {
     condition.lock(); closed = true; condition.broadcast(); condition.unlock()
@@ -45,17 +48,23 @@ final class Peer: CableStream {
       if silent { break }
       try enqueue(.init(kind: 1, id: 0, data: Data(target.utf8)))
       if corrupt { bytes[0] = 0 }
+      id = 0; granted = false
     case 2:
-      precondition(frameId == id + 1)
-      id = frameId; current = Data(); answered = false
+      // A session's ids start at the window the phone asks for.
+      precondition(frameId == (id == 0 ? UsbWire.offer : id) + 1)
+      if id == 0 && grants { granted = true; try enqueue(.init(kind: 7, id: UInt32(UsbWire.window))) }
+      id = frameId; current = Data(); answered = false; held = 0
       if refuse { refuse = false; refused = true; try enqueue(.init(kind: 5, id: id)) } else { refused = false }
     case 3:
       if refused { break }
       current.append(data.dropFirst(12))
-      try enqueue(.init(kind: 6, id: id))
+      held += 1; mostHeld = max(mostHeld, held)
+      if !holding || held == UsbWire.window { for _ in 0..<held { try enqueue(.init(kind: 6, id: id)) }; held = 0 }
       if early && !answered { try response() }
     case 4:
       if refused { break }
+      for _ in 0..<held { try enqueue(.init(kind: 6, id: id)) }
+      held = 0
       requests.append(current)
       if !answered { try response() }
     case 6: replyAcks += 1
@@ -131,6 +140,25 @@ final class Peer: CableStream {
     let served = try UsbHttp.send(wire, host: target, method: "GET", route: "/v1/nonce",
                                   headers: [:], body: nil, save: nil) { _, _ in }
     precondition(served.status == 200 && !peer.refuse && wire.ready)
+    precondition(peer.mostHeld == 1) // no window without the car's word
+    // A manager that grants the window gets that many frames before it answers one.
+    let wide = Peer(); wide.grants = true
+    let fast = UsbWire(wide)
+    defer { fast.close() }
+    let wideTarget = try fast.hello()
+    precondition(wideTarget == wide.target)
+    _ = try UsbHttp.send(fast, host: target, method: "GET", route: "/v1/nonce",
+                        headers: [:], body: nil, save: nil) { _, _ in }
+    let large = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: large) }
+    let content = Data((0..<200_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+    try content.write(to: large)
+    var steps = 0
+    wide.holding = true
+    _ = try UsbHttp.send(fast, host: target, method: "POST", route: "/v1/upload", headers: headers,
+                        body: .upload(large, 200_000), save: nil) { _, _ in steps += 1 }
+    precondition(wide.requests.last!.suffix(200_000) == content && wide.mostHeld == UsbWire.window)
+    precondition(steps == 5) // a progress step each 64 KiB, and the last
     wire.close()
     precondition(wire.isClosed)
     do { try wire.open(); preconditionFailure() }

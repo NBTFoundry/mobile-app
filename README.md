@@ -69,7 +69,9 @@ connection details, the car name and history are retained. USB cars use the
 cable for every operation and never try Wi-Fi. Keep both apps open: Android keeps the
 cable for two minutes in the background (saving a log through another app), iOS lets go at
 once. The app opens the cable once per plugging in and handshakes again on that stream
-for each new session (`UsbWire`). App Manager
+for each new session (`UsbWire`). With a manager that grants it, 16 frames travel
+before the first is answered (manager `docs/usb-phone-access.md`, Speed); an older
+manager gets one at a time. App Manager
 hands the cable over when an app that uses USB starts; after wired Android Auto,
 unplug and replug the phone before using App Manager over USB again. A car that
 stops answering fails the request after 5 seconds. Compatible new native store

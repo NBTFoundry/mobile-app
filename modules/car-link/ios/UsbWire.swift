@@ -9,7 +9,12 @@ protocol CableStream: ByteSource {
 
 /** Lives as long as its stream. Ending a session (`reset`) keeps the stream, and the next one
  * starts with a new handshake on it (`hello`): the car keeps its link instead of opening the
- * cable again. Only a stream that failed is closed. */
+ * cable again. Only a stream that failed is closed.
+ *
+ * Each DATA frame is answered by one ACK. A side keeps one unanswered, unless the car grants a
+ * window: this side asks for `window` in the id of a session's first OPEN (`offer`, which an
+ * older manager takes as any id), and a manager that knows answers with a HEARTBEAT frame whose
+ * id is the window both sides then use. */
 final class UsbWire: ByteSource {
   struct Frame {
     let kind: UInt8
@@ -29,9 +34,16 @@ final class UsbWire: ByteSource {
   /// The car answered RESET: it holds no session for this request and served nothing of it.
   private var refused = false
   private var frames: [Frame] = []
-  private var credit = false
-  private var awaiting = false
+  /// DATA frames in flight, when the car grants it; asked for in a session's request ids.
+  static let window = 16
+  static let offer: UInt32 = 0x5700_0000 | UInt32(window) << 16
+  /// The window in use, and the DATA frames sent that the car has not answered.
+  private var granted = 1
+  private var unacked = 0
   private var request: UInt32 = 0
+  /// Read from the stream and not yet taken as frames.
+  private var inbox = Data()
+  private var taken = 0
   private var early = false
   private var pending = Data()
   private var ended = false
@@ -93,7 +105,8 @@ final class UsbWire: ByteSource {
   func hello() throws -> String {
     condition.lock()
     session = false; aborted = false; refused = false; syncing = true
-    credit = false; awaiting = false; frames.removeAll()
+    granted = 1; unacked = 0; frames.removeAll()
+    request = Self.offer // this session's first request asks for the window
     condition.unlock()
     try write(Frame(kind: 1, id: 0))
     // The car's USB side answers at once while App Manager is open.
@@ -118,7 +131,7 @@ final class UsbWire: ByteSource {
     }
     request += 1
     let id = request
-    early = false; credit = false; awaiting = false; refused = false
+    early = false; unacked = 0; refused = false
     condition.unlock()
     pending = Data(); ended = false
     try write(Frame(kind: 2, id: id))
@@ -128,20 +141,25 @@ final class UsbWire: ByteSource {
     var offset = 0
     while offset < bytes.count && !earlyReply {
       let n = min(4096, bytes.count - offset)
-      condition.lock(); awaiting = true; let id = request; condition.unlock()
-      try write(Frame(kind: 3, id: id, data: bytes.subdata(in: offset..<offset + n)))
-      condition.lock()
-      let deadline = Date(timeIntervalSinceNow: 120)
-      while !closed && !aborted && !refused && !credit {
-        if !condition.wait(until: deadline) { condition.unlock(); throw LinkError("timeout") }
-      }
-      let lost = closed || aborted, again = refused
-      credit = false
-      condition.unlock()
-      if lost { throw LinkError("usb-lost") }
-      if again { throw LinkError("usb-reset") }
+      let (id, one) = try answered(sending: true)
+      try write(Frame(kind: 3, id: id, data: bytes.subdata(in: bytes.startIndex + offset..<bytes.startIndex + offset + n)))
       offset += n
+      // Without a window (an older manager) nothing follows a frame before its answer.
+      if one { _ = try answered(sending: false) }
     }
+  }
+
+  /// Waits for room in the window (`sending`: and takes it) or, without, for every answer.
+  private func answered(sending: Bool) throws -> (UInt32, Bool) {
+    condition.lock(); defer { condition.unlock() }
+    let deadline = Date(timeIntervalSinceNow: 120)
+    while !closed && !aborted && !refused && unacked >= (sending ? granted : 1) {
+      if !condition.wait(until: deadline) { throw LinkError("timeout") }
+    }
+    if closed || aborted { throw LinkError("usb-lost") }
+    if refused { throw LinkError("usb-reset") }
+    if sending { unacked += 1 }
+    return (request, granted == 1)
   }
 
   func end() throws { try write(Frame(kind: 4, id: request)) }
@@ -181,13 +199,16 @@ final class UsbWire: ByteSource {
     return frame
   }
 
+  /// Only the reader calls this: one read of the stream brings a window of frames.
   private func exact(_ size: Int) throws -> Data {
-    var out = Data()
-    while out.count < size {
-      let bytes = try stream.read(max: size - out.count)
-      if bytes.isEmpty || bytes.count > size - out.count { throw LinkError("usb-lost") }
-      out.append(bytes)
+    while inbox.count - taken < size {
+      if taken > 0 { inbox.removeSubrange(0..<taken); taken = 0 }
+      let bytes = try stream.read(max: 65536)
+      if bytes.isEmpty || bytes.count > 65536 { throw LinkError("usb-lost") }
+      inbox.append(bytes)
     }
+    let out = inbox.subdata(in: taken..<taken + size)
+    taken += size
     return out
   }
 
@@ -203,7 +224,7 @@ final class UsbWire: ByteSource {
               kind == 1 || kind == 3 || size == 0 else { throw LinkError("bad-reply") }
         let frame = Frame(kind: kind, id: id, data: try exact(size))
         condition.lock()
-        guard (kind == 1) == (id == 0), [1, 3, 4, 5, 6].contains(kind) else {
+        guard (kind == 1) == (id == 0), [1, 3, 4, 5, 6, 7].contains(kind) else {
           condition.unlock(); throw LinkError("bad-reply")
         }
         if syncing || kind == 1 {
@@ -213,15 +234,29 @@ final class UsbWire: ByteSource {
           condition.broadcast(); condition.unlock()
           continue
         }
+        if kind == 7 {
+          // The car's answer to the window asked for; it never sends more than it was asked.
+          guard (2...Self.window).contains(Int(id)), granted == 1 else {
+            condition.unlock(); throw LinkError("bad-reply")
+          }
+          granted = Int(id)
+          condition.broadcast(); condition.unlock()
+          continue
+        }
+        if kind == 6 && id > Self.offer && id < request {
+          // An upload the car refused early: its last frames are answered after the reply.
+          condition.unlock()
+          continue
+        }
         guard id == request else { condition.unlock(); throw LinkError("bad-reply") }
         if kind == 5 {
           refused = true
           frames = [frame]
         } else if kind == 6 {
-          guard awaiting, !credit else { condition.unlock(); throw LinkError("bad-reply") }
-          awaiting = false; credit = true
+          guard unacked > 0 else { condition.unlock(); throw LinkError("bad-reply") }
+          unacked -= 1
         } else {
-          guard frames.count < 4 else { condition.unlock(); throw LinkError("bad-reply") }
+          guard frames.count < Self.window + 4 else { condition.unlock(); throw LinkError("bad-reply") }
           if kind == 3 { early = true }
           frames.append(frame)
         }

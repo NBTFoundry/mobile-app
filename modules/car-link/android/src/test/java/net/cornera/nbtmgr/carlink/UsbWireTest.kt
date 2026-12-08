@@ -103,6 +103,7 @@ class UsbWireTest {
         if (head[4].toInt() != UsbWire.HEARTBEAT) return UsbWire.Frame(head[4].toInt(), java.nio.ByteBuffer.wrap(head, 8, 4).int, body)
       }
     }
+    fun hostOutWrite(bytes: ByteArray) { hostOut.write(bytes); hostOut.flush() }
     fun send(kind: Int, id: Int, text: String = "") { hostOut.write(UsbWire.encode(UsbWire.Frame(kind, id, text.toByteArray()))); hostOut.flush() }
     fun serve(reply: String) {
       val open = receive(); assertEquals(UsbWire.OPEN, open.kind)
@@ -135,6 +136,57 @@ class UsbWireTest {
     assertEquals(car.target, car.wire.hello())
     assertTrue(car.wire.ready())
     assertEquals("fresh", car.ask())
+    car.finish()
+  }
+  @Test fun aCarThatGrantsAWindowGetsSeveralFramesAtOnce() {
+    val body = ByteArray(40 * UsbWire.PAYLOAD) { it.toByte() }
+    val reply = ByteArray(20 * UsbWire.PAYLOAD) { (it * 7).toByte() }
+    val most = java.util.concurrent.atomic.AtomicInteger()
+    val car = Car {
+      assertEquals(UsbWire.HELLO, receive().kind); send(UsbWire.HELLO, 0, target)
+      // An older manager: the id is any id, every frame waits for its answer.
+      val first = receive(); assertEquals(UsbWire.OPEN, first.kind); assertEquals(UsbWire.OFFER + 1, first.id)
+      assertEquals(UsbWire.DATA, receive().kind); send(UsbWire.ACK, first.id)
+      assertEquals(UsbWire.DATA, receive().kind); send(UsbWire.ACK, first.id)
+      assertEquals(UsbWire.END, receive().kind); send(UsbWire.END, first.id)
+      // One that knows grants the window on the next session.
+      assertEquals(UsbWire.HELLO, receive().kind); send(UsbWire.HELLO, 0, target)
+      val asked = receive(); assertEquals(UsbWire.OFFER + 1, asked.id)
+      send(UsbWire.HEARTBEAT, UsbWire.WINDOW)
+      assertEquals(UsbWire.DATA, receive().kind); send(UsbWire.ACK, asked.id)
+      assertEquals(UsbWire.END, receive().kind); send(UsbWire.END, asked.id)
+      val open = receive(); assertEquals(UsbWire.OFFER + 2, open.id)
+      var held = 0
+      val received = java.io.ByteArrayOutputStream()
+      while (true) {
+        val frame = receive()
+        if (frame.kind == UsbWire.END) break
+        assertEquals(UsbWire.DATA, frame.kind); received.write(frame.data)
+        // Answers come a window at a time: the phone must send that many without them.
+        if (++held == UsbWire.WINDOW || received.size() == body.size) {
+          most.set(maxOf(most.get(), held)); repeat(held) { send(UsbWire.ACK, open.id) }; held = 0
+        }
+      }
+      assertTrue(received.toByteArray().contentEquals(body))
+      // The reply: a window of frames before the first answer is read.
+      var sent = 0
+      while (sent < reply.size) {
+        var flying = 0
+        while (flying < UsbWire.WINDOW && sent < reply.size) {
+          hostOutWrite(UsbWire.encode(UsbWire.DATA, open.id, reply, sent, UsbWire.PAYLOAD)); sent += UsbWire.PAYLOAD; ++flying
+        }
+        repeat(flying) { assertEquals(UsbWire.ACK, receive().kind) }
+      }
+      send(UsbWire.END, open.id)
+    }
+    assertEquals(car.target, car.wire.hello())
+    car.wire.open(); car.wire.data(ByteArray(2 * UsbWire.PAYLOAD)); car.wire.end()
+    car.wire.reset()
+    assertEquals(car.target, car.wire.hello())
+    car.wire.open().also { car.wire.data(ByteArray(1)); car.wire.end(); assertEquals(-1, it.read()) }
+    val input = car.wire.open(); car.wire.data(body); car.wire.end()
+    assertTrue(input.readBytes().contentEquals(reply))
+    assertEquals(UsbWire.WINDOW, most.get())
     car.finish()
   }
   @Test fun aCarThatStartedOverRefusesTheRequestAndTakesItAfterAHandshake() {

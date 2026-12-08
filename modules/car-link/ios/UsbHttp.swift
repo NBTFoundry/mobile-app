@@ -38,7 +38,8 @@ enum UsbHttp {
         while sent < size && !channel.earlyReply {
           try progress(sent, size)
           let chunk: Data
-          do { chunk = try input.read(upToCount: Int(min(4096, size - sent))) ?? Data() }
+          // A progress step, as over Wi-Fi.
+          do { chunk = try input.read(upToCount: Int(min(65536, size - sent))) ?? Data() }
           catch { throw LinkError("file") }
           if chunk.isEmpty { throw LinkError("file") }
           try channel.data(chunk); sent += Int64(chunk.count)

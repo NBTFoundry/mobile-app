@@ -102,6 +102,8 @@ per-car method, signatures, sessions and car approval with Android.
 
 - The listener and the car's stream stay while the app is in front; `closeUsb` ends the
   session only, and the next action sends HELLO again on the same stream (`UsbWire.reset`).
+- Frames travel a window at a time when the manager grants it, as on Android; the socket
+  has `TCP_NODELAY`, so the answers to DATA frames do not wait for one another.
 - The link stays open while idle: the car's heartbeat, not a read timeout,
   decides it is gone. A car that says nothing after connecting is dropped
   after 5 s.

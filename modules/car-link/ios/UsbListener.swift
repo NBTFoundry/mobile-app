@@ -11,6 +11,8 @@ final class CableSocket: CableStream {
     self.fd = fd
     var one: Int32 = 1
     setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+    // Small frames (the answers to DATA) follow one another: none waits for the one before.
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, socklen_t(MemoryLayout<Int32>.size))
     // Reads wait for the car as long as the link lives (an idle link is normal; shutdown()
     // ends them). A car that stopped reading fails the write instead of hanging it.
     var timeout = timeval(tv_sec: 5, tv_usec: 0)
