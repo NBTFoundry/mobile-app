@@ -522,6 +522,8 @@ export const zh: Messages = {
   'op.updateAllDone': "{count} 个应用已全部更新。",
   'op.updateAllPartial': "已更新 {done}/{count} 个。",
   'op.updateAllFailed': "未安装：{apps}。",
+  'op.updateAllReview': "请在车上确认列表。",
+  'op.updateAllInstalling': "正在安装 {app}（{index}/{count}）",
   'op.wifiLost': 'Wi-Fi 已断开。',
 
   'error.permission': '请为 NBT Manager 允许“附近的设备”，然后重试。',
@@ -612,6 +614,7 @@ export const zh: Messages = {
   'status.keyAdded': '已添加开发者密钥。',
   'status.keyRemoved': '已移除开发者密钥。',
   'status.checking': '车辆正在检查软件包。',
+  'status.staged': "已检查；车辆正在等待其余更新。",
   'status.failedBecause': '{base}{reason}。',
 
   'opening.waking': '正在请求车辆打开 App Manager。',

@@ -522,6 +522,8 @@ export const fr: Messages = {
   'op.updateAllDone': "Les {count} sont à jour.",
   'op.updateAllPartial': "{done} sur {count} mises à jour.",
   'op.updateAllFailed': "Non installées : {apps}.",
+  'op.updateAllReview': "Confirmez la liste sur la voiture.",
+  'op.updateAllInstalling': "Installation de {app} ({index} sur {count})",
   'op.wifiLost': 'Wi-Fi perdu.',
 
   'error.permission': 'Autorisez « Appareils à proximité » pour NBT Manager, puis réessayez.',
@@ -612,6 +614,7 @@ export const fr: Messages = {
   'status.keyAdded': 'Clé de développeur ajoutée.',
   'status.keyRemoved': 'Clé de développeur supprimée.',
   'status.checking': 'La voiture vérifie le paquet.',
+  'status.staged': "Vérifiée ; la voiture attend les autres.",
   'status.failedBecause': '{base} {reason}.',
 
   'opening.waking': 'Demande à la voiture d’ouvrir App Manager.',

@@ -524,6 +524,8 @@ export const en = {
   'op.updateAllDone': "All {count} updated.",
   'op.updateAllPartial': "{done} of {count} updated.",
   'op.updateAllFailed': "Not installed: {apps}.",
+  'op.updateAllReview': "Confirm the list on the car.",
+  'op.updateAllInstalling': "Installing {app} ({index} of {count})",
   'op.wifiLost': 'Wi-Fi lost.',
 
   'error.permission': 'Allow Nearby devices for NBT Manager, then try again.',
@@ -614,6 +616,7 @@ export const en = {
   'status.keyAdded': 'Developer key added.',
   'status.keyRemoved': 'Developer key removed.',
   'status.checking': 'The car is checking the package.',
+  'status.staged': "Checked; the car waits for the others.",
   'status.failedBecause': '{base} {reason}.',
 
   'opening.waking': 'Asking the car to open App Manager.',

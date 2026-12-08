@@ -7,8 +7,10 @@ export const MAX_REPLY = 4096;
 
 export type CarApp = { id: string; version: string; sequence: string; running: boolean };
 export type Setting = { key: string; label: string; value: string; choices: string[] };
+/** `staged`: a package of an update batch, checked and kept for the batch's review (PROTOCOL.md,
+ * "Update batches"). */
 export const STATUS_STATES = ['waiting', 'verified', 'installing', 'installed', 'removed', 'failed',
-  'cancelled', 'expired', 'paired', 'key-added', 'key-removed'] as const;
+  'cancelled', 'expired', 'paired', 'key-added', 'key-removed', 'staged'] as const;
 export type StatusState = (typeof STATUS_STATES)[number];
 export type Status = { state: StatusState; message: string; usb?: string; car?: { bssid: string; address: string } };
 export const WAKE_STATES = ['opening', 'open', 'busy', 'moving', 'off'] as const;

@@ -220,15 +220,82 @@ export type RunHooks = {
   onStart: (index: number) => void;
   onProgress: (sent: number, total: number) => void;
   onStatus: (index: number, status: Status) => void;
+  /** An update batch once every package was sent: its review on the car, then its installs. */
+  onBatch?: (status: Status) => void;
 };
+
+/** A package of "Update all"; `app` names it in the car's batch result. */
+export type RunFile = PackageFile & { app?: string };
+
+/** Sends one package of an update batch: `staged` once the car kept it, `failed` when it left
+ * it out (the car checks it before the next one). */
+async function stagePackage(session: CarSession, file: PackageFile,
+  onProgress: (sent: number, total: number) => void, follow: Follow): Promise<Status> {
+  let status: Status;
+  try {
+    status = parseStatus((await session.ok('/v1/upload', { kind: 'file', ...file }, onProgress)).body);
+  } catch (error) {
+    if (!(error instanceof CarError) || error.status !== 400) throw error;
+    // Left out; the batch goes on (`staged`) or, after the last, is at its review (`verified`).
+    const after = parseStatus((await session.ok('/v1/status')).body);
+    if (!['failed', 'staged', 'verified'].includes(after.state)) throw error;
+    follow.onStatus(after);
+    return after.state === 'failed' ? after : { state: 'failed', message: 'Package rejected' };
+  }
+  follow.onStatus(status);
+  const started = Date.now();
+  while (status.state === 'waiting') {
+    if (follow.cancel.cancelled) throw new StoppedFollowing();
+    if (Date.now() - started > 5 * 60_000) return { state: 'expired', message: 'No result from the car' };
+    await follow.wait(500);
+    status = parseStatus((await session.ok('/v1/status')).body);
+    follow.onStatus(status);
+  }
+  return status;
+}
+
+/** "Update all" as one batch (NBT Manager 0.34.0, PROTOCOL.md "Update batches"): every package
+ * sent and checked first, one review on the car listing them all, then the car installs them.
+ * Returns each package's outcome, in order. */
+async function installBatch(session: CarSession, files: RunFile[], hooks: RunHooks,
+  follow: Pick<Follow, 'cancel' | 'wait'>): Promise<Status[]> {
+  const sent: Status[] = [];
+  for (const [index, file] of files.entries()) {
+    hooks.onStart(index);
+    const status = await stagePackage(session, file, hooks.onProgress,
+      { ...follow, onStatus: s => hooks.onStatus(index, s) });
+    sent.push(status);
+    // The last kept one opens the review (`verified`); anything else ends the batch.
+    if (status.state !== 'staged' && status.state !== 'failed' && status.state !== 'verified') return sent;
+  }
+  const kept = sent.map(s => s.state !== 'failed');
+  if (!kept.some(Boolean)) return sent;
+  const end = await followStatus(session, { ...follow, onStatus: s => hooks.onBatch?.(s) }, 30 * 60_000);
+  const notInstalled = end.state === 'failed' && end.message.startsWith('Not installed: ')
+    ? end.message.slice('Not installed: '.length).split(', ') : null;
+  return files.map((file, index) => {
+    if (!kept[index]) return sent[index]!;
+    if (end.state === 'installed') return end;
+    if (end.state !== 'failed') return end; // left at its review, or no answer
+    const failed = !notInstalled || !file.app || notInstalled.includes(file.app);
+    return failed ? end : { state: 'installed', message: 'Update installed' };
+  });
+}
 
 /** "Update all": the packages one after the other, with one approval on the car (PROTOCOL.md,
  * "Update runs"). The car's NBT Manager is told how many follow; one before 0.32.0 does not know
  * of runs and reviews each. Returns each package's outcome, in order: a package the car fails to
  * install does not stop the others; a review the driver leaves, or no answer, does. */
-export async function installRun(session: CarSession, files: PackageFile[], hooks: RunHooks,
+export async function installRun(session: CarSession, files: RunFile[], hooks: RunHooks,
   follow: Pick<Follow, 'cancel' | 'wait'>): Promise<Status[]> {
   if (files.length > 1) {
+    // From 0.34.0 one batch; before, 400 for that id and a run of reviewed packages.
+    const batch = await sendCompanionEvent(session, 'manager', 'update-batch', String(files.length))
+      .then(() => true, error => {
+        if (!(error instanceof CarError)) throw error;
+        return false;
+      });
+    if (batch) return installBatch(session, files, hooks, follow);
     await sendCompanionEvent(session, 'manager', 'update-all', String(files.length)).catch(error => {
       if (!(error instanceof CarError)) throw error;
     });

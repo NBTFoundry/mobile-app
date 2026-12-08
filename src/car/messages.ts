@@ -8,7 +8,7 @@ import type { Status } from '../protocol/replies';
 import { DeveloperKeyError } from '../protocol/developerKey';
 import { CarError, LinkError } from '../protocol/session';
 import { CatalogError } from '../store/catalog';
-import { LibraryError } from '../store/library';
+import { appLabel, LibraryError } from '../store/library';
 import { KeyError } from './nativeLink';
 
 const LINK: Record<string, Key> = {
@@ -108,6 +108,7 @@ const OWN: Record<string, Key> = {
   paired: 'status.paired',
   'key-added': 'status.keyAdded',
   'key-removed': 'status.keyRemoved',
+  staged: 'status.staged',
 };
 
 /** Result text decided from the state; the car's own message is added as detail. */
@@ -119,6 +120,17 @@ export function describeStatus(status: Status): string {
   // The car's own text (English) only adds something when it explains a failure.
   return status.state === 'failed' && status.message
     ? t('status.failedBecause', { base, reason: status.message }) : base;
+}
+
+/** An update batch after its last package (PROTOCOL.md "Update batches"): its review on the car,
+ * then each install, "<app> (<index> of <count>)". */
+export function describeBatch(status: Status): string {
+  if (status.state === 'verified') return t('op.updateAllReview');
+  const step = /^([a-z0-9_-]{1,48}) \((\d+) of (\d+)\)$/.exec(status.message);
+  if (status.state === 'installing' && step) {
+    return t('op.updateAllInstalling', { app: appLabel(step[1]!), index: Number(step[2]), count: Number(step[3]) });
+  }
+  return describeStatus(status);
 }
 
 /** A manager release the driver approved: from 0.5.2 the car starts it at once

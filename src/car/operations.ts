@@ -16,7 +16,7 @@ import { appLabel, packageFile, type LibraryEntry } from '../store/library';
 import { t, tn } from '../i18n';
 import { readAppIcons } from './appIcons';
 import { detectNewCrashes } from './crashes';
-import { describeError, describeManagerAccepted, describeOpening, describeStatus, managerRestarts } from './messages';
+import { describeBatch, describeError, describeManagerAccepted, describeOpening, describeStatus, managerRestarts } from './messages';
 import { createKey, deviceSigner, nativeLink, removeKey } from './nativeLink';
 import { busy, serialized } from './queue';
 import { phoneName } from './phoneName';
@@ -260,12 +260,17 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
     const worker = await reachWorker(car, id, cancel);
     const followed = follow(id, cancel);
     const outcomes = await installRun(worker,
-      entries.map(entry => ({ uri: packageFile(entry.sha256).uri, size: entry.size, sha256: entry.sha256 })), {
+      entries.map(entry => ({ uri: packageFile(entry.sha256).uri, size: entry.size, sha256: entry.sha256,
+        app: entry.info.app })), {
         onStart: index => updateActivity(id, { detail: `${label(index)}\n${t('op.sending')}`, progress: 0, stage: 'transfer' }),
         onProgress: (sent, total) => updateActivity(id, { progress: total ? sent / total : 0 }),
         onStatus: (index, status) => {
           followed.onStatus(status);
           updateActivity(id, { detail: `${label(index)}\n${describeStatus(status)}`, progress: undefined });
+        },
+        onBatch: status => {
+          followed.onStatus(status);
+          updateActivity(id, { detail: describeBatch(status), progress: undefined });
         },
       }, followed);
     await remember(car, worker).catch(() => undefined);

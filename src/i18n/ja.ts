@@ -522,6 +522,8 @@ export const ja: Messages = {
   'op.updateAllDone': "{count} 個すべてアップデートしました。",
   'op.updateAllPartial': "{done}/{count} 個をアップデートしました。",
   'op.updateAllFailed': "未インストール：{apps}。",
+  'op.updateAllReview': "車でリストを確認してください。",
+  'op.updateAllInstalling': "{app} をインストール中（{index}/{count}）",
   'op.wifiLost': 'Wi-Fi が切断されました。',
 
   'error.permission': 'NBT Manager に「付近のデバイス」を許可してから、もう一度お試しください。',
@@ -612,6 +614,7 @@ export const ja: Messages = {
   'status.keyAdded': '開発者キーを追加しました。',
   'status.keyRemoved': '開発者キーを削除しました。',
   'status.checking': '車両がパッケージを確認しています。',
+  'status.staged': "確認済み。車がほかの更新を待っています。",
   'status.failedBecause': '{base}{reason}。',
 
   'opening.waking': '車両に App Manager を開くよう要求しています。',

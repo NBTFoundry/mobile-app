@@ -26,9 +26,9 @@ const hooks = () => {
 const follow = { cancel: { cancelled: false }, wait: async () => undefined };
 
 describe('Update all', () => {
-  it('announces the run, sends each package once the one before ended and goes on after a failure', async () => {
+  it('announces the run to a manager before batches, sends each package once the one before ended and goes on after a failure', async () => {
     const { session, asked } = car({
-      '/v1/companion/event': ['OK\n'],
+      '/v1/companion/event': [new CarError(400, 'bad-request'), 'OK\n'],
       '/v1/upload': ['STATUS\twaiting\tChecking the package\n', new CarError(409, 'busy'),
         'STATUS\twaiting\tChecking the package\n', 'STATUS\twaiting\tChecking the package\n'],
       '/v1/status': ['STATUS\tverified\tReview and confirm on the car\n', 'STATUS\tinstalled\tUpdate installed\n',
@@ -38,14 +38,47 @@ describe('Update all', () => {
     const { seen, hooks: h } = hooks();
     const outcomes = await installRun(session, [file(1), file(2), file(3)], h, follow);
     expect(outcomes.map(s => s.state)).toEqual(['installed', 'failed', 'installed']);
-    expect(asked[0]).toBe('/v1/companion/event manager\tupdate-all\t3');
+    expect(asked[0]).toBe('/v1/companion/event manager\tupdate-batch\t3');
+    expect(asked[1]).toBe('/v1/companion/event manager\tupdate-all\t3');
     expect(asked.filter(a => a === '/v1/upload')).toHaveLength(4);
     expect(seen.filter(s => s.startsWith('start'))).toEqual(['start 0', 'start 1', 'start 1', 'start 2']);
   });
 
+  it('sends the whole batch, then follows the one review and the installs', async () => {
+    const { session, asked } = car({
+      '/v1/companion/event': ['OK\n'],
+      '/v1/upload': ['STATUS\tstaged\tPackage checked\n', new CarError(400, 'bad-request'),
+        'STATUS\twaiting\tChecking the package\n'],
+      '/v1/status': ['STATUS\tstaged\tPackage rejected: not installed\n',
+        'STATUS\tverified\tPackage verified; approve in iDrive\n',
+        'STATUS\tverified\tPackage verified; approve in iDrive\n',
+        'STATUS\tinstalling\tgauges (1 of 2)\n', 'STATUS\tinstalling\tpcsx (2 of 2)\n',
+        'STATUS\tfailed\tNot installed: pcsx\n'],
+    });
+    const { seen, hooks: h } = hooks();
+    const batch: string[] = [];
+    const files = [{ ...file(1), app: 'gauges' }, { ...file(2), app: 'doom' }, { ...file(3), app: 'pcsx' }];
+    const outcomes = await installRun(session, files, { ...h, onBatch: s => batch.push(s.state) }, follow);
+    expect(asked[0]).toBe('/v1/companion/event manager\tupdate-batch\t3');
+    expect(asked.filter(a => a === '/v1/upload')).toHaveLength(3);
+    expect(outcomes.map(s => s.state)).toEqual(['installed', 'failed', 'failed']);
+    expect(seen.filter(s => s.startsWith('start'))).toEqual(['start 0', 'start 1', 'start 2']);
+    expect(batch).toEqual(['verified', 'installing', 'installing', 'failed']);
+  });
+
+  it('ends the batch when the driver cancels its review', async () => {
+    const { session } = car({
+      '/v1/companion/event': ['OK\n'],
+      '/v1/upload': ['STATUS\tstaged\tPackage checked\n', 'STATUS\tverified\tPackage verified; approve in iDrive\n'],
+      '/v1/status': ['STATUS\tcancelled\tSession closed\n'],
+    });
+    const outcomes = await installRun(session, [file(1), file(2)], hooks().hooks, follow);
+    expect(outcomes.map(s => s.state)).toEqual(['cancelled', 'cancelled']);
+  });
+
   it('stops when the driver leaves a review, and sends its updates to an older manager all the same', async () => {
     const { session, asked } = car({
-      '/v1/companion/event': [new CarError(400, 'bad-request')],
+      '/v1/companion/event': [new CarError(400, 'bad-request'), new CarError(400, 'bad-request')],
       '/v1/upload': ['STATUS\twaiting\tChecking the package\n'],
       '/v1/status': ['STATUS\tcancelled\tSession closed\n'],
     });
