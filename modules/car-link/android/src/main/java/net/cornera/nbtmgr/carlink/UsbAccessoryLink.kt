@@ -21,10 +21,14 @@ class UsbAccessoryLink(private val context: Context) {
   @Volatile private var denied = false
   @Volatile private var cancelled = false
   @Volatile private var target: String? = null
+  /** The car's accessory came (the activity's intent) or went (this receiver). */
+  var onAttached: ((Boolean) -> Unit)? = null
   private val receiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
       if (intent.action == action) denied = !intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
-      if (intent.action == UsbManager.ACTION_USB_ACCESSORY_DETACHED) { cancelled = true; discard() }
+      if (intent.action == UsbManager.ACTION_USB_ACCESSORY_DETACHED) {
+        cancelled = true; discard(); onAttached?.invoke(false)
+      }
     }
   }
   init {
@@ -33,6 +37,9 @@ class UsbAccessoryLink(private val context: Context) {
     else context.registerReceiver(receiver, filter)
   }
   fun supported() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_USB_ACCESSORY)
+  /** A car's NBT Manager is on the cable now (permission or not). */
+  fun attached() = supported() && manager.accessoryList.orEmpty().any(::ours)
+  private fun ours(it: UsbAccessory) = it.manufacturer == "NBTFoundry" && it.model == "Manager" && it.version == "1"
   /** The stream outlives this object (an app reload makes a new one): see [stream]. */
   fun destroy() { close(); context.unregisterReceiver(receiver) }
   /** Ends the session and its request. The stream stays open for the next one (UsbWire). */
@@ -55,9 +62,7 @@ class UsbAccessoryLink(private val context: Context) {
   }
   private fun accessory(): UsbAccessory {
     if (!supported()) throw LinkException("usb-unavailable")
-    val matches = manager.accessoryList?.filter {
-      it.manufacturer == "NBTFoundry" && it.model == "Manager" && it.version == "1"
-    }.orEmpty()
+    val matches = manager.accessoryList?.filter(::ours).orEmpty()
     if (matches.size != 1) throw LinkException(if (matches.isEmpty()) "usb-cable" else "usb-busy")
     return matches[0]
   }

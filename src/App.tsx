@@ -10,6 +10,7 @@ import { systemLocale } from './i18n/system';
 import { parsePairLink } from './protocol/pairLink';
 import { installerAvailable } from '../modules/car-install';
 import { HOME, back, depth, guardRoute, screenKey, type Route, type Tab } from './route';
+import { useCableFollow } from './car/cableFollow';
 import { refreshApps } from './car/operations';
 import { loadCars, selectCar, type CarRecord } from './store/cars';
 import { followAppUpdates } from './store/appUpdate';
@@ -154,6 +155,8 @@ function App() {
   }, [route, show]);
 
   const car = cars.find(c => c.id === selected);
+  // Plugged into the car: by cable; unplugged: by Wi-Fi again (Android).
+  useCableFollow(car, reloadCars);
   // The selected car's theme, as its own screen shows; BMW's without a car.
   useEffect(() => setCarTheme(car?.theme), [car?.theme]);
   // Dialogs, the keyboard and the system bars follow the appearance chosen.

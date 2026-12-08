@@ -2,6 +2,7 @@
 package net.cornera.nbtmgr.carlink
 
 import android.content.pm.ApplicationInfo
+import android.hardware.usb.UsbManager
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
@@ -39,7 +40,9 @@ class CarLinkModule : Module() {
   private val network by lazy {
     CarNetwork(context()).also { it.onState = { state -> sendEvent("onNetwork", mapOf("state" to state)) } }
   }
-  private val usbDelegate = lazy { UsbAccessoryLink(context()) }
+  private val usbDelegate = lazy {
+    UsbAccessoryLink(context()).also { it.onAttached = { attached -> sendEvent("onUsb", mapOf("attached" to attached)) } }
+  }
   private val usb by usbDelegate
   private val files by lazy { LocalFiles(listOf(context().filesDir, context().cacheDir)) }
 
@@ -49,7 +52,7 @@ class CarLinkModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("CarLink")
-    Events("onProgress", "onNetwork")
+    Events("onProgress", "onNetwork", "onUsb")
 
     AsyncFunction("join") Coroutine { ssid: String, passphrase: String ->
       try {
@@ -60,6 +63,11 @@ class CarLinkModule : Module() {
     }
 
     Function("usbAvailable") { usb.supported() }
+    Function("usbAttached") { usb.attached() }
+    // Plugged into the car while the app runs: Android hands the activity the accessory.
+    OnNewIntent { intent ->
+      if (intent.action == UsbManager.ACTION_USB_ACCESSORY_ATTACHED) sendEvent("onUsb", mapOf("attached" to true))
+    }
     AsyncFunction("openUsb") Coroutine { expected: String? ->
       mutex.withLock { withContext(Dispatchers.IO) {
         try { usb.open(expected) }

@@ -179,3 +179,11 @@ saved preference changes and the other connection is retained for later switches
 A failure or cancellation keeps the current preference. The Manager listens on
 both transports; this setting controls only the phone. Wi-Fi failures show a short
 availability hint and, on supported Android phones, the path to switch to USB.
+
+On Android the phone follows the cable for the selected car (`car/cableFollow.ts`):
+when the car's NBT Manager accessory is plugged in (at start, on the attach intent,
+back in the foreground), the car switches to USB as above, the attached Manager
+verified with the car's key; when it is unplugged, a car with a saved Wi-Fi goes
+back to it, joined at the next action. A failed switch is not tried again until
+the cable comes or goes. Needs the native `usbAttached` (the store builds after 1031 and
+later); iOS keeps the chosen connection.

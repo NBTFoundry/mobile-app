@@ -23,6 +23,8 @@ type CarLinkNative = {
   join(ssid: string, passphrase: string): Promise<string>;
   release(): void;
   usbAvailable?(): boolean;
+  /** Android: a car's NBT Manager is on the cable now (absent on iOS). */
+  usbAttached?(): boolean;
   openUsb?(target: string | null): Promise<string>;
   closeUsb?(): void;
   setDeskIp(ip: string | null): void;
@@ -41,6 +43,8 @@ type CarLinkNative = {
   addListener(event: 'onProgress', listener: (e: { id: string; sent: number; total: number }) => void): EventSubscription;
   /** The car's network: given to this app, dropped by Android, or released by the app. */
   addListener(event: 'onNetwork', listener: (e: { state: 'connected' | 'lost' | 'released' }) => void): EventSubscription;
+  /** Android: the car's accessory plugged in or out. */
+  addListener(event: 'onUsb', listener: (e: { attached: boolean }) => void): EventSubscription;
 };
 
 /** The car's Wi-Fi and its allow-listed requests. Errors carry a fixed code in `message`. */
