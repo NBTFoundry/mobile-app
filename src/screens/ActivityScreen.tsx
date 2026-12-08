@@ -6,7 +6,7 @@ import { useActivities, type ActivityPhase } from '../store/activity';
 import { Body, Button, Panel, Progress, Title, useColors, useStyles } from '../ui/kit';
 import { Lottie } from '../ui/Lottie';
 import { formatTime, t } from '../i18n';
-import { pictureOf } from './ActivityDialog';
+import { pictureOf, useCable } from './ActivityDialog';
 
 const phases = (colors: ReturnType<typeof useColors>): Record<ActivityPhase, { label: string; color: string }> => ({
   running: { label: t('activity.running'), color: colors.accent },
@@ -17,6 +17,7 @@ const phases = (colors: ReturnType<typeof useColors>): Record<ActivityPhase, { l
 
 export function ActivityScreen() {
   const colors = useColors();
+  const cable = useCable();
   const styles = useStyles(makeStyles);
   const PHASE = phases(colors);
   const activities = useActivities();
@@ -28,7 +29,7 @@ export function ActivityScreen() {
         <Panel key={a.id}>
           <View style={styles.head}>
             {/* What runs moves; what is over shows how it ended, still. */}
-            <Lottie name={pictureOf(a)} size={36} still={a.phase !== 'running'}
+            <Lottie name={pictureOf(a, cable)} size={36} still={a.phase !== 'running'}
               mark={a.phase === 'refused' ? colors.warn : undefined} />
             <Text style={styles.title}>{a.title}</Text>
             <Text style={[styles.phase, { color: PHASE[a.phase].color }]}>{PHASE[a.phase].label}</Text>

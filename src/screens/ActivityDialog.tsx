@@ -2,18 +2,20 @@
 /** One action followed in a modal: a picture of what is happening (joining the car, sending,
  * waiting for the driver, the car working), its progress, then how it ended. */
 import { StyleSheet, View } from 'react-native';
+import { useConnection } from '../car/connection';
 import { stopFollowing } from '../car/operations';
-import { useActivities, type Activity } from '../store/activity';
+import { useActivities } from '../store/activity';
 import { Body, Progress, useColors } from '../ui/kit';
 import { Dialog } from '../ui/Dialog';
-import { Lottie, type LottieName } from '../ui/Lottie';
+import { Lottie } from '../ui/Lottie';
+import { pictureOf } from './activityPicture';
 import { t } from '../i18n';
 
-/** The animation that says where an action is. */
-export function pictureOf(activity: Pick<Activity, 'phase' | 'stage'>): LottieName {
-  if (activity.phase === 'done') return 'done';
-  if (activity.phase !== 'running') return 'failed';
-  return activity.stage ?? 'connect';
+export { pictureOf };
+
+/** Whether the car is reached by cable now (the joining picture follows it). */
+export function useCable(): boolean {
+  return useConnection().method === 'usb';
 }
 
 export function ActivityDialog({ id, note, hint, onClose }: {
@@ -26,9 +28,10 @@ export function ActivityDialog({ id, note, hint, onClose }: {
 }) {
   const colors = useColors();
   const activity = useActivities().find(a => a.id === id);
+  const cable = useCable();
   if (!activity) return null;
   const running = activity.phase === 'running';
-  const picture = pictureOf(activity);
+  const picture = pictureOf(activity, cable);
   // While it runs, the button stops following it here; the car keeps its own state.
   const close = () => {
     if (running) stopFollowing(id);

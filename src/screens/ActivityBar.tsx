@@ -9,11 +9,12 @@ import { useActivities } from '../store/activity';
 import { useColors, useStyles } from '../ui/kit';
 import { Lottie } from '../ui/Lottie';
 import { RunLine } from '../ui/motion';
-import { pictureOf } from './ActivityDialog';
+import { pictureOf, useCable } from './ActivityDialog';
 
 export function ActivityBar({ onOpen }: { onOpen: () => void }) {
   const styles = useStyles(makeStyles);
   const colors = useColors();
+  const cable = useCable();
   const [seen, setSeen] = useState<number>();
   const latest = useActivities()[0];
   if (!latest || latest.phase === 'done' || (latest.phase !== 'running' && latest.id === seen)) return null;
@@ -21,7 +22,7 @@ export function ActivityBar({ onOpen }: { onOpen: () => void }) {
   return (
     <Pressable accessibilityRole="button" accessibilityHint={t('common.viewActivity')}
       onPress={() => { setSeen(latest.id); onOpen(); }} style={({ pressed }) => [styles.bar, pressed && { opacity: 0.75 }]}>
-      <Lottie name={pictureOf(latest)} size={32} still={!running} mark={latest.phase === 'refused' ? colors.warn : undefined} />
+      <Lottie name={pictureOf(latest, cable)} size={32} still={!running} mark={latest.phase === 'refused' ? colors.warn : undefined} />
       <View style={styles.text}>
         <Text numberOfLines={1} style={styles.title}>{latest.title}</Text>
         <Text numberOfLines={1} style={[styles.detail, !running && { color: latest.phase === 'failed' ? colors.bad : colors.warn }]}>
