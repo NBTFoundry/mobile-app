@@ -2,7 +2,6 @@
 import { actionsFacade } from './actions';
 import type { ActionHost } from './host';
 import { requireOptionalNativeModule, type EventSubscription } from 'expo-modules-core';
-import { Platform } from 'react-native';
 
 /** What the installer core reports, one event at a time (see `src/installer/state.ts`). */
 export type InstallerEvent =
@@ -86,11 +85,8 @@ export type CarInstallNative = {
 
 /** Installs NBT Manager on a car via the Rust installer core (Android and iOS). Errors carry a fixed code in `message`. */
 const native = requireOptionalNativeModule<ActionHost>('CarInstall');
-// Keep the iOS installer hidden pending approval. This JS gate can change through OTA;
-// the native module and Rust core remain bundled.
-const IOS_INSTALLER_VISIBLE = false;
-/** Available when the native module is linked and the platform's installer is visible. */
-export const installerAvailable = native !== null && (Platform.OS !== 'ios' || IOS_INSTALLER_VISIBLE);
+/** Available when the Android or iOS native module is linked. */
+export const installerAvailable = native !== null;
 /** Use only when `installerAvailable`: the installer's screens and rows are hidden otherwise. */
 export const CarInstallHost = native;
 export const downloadableInstaller = native?.actionHostVersion?.() === 1;
