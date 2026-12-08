@@ -10,6 +10,7 @@
 let tail: Promise<unknown> = Promise.resolve();
 let pending = 0;
 let generation = 0;
+let idle: (() => void)[] = [];
 
 export type Turn = {
   /** False once a pairing was queued after this action. */
@@ -19,6 +20,13 @@ export type Turn = {
 /** An action is running or waiting. */
 export function busy(): boolean {
   return pending > 0;
+}
+
+/** Calls `then` once no action is running or waiting: at once when idle. */
+export function whenIdle(then: () => void): () => void {
+  if (!pending) { then(); return () => undefined; }
+  idle.push(then);
+  return () => { idle = idle.filter(f => f !== then); };
 }
 
 /** Runs `run` after every action queued before it; `first` makes those not yet started stop. */
@@ -32,6 +40,12 @@ export function serialized<T>(run: (turn: Turn) => Promise<T>, first = false): P
       return await run(turn);
     } finally {
       pending--;
+      if (!pending && idle.length) {
+        const waiting = idle;
+        idle = [];
+        // After the action's own callers saw its result.
+        setTimeout(() => { for (const f of waiting) if (!pending) f(); else idle.push(f); }, 0);
+      }
     }
   };
   const next = tail.then(go, go);

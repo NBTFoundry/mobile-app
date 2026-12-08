@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
-import { cableMethod, probeCable } from '../src/car/cableFollow';
+import { cableMethod, followCable, probeCable } from '../src/car/cableFollow';
+import { serialized, whenIdle } from '../src/car/queue';
+import { switchConnection } from '../src/car/switchConnection';
 import { Platform } from 'react-native';
 import { CarLink } from '../modules/car-link';
 import type { CarRecord } from '../src/store/cars';
@@ -66,5 +68,40 @@ describe('Following the cable', () => {
     } finally {
       platform.OS = 'android';
     }
+  });
+
+  it('never switches while an action runs or waits, nor stops one', async () => {
+    const switched = switchConnection as jest.Mock;
+    switched.mockResolvedValue(car(usb));
+    const reload = jest.fn().mockResolvedValue(undefined);
+    let finish!: () => void;
+    const action = serialized(() => new Promise<void>(resolve => { finish = resolve; }));
+    const plugged = car({ ...wifi, id: 'busy' });
+    await expect(followCable(plugged, true, reload)).resolves.toBe(false);
+    expect(switched).not.toHaveBeenCalled();
+    const idle = new Promise<void>(resolve => whenIdle(resolve));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    finish();
+    await action;
+    await idle;
+    await expect(followCable(plugged, true, reload)).resolves.toBe(true);
+    expect(switched).toHaveBeenCalledWith(plugged, 'usb', undefined, undefined, false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells who waits once the queue is empty', async () => {
+    const seen: string[] = [];
+    whenIdle(() => seen.push('now'));
+    expect(seen).toEqual(['now']);
+    let finish!: () => void;
+    const action = serialized(() => new Promise<void>(resolve => { finish = resolve; }));
+    const stop = whenIdle(() => seen.push('dropped'));
+    const done = new Promise<void>(resolve => whenIdle(() => { seen.push('later'); resolve(); }));
+    stop();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    finish();
+    await action;
+    await done;
+    expect(seen).toEqual(['now', 'later']);
   });
 });

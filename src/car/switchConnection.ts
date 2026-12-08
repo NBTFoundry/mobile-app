@@ -16,8 +16,10 @@ import { act, anyListener } from './operations';
 import { currentCarIp, onCarNetwork, releaseCarNetwork } from './transport';
 import { usbAvailable } from './usbPairing';
 
+/** `first` (the driver's choice): stops the actions queued before it and a Wi-Fi join under way.
+ * A switch the app makes by itself passes false and waits its turn. */
 export function switchConnection(car: CarRecord, method: 'usb' | 'wifi', wifi?: WifiCode,
-  onStarted?: (id: number) => void): Promise<CarRecord | undefined> {
+  onStarted?: (id: number) => void, first = true): Promise<CarRecord | undefined> {
   return act(car.name, t('cars.connection'), t('common.connecting'), async (id, cancel) => {
     releaseCarNetwork();
     let completed = false;
@@ -75,5 +77,5 @@ export function switchConnection(car: CarRecord, method: 'usb' | 'wifi', wifi?: 
       deactivateKeepAwake('nbt-switch-connection');
       if (!completed) releaseCarNetwork();
     }
-  }, onStarted, true);
+  }, onStarted, first);
 }

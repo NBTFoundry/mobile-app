@@ -4,13 +4,14 @@
  * Absent on iOS. A native build without `usbAttached` (an update on an older build) has no cable
  * events: the cable is probed instead whenever the app comes to the front (Android brings it
  * there when the car's cable is plugged in). iOS has no cable events: it is probed the same way,
- * only for a car paired by cable (the car's connection takes up to 5 s to come). */
+ * only for a car paired by cable (the car's connection takes up to 5 s to come). Never while an
+ * action runs or waits: the cable is looked at again once they are all done. */
 import { useEffect, useEffectEvent } from 'react';
 import { AppState, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { rememberConnection, savedConnection, type CarRecord } from '../store/cars';
 import { linkCode } from './nativeLink';
-import { serialized } from './queue';
+import { busy, serialized, whenIdle } from './queue';
 import { switchConnection } from './switchConnection';
 
 /** What `car` should use now the car's cable is `attached`, if it should change. */
@@ -25,17 +26,21 @@ export function cableMethod(car: CarRecord, attached: boolean): 'usb' | 'wifi' |
  * cable comes or goes. */
 let tried = '';
 
-export async function followCable(car: CarRecord, attached: boolean, reload: () => Promise<unknown>): Promise<void> {
+/** Moves `car` to the cable's state; false when an action runs or waits, and nothing changed. */
+export async function followCable(car: CarRecord, attached: boolean, reload: () => Promise<unknown>): Promise<boolean> {
   const method = cableMethod(car, attached);
   const key = `${car.id}:${attached ? 'in' : 'out'}`;
-  if (!method || tried === key) return;
+  if (!method || tried === key) return true;
+  if (busy()) return false;
   tried = key;
   if (method === 'usb') {
-    if (await switchConnection(car, 'usb')) await reload();
-    return;
+    // Not first: it never stops an action queued meanwhile.
+    if (await switchConnection(car, 'usb', undefined, undefined, false)) await reload();
+    return true;
   }
   // Unplugged: its Wi-Fi again, joined at the next action.
   if (await rememberConnection(car.id, car.keyId, savedConnection(car, 'wifi')!)) await reload();
+  return true;
 }
 
 /** Whether the car's cable is plugged in, asked of an older native build by opening it: no cable
@@ -58,26 +63,29 @@ export function probeCable(car: CarRecord): Promise<boolean | undefined> {
 }
 
 /** Follows the cable for the selected car: now, when it is plugged in or out, when the app
- * comes back to the foreground. */
+ * comes back to the foreground, and once the actions under way are done. */
 export function useCableFollow(car: CarRecord | undefined, reload: () => Promise<unknown>): void {
-  const check = useEffectEvent((attached?: boolean) => {
-    const now = attached ?? CarLink.usbAttached?.();
-    if (car && now !== undefined) void followCable(car, now, reload).catch(() => undefined);
-  });
-  const probe = useEffectEvent(() => {
-    if (!car) return;
-    void probeCable(car).then(now => (now === undefined ? undefined : followCable(car, now, reload)))
-      .catch(() => undefined);
+  const look = useEffectEvent(async (attached?: boolean): Promise<boolean> => {
+    if (!car) return true;
+    if (busy()) return false;
+    if (!CarLink.usbAttached) {
+      const now = await probeCable(car);
+      return now === undefined || followCable(car, now, reload);
+    }
+    return followCable(car, attached ?? CarLink.usbAttached(), reload);
   });
   useEffect(() => {
-    if (!CarLink.usbAttached) {
-      probe();
-      const app = AppState.addEventListener('change', state => { if (state === 'active') probe(); });
-      return () => app.remove();
-    }
-    check();
-    const cable = CarLink.addListener('onUsb', event => check(event.attached));
-    const app = AppState.addEventListener('change', state => { if (state === 'active') check(); });
-    return () => { cable.remove(); app.remove(); };
+    let gone = false;
+    let stopWaiting = () => {};
+    const run = (attached?: boolean) => {
+      stopWaiting();
+      void look(attached).then(done => {
+        if (!done && !gone) stopWaiting = whenIdle(() => run());
+      }, () => undefined);
+    };
+    run();
+    const cable = CarLink.usbAttached ? CarLink.addListener('onUsb', event => run(event.attached)) : undefined;
+    const app = AppState.addEventListener('change', state => { if (state === 'active') run(); });
+    return () => { gone = true; stopWaiting(); cable?.remove(); app.remove(); };
   }, [car?.id, car?.connection]);
 }
