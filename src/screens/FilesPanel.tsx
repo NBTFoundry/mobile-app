@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { deleteFile, loadFiles, uploadFile } from '../car/files';
+import { deleteFile, isArchiveFor, loadFiles, uploadFile } from '../car/files';
 import { PHONE_FILE_MAX, extensionOf, isFolderEntry, storedName, type CarFile, type FileListing } from '../protocol/files';
 import { Stop } from '../protocol/session';
 import type { CarRecord } from '../store/cars';
@@ -85,13 +85,14 @@ export function FilesPanel({ car, appId }: { car: CarRecord; appId: string }) {
       const name = storedName(asset.name);
       if (stop.stopped) {
         // Not sent: the user stopped before its turn.
-      } else if (!name || !current.extensions.includes(extensionOf(name))) {
+      } else if (!name || (!current.extensions.includes(extensionOf(name)) && !isArchiveFor(name, current.extensions))) {
         out.push(t('files.notAccepted', { name: asset.name }));
       } else if (asset.size !== undefined && asset.size > limit) {
         out.push(t('files.tooLarge', { name: asset.name }));
       } else {
         setSending({ index: index + 1, count, name, sent: 0, total: asset.size ?? 0, stop });
-        const sent = await uploadFile(car, appId, { uri: asset.uri, name }, stop, (bytes, total) =>
+        const archive = isArchiveFor(name, current.extensions);
+        const sent = await uploadFile(car, appId, { uri: asset.uri, name, archive }, stop, (bytes, total) =>
           setSending(old => old && { ...old, sent: bytes, total }));
         if (!sent && !stop.stopped) failed = true;
       }
@@ -129,7 +130,7 @@ export function FilesPanel({ car, appId }: { car: CarRecord; appId: string }) {
               : formatSize(file.size)} onPress={!busy ? () => setDeleting(file) : undefined} />)}</View>
             : <Body muted>{t('files.empty')}</Body>}
           <Button label={t('files.add')} disabled={!!busy} onPress={() => void add(listing)} />
-          <Body muted>{t('files.accepts', { extensions: listing.extensions.map(e => `.${e}`).join(' '),
+          <Body muted>{t('files.accepts', { extensions: [...listing.extensions, ...(listing.extensions.includes('zip') ? [] : ['zip'])].map(e => `.${e}`).join(' '),
             size: formatSize(Math.min(listing.largest, PHONE_FILE_MAX)) })}</Body>
           <Body muted>{t('files.usb')}</Body>
         </>}

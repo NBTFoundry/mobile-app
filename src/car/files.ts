@@ -2,15 +2,24 @@
 /** An application's files on a car: read, sent from this phone, deleted (the phone asks first). */
 import { CarLink } from '../../modules/car-link';
 import { listFiles, removeFile, sendFile, type FileListing } from '../protocol/files';
+import { followStatus, realWait } from '../protocol/actions';
+import { ProtocolError } from '../protocol/bytes';
 import { CarError, LinkError, type Stop } from '../protocol/session';
 import { updateActivity } from '../store/activity';
 import type { CarRecord } from '../store/cars';
 import { LibraryError } from '../store/library';
 import { t, tn } from '../i18n';
+import { describeStatus } from './messages';
 import { act, onCarNetwork, reachWorker, stopFollowing } from './operations';
 
-/** A file picked on the phone, in the app's cache, and the name the car stores it under. */
-export type PickedFile = { uri: string; name: string };
+/** A file picked on the phone, in the app's cache, and the name the car stores it under;
+ * `archive`: a .zip the application does not take as such, unpacked by the car (NBT Manager
+ * 0.35.0, docs/files-bridge.md). */
+export type PickedFile = { uri: string; name: string; archive?: boolean };
+
+/** A .zip the application does not list: the car unpacks it into the files it takes. */
+export const isArchiveFor = (name: string, extensions: string[]) =>
+  /\.zip$/i.test(name) && !extensions.includes('zip');
 
 /** The application's files; null when it takes none (or the car's manager has no files). */
 export function loadFiles(car: CarRecord, app: string): Promise<FileListing | null | undefined> {
@@ -51,11 +60,21 @@ export function uploadFile(car: CarRecord, app: string, picked: PickedFile, stop
       const worker = await reachWorker(car, id, cancel);
       if (stop.stopped) throw new LinkError('stopped');
       updateActivity(id, { detail: t('files.sending'), progress: 0, stage: 'transfer' });
-      await sendFile(worker, app, picked.name, { uri: picked.uri, ...file }, (sent, total) => {
-        updateActivity(id, { progress: total ? sent / total : 0 });
-        progress?.(sent, total);
-      }, stop);
-      return { value: true, phase: 'done' as const, detail: t('files.sent') };
+      try {
+        await sendFile(worker, app, picked.name, { uri: picked.uri, ...file }, (sent, total) => {
+          updateActivity(id, { progress: total ? sent / total : 0 });
+          progress?.(sent, total);
+        }, stop);
+      } catch (error) {
+        // A manager before 0.35.0 takes no archive.
+        if (picked.archive && error instanceof CarError && error.code === 'type') throw new ProtocolError('update-manager');
+        throw error;
+      }
+      if (!picked.archive) return { value: true, phase: 'done' as const, detail: t('files.sent') };
+      updateActivity(id, { detail: t('files.unpacking'), progress: undefined });
+      const status = await followStatus(worker, { onStatus: () => undefined, cancel, wait: realWait }, 10 * 60_000);
+      return status.state === 'installed' ? { value: true, phase: 'done' as const, detail: t('files.unpacked') }
+        : { value: false, phase: 'failed' as const, detail: describeStatus(status) };
     }, id);
   }, id => { unbind = stop.bind(() => stopFollowing(id)); }).finally(() => unbind?.());
 }

@@ -128,6 +128,8 @@ export const de: Messages = {
   'files.measuring': 'Datei wird auf diesem Telefon gelesen.',
   'files.sending': 'Datei wird gesendet.',
   'files.sent': 'Im Fahrzeug gespeichert.',
+  'files.unpacking': "Das Auto entpackt das Archiv.",
+  'files.unpacked': "Im Auto entpackt.",
   'files.deleteTitle': '{name} aus {app} löschen',
   'files.deleted': 'Gelöscht.',
 
@@ -556,6 +558,7 @@ export const de: Messages = {
   'error.fileSpace': 'Die Festplatte des Fahrzeugs ist voll.',
   'error.fileMissing': 'Die Datei ist nicht mehr im Fahrzeug.',
   'error.fileDigest': 'Die Datei hat sich beim Senden geändert. Erneut versuchen.',
+  'error.fileArchive': "Dieses Archiv enthält keine Datei, die diese App annimmt.",
   'error.keyLocked': 'Entsperren Sie Ihr Telefon und versuchen Sie es erneut.',
   'error.keyMissing': 'Der Schlüssel dieses Telefons für das Fahrzeug fehlt. Vergessen Sie das Fahrzeug und koppeln Sie es erneut.',
   'error.keyCreate': 'Dieses Telefon konnte keinen Schlüssel erzeugen.',

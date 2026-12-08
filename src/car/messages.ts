@@ -57,6 +57,7 @@ const FILES: Record<string, Key> = {
   'space': 'error.fileSpace',
   'missing': 'error.fileMissing',
   'digest': 'error.fileDigest',
+  'archive': 'error.fileArchive',
 };
 
 const KEY: Record<string, Key> = {

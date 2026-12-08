@@ -128,6 +128,8 @@ export const ja: Messages = {
   'files.measuring': 'このスマートフォンでファイルを読み込み中です。',
   'files.sending': 'ファイルを送信中です。',
   'files.sent': '車両に保存しました。',
+  'files.unpacking': "車でアーカイブを展開しています。",
+  'files.unpacked': "車で展開しました。",
   'files.deleteTitle': '{app} から {name} を削除',
   'files.deleted': '削除しました。',
 
@@ -556,6 +558,7 @@ export const ja: Messages = {
   'error.fileSpace': '車両のハードディスクがいっぱいです。',
   'error.fileMissing': 'このファイルは車両にもうありません。',
   'error.fileDigest': '送信中にファイルが変更されました。もう一度お試しください。',
+  'error.fileArchive': "このアーカイブには、このアプリが受け付けるファイルがありません。",
   'error.keyLocked': 'スマートフォンのロックを解除してから、もう一度お試しください。',
   'error.keyMissing': 'この車両用のスマートフォンの鍵がありません。車両の登録を解除して、再度ペアリングしてください。',
   'error.keyCreate': 'このスマートフォンは鍵を作成できませんでした。',

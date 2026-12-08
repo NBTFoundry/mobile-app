@@ -128,6 +128,8 @@ export const it: Messages = {
   'files.measuring': 'Lettura del file su questo telefono.',
   'files.sending': 'Invio del file.',
   'files.sent': 'Salvato sull’auto.',
+  'files.unpacking': "L'auto sta estraendo l'archivio.",
+  'files.unpacked': "Estratto sull'auto.",
   'files.deleteTitle': 'Elimina {name} da {app}',
   'files.deleted': 'Eliminato.',
 
@@ -556,6 +558,7 @@ export const it: Messages = {
   'error.fileSpace': 'Il disco rigido dell’auto è pieno.',
   'error.fileMissing': 'Il file non è più sull’auto.',
   'error.fileDigest': 'Il file è cambiato durante l’invio. Riprova.',
+  'error.fileArchive': "Questo archivio non contiene file accettati da questa app.",
   'error.keyLocked': 'Sblocca il telefono, poi riprova.',
   'error.keyMissing': 'La chiave di questo telefono per l’auto non c’è più. Dimentica l’auto e associala di nuovo.',
   'error.keyCreate': 'Questo telefono non è riuscito a creare una chiave.',

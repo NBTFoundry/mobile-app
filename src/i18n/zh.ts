@@ -128,6 +128,8 @@ export const zh: Messages = {
   'files.measuring': '正在此手机上读取文件。',
   'files.sending': '正在发送文件。',
   'files.sent': '已保存到车辆。',
+  'files.unpacking': "车辆正在解压缩压缩包。",
+  'files.unpacked': "已在车上解压缩。",
   'files.deleteTitle': '从 {app} 删除 {name}',
   'files.deleted': '已删除。',
 
@@ -556,6 +558,7 @@ export const zh: Messages = {
   'error.fileSpace': '车辆硬盘已满。',
   'error.fileMissing': '该文件已不在车辆上。',
   'error.fileDigest': '发送时文件发生了变化。请重试。',
+  'error.fileArchive': "此压缩包中没有此应用接受的文件。",
   'error.keyLocked': '请解锁手机，然后重试。',
   'error.keyMissing': '此手机用于该车辆的密钥已丢失。请忘记该车辆并重新配对。',
   'error.keyCreate': '此手机无法创建密钥。',

@@ -128,6 +128,8 @@ export const es: Messages = {
   'files.measuring': 'Leyendo el archivo en este teléfono.',
   'files.sending': 'Enviando el archivo.',
   'files.sent': 'Guardado en el coche.',
+  'files.unpacking': "El coche está descomprimiendo el archivo.",
+  'files.unpacked': "Descomprimido en el coche.",
   'files.deleteTitle': 'Eliminar {name} de {app}',
   'files.deleted': 'Eliminado.',
 
@@ -556,6 +558,7 @@ export const es: Messages = {
   'error.fileSpace': 'El disco duro del coche está lleno.',
   'error.fileMissing': 'El archivo ya no está en el coche.',
   'error.fileDigest': 'El archivo cambió mientras se enviaba. Vuelve a intentarlo.',
+  'error.fileArchive': "Este archivo no contiene ningún archivo que esta aplicación acepte.",
   'error.keyLocked': 'Desbloquea el teléfono y vuelve a intentarlo.',
   'error.keyMissing': 'La clave de este teléfono para el coche ya no existe. Olvida el coche y vincúlalo de nuevo.',
   'error.keyCreate': 'Este teléfono no pudo crear una clave.',

@@ -130,6 +130,8 @@ export const en = {
   'files.measuring': 'Reading the file on this phone.',
   'files.sending': 'Sending the file.',
   'files.sent': 'Stored on the car.',
+  'files.unpacking': "The car is unpacking the archive.",
+  'files.unpacked': "Unpacked on the car.",
   'files.deleteTitle': 'Delete {name} from {app}',
   'files.deleted': 'Deleted.',
 
@@ -558,6 +560,7 @@ export const en = {
   'error.fileSpace': 'The car’s hard disk is full.',
   'error.fileMissing': 'The file is no longer on the car.',
   'error.fileDigest': 'The file changed while it was being sent. Try again.',
+  'error.fileArchive': "Nothing in this archive is a file this application takes.",
   'error.keyLocked': 'Unlock your phone, then try again.',
   'error.keyMissing': 'This phone’s key for the car is gone. Forget the car and pair it again.',
   'error.keyCreate': 'This phone could not create a key.',
