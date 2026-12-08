@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Android: plugged into the car, the selected car's actions go by cable; unplugged, back to its
  * Wi-Fi. The same pairing either way (switchConnection checks the car on the cable is this one).
- * Absent on iOS and on native builds without `usbAttached` (an update on an older build). */
+ * Absent on iOS. A native build without `usbAttached` (an update on an older build) has no cable
+ * events: the cable is probed instead whenever the app comes to the front (Android brings it
+ * there when the car's cable is plugged in). */
 import { useEffect, useEffectEvent } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { rememberConnection, savedConnection, type CarRecord } from '../store/cars';
+import { linkCode } from './nativeLink';
+import { serialized } from './queue';
 import { switchConnection } from './switchConnection';
 
 /** What `car` should use now the car's cable is `attached`, if it should change. */
@@ -33,6 +37,24 @@ export async function followCable(car: CarRecord, attached: boolean, reload: () 
   if (await rememberConnection(car.id, car.keyId, savedConnection(car, 'wifi')!)) await reload();
 }
 
+/** Whether the car's cable is plugged in, asked of an older native build by opening it: no cable
+ * fails at once (`usb-cable`); an open stream answers at once. Anything else (the phone locked,
+ * the permission refused, another car on the cable) is not known: nothing changes. In the
+ * actions' queue, so it never meets an action using the cable. */
+export function probeCable(car: CarRecord): Promise<boolean | undefined> {
+  const openUsb = CarLink.openUsb;
+  if (Platform.OS !== 'android' || car.desk || !openUsb || !CarLink.usbAvailable?.()) return Promise.resolve(undefined);
+  const usbId = savedConnection(car, 'usb')?.usbId;
+  return serialized(async () => {
+    try {
+      await openUsb(usbId ? `usb:${usbId}:worker` : null);
+      return true;
+    } catch (error) {
+      return linkCode(error) === 'usb-cable' ? false : undefined;
+    }
+  });
+}
+
 /** Follows the cable for the selected car: now, when it is plugged in or out, when the app
  * comes back to the foreground. */
 export function useCableFollow(car: CarRecord | undefined, reload: () => Promise<unknown>): void {
@@ -40,8 +62,17 @@ export function useCableFollow(car: CarRecord | undefined, reload: () => Promise
     const now = attached ?? CarLink.usbAttached?.();
     if (car && now !== undefined) void followCable(car, now, reload).catch(() => undefined);
   });
+  const probe = useEffectEvent(() => {
+    if (!car) return;
+    void probeCable(car).then(now => (now === undefined ? undefined : followCable(car, now, reload)))
+      .catch(() => undefined);
+  });
   useEffect(() => {
-    if (!CarLink.usbAttached) return undefined;
+    if (!CarLink.usbAttached) {
+      probe();
+      const app = AppState.addEventListener('change', state => { if (state === 'active') probe(); });
+      return () => app.remove();
+    }
     check();
     const cable = CarLink.addListener('onUsb', event => check(event.attached));
     const app = AppState.addEventListener('change', state => { if (state === 'active') check(); });

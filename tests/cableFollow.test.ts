@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
-import { cableMethod } from '../src/car/cableFollow';
+import { cableMethod, probeCable } from '../src/car/cableFollow';
+import { CarLink } from '../modules/car-link';
 import type { CarRecord } from '../src/store/cars';
 
 jest.mock('expo-secure-store', () => ({}));
-jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn() } }));
+jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn() }, Platform: { OS: 'android' } }));
 jest.mock('../modules/car-link', () => ({ CarLink: {} }));
+jest.mock('../src/car/nativeLink', () => ({ linkCode: (e: unknown) => (e instanceof Error ? e.message : 'io') }));
 jest.mock('../src/car/switchConnection', () => ({ switchConnection: jest.fn() }));
 jest.mock('../src/store/cars', () => ({
   ...jest.requireActual('../src/store/cars'), rememberConnection: jest.fn() }));
@@ -28,5 +30,23 @@ describe('Following the cable', () => {
 
   it('leaves a desk car alone', () => {
     expect(cableMethod(car({ ...wifi, desk: '10.0.0.2' }), true)).toBeUndefined();
+  });
+
+  it('probes the cable on a build without cable events', async () => {
+    const link = CarLink as unknown as Record<string, unknown>;
+    const openUsb = jest.fn();
+    Object.assign(link, { openUsb, usbAvailable: () => true });
+    openUsb.mockResolvedValueOnce(`usb:${'0'.repeat(32)}:worker`);
+    await expect(probeCable(car({ ...wifi, alternate: usb }))).resolves.toBe(true);
+    expect(openUsb).toHaveBeenLastCalledWith(`usb:${'0'.repeat(32)}:worker`);
+    openUsb.mockRejectedValueOnce(new Error('usb-cable'));
+    await expect(probeCable(car(wifi))).resolves.toBe(false);
+    expect(openUsb).toHaveBeenLastCalledWith(null);
+    openUsb.mockRejectedValueOnce(new Error('usb-unlock'));
+    await expect(probeCable(car(usb))).resolves.toBeUndefined();
+    await expect(probeCable(car({ ...wifi, desk: '10.0.0.2' }))).resolves.toBeUndefined();
+    link.usbAvailable = () => false;
+    await expect(probeCable(car(wifi))).resolves.toBeUndefined();
+    expect(openUsb).toHaveBeenCalledTimes(3);
   });
 });
