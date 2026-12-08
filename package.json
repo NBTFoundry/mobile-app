@@ -23,6 +23,7 @@
     "test:contract": "tsx scripts/contract.ts",
     "desk": "python3 scripts/host_car.py",
     "release": "scripts/build-release.sh",
+    "store-release": "python3 -I scripts/store-release.py",
     "ota": "node scripts/publishUpdate.js",
     "lottie": "node scripts/make-lottie.mjs",
     "eas-build-pre-install": "eas/build-core.sh pre-install",

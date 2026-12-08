@@ -53,9 +53,20 @@ yarn test:contract                                # protocol against the manager
 
 Store builds run via `.github/workflows/release.yml` on a signed `vMAJOR.MINOR.PATCH`
 tag matching `package.json` and `app.config.ts` version (`release-version` skill) with
-`release/notes/X.Y.Z.md` committed (`release-notes` skill). Manual `workflow_dispatch`
-defaults to `platform=android` (`android` | `ios` | `both`) for unsigned dry-run builds so
-test runs avoid scarce macOS runners unless requested.
+`release/notes/X.Y.Z.md` committed (`release-notes` skill). Use `yarn store-release` to
+automate release prep and checks:
+
+- `yarn store-release bump <X.Y.Z>`: verifies `X*1000000+Y*1000+Z > store-builds/builds.json`,
+  updates `package.json` and `app.config.ts`, prints commits since the last store build, and
+  scaffolds `release/notes/X.Y.Z.md` if missing.
+- `yarn store-release preflight [X.Y.Z]`: verifies version lockstep, completed release notes,
+  `android-play-upload-cert.sha256` (+ `.license`), clean tree, monotonic sequence, unused tag,
+  GitHub `release` secrets (warns if optional `catalog` secrets are unset), and full checks/tests
+  before printing `git tag -s vX.Y.Z` / `git push origin vX.Y.Z`.
+- `yarn store-release dry-run [--platform android|ios|both]`: dispatches `release.yml`,
+  watches completion, checks job outcomes, and verifies downloaded unsigned artifacts in a
+  temporary directory. Manual `workflow_dispatch` defaults to `platform=android` so test runs
+  avoid scarce macOS runners unless requested.
 
 - Build numbers are monotonic `X*1000000 + Y*1000 + Z` (`NBT_VERSION_CODE` on Android,
   `NBT_IOS_BUILD_NUMBER` on iOS), verified above `store-builds/builds.json`.

@@ -2,15 +2,18 @@
 """Unit tests for the GitHub release scripts (record-build.py, submit-play.py, upload-embedded-ota.sh)."""
 
 import base64
+from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
 import io
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import unittest
@@ -30,6 +33,7 @@ def load_module(name, path):
 
 record_build = load_module("record_build", ROOT / "scripts" / "record-build.py")
 submit_play = load_module("submit_play", ROOT / "scripts" / "submit-play.py")
+store_release = load_module("store_release", ROOT / "scripts" / "store-release.py")
 
 
 class RecordBuildTests(unittest.TestCase):
@@ -415,6 +419,178 @@ class SignAabTests(unittest.TestCase):
             )
             self.assertNotEqual(fail_signed.returncode, 0)
             self.assertFalse(resigned.exists())
+
+
+class StoreReleaseTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _init_git_repo(self):
+        repo = self.dir / "repo"
+        repo.mkdir()
+        (repo / "package.json").write_text(json.dumps({"name": "nbt-manager", "version": "0.9.0"}, indent=2) + "\n", encoding="utf-8")
+        (repo / "app.config.ts").write_text("const cfg = {\n  version: '0.9.0',\n};\nexport default cfg;\n", encoding="utf-8")
+        (repo / "release" / "notes").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+        subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=repo, check=True)
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "Initial 0.9.0 baseline"], cwd=repo, check=True)
+        base_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+        (repo / "feature.txt").write_text("change 1\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "Improve USB handshake"], cwd=repo, check=True)
+        ledger = self.dir / "builds.json"
+        ledger.write_text(json.dumps({
+            "schema": 1,
+            "builds": [
+                {"platform": "android", "channel": "production", "version": "0.9.0", "build": 1031,
+                 "runtime": "0.9.0-047e47a774ac", "commit": base_sha, "created": "2026-12-07T14:25:48Z"},
+                {"platform": "ios", "channel": "production", "version": "0.9.0", "build": 13,
+                 "runtime": "0.9.0-ab897051b32c", "commit": base_sha, "created": "2026-12-07T14:27:02Z"},
+            ],
+        }), encoding="utf-8")
+        return repo, ledger
+
+    def test_bump_and_preflight_checks(self):
+        repo, ledger = self._init_git_repo()
+        fake_rt = lambda _root: {"android": "0.9.1-111111111111", "ios": "0.9.1-222222222222"}
+
+        # Reject non-monotonic sequence <= 1031.
+        with self.assertRaises(ValueError):
+            store_release.cmd_bump(
+                store_release.build_parser().parse_args(["bump", "0.0.1", "--ledger-file", str(ledger)]),
+                root=repo, runtime_fn=fake_rt,
+            )
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = store_release.cmd_bump(
+                store_release.build_parser().parse_args(["bump", "0.9.1", "--ledger-file", str(ledger)]),
+                root=repo, runtime_fn=fake_rt,
+            )
+        self.assertEqual(rc, 0)
+        self.assertIn("Improve USB handshake", out.getvalue())
+        self.assertEqual(json.loads((repo / "package.json").read_text(encoding="utf-8"))["version"], "0.9.1")
+        self.assertIn("version: '0.9.1'", (repo / "app.config.ts").read_text(encoding="utf-8"))
+        notes = repo / "release" / "notes" / "0.9.1.md"
+        self.assertTrue(notes.is_file())
+        self.assertIn("TODO", notes.read_text(encoding="utf-8"))
+
+        # Existing notes are preserved if bump is re-run.
+        notes.write_text("<!-- SPDX-License-Identifier: MPL-2.0 -->\n### New\n\n- Better Wi-Fi setup.\n", encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            store_release.cmd_bump(
+                store_release.build_parser().parse_args(["bump", "0.9.1", "--ledger-file", str(ledger)]),
+                root=repo, runtime_fn=fake_rt,
+            )
+        self.assertIn("Better Wi-Fi setup.", notes.read_text(encoding="utf-8"))
+
+        # Preflight fails cleanly on TODO, missing cert, and dirty tree.
+        notes.write_text("<!-- SPDX-License-Identifier: MPL-2.0 -->\n### New\n\n- TODO: finish\n", encoding="utf-8")
+        fail_out = io.StringIO()
+        with redirect_stdout(fail_out):
+            rc_fail = store_release.cmd_preflight(
+                store_release.build_parser().parse_args([
+                    "preflight", "0.9.1", "--offline", "--skip-checks", "--ledger-file", str(ledger),
+                ]),
+                root=repo,
+            )
+        self.assertEqual(rc_fail, 1)
+        self.assertIn("[FAIL] Release notes", fail_out.getvalue())
+        self.assertIn("[FAIL] Play upload cert", fail_out.getvalue())
+        self.assertIn("[FAIL] Working tree", fail_out.getvalue())
+
+        # Fix notes, cert + license, commit cleanly -> preflight passes.
+        notes.write_text("<!-- SPDX-License-Identifier: MPL-2.0 -->\n### New\n\n- Better Wi-Fi setup.\n", encoding="utf-8")
+        (repo / "android-play-upload-cert.sha256").write_text("a" * 64 + "\n", encoding="utf-8")
+        (repo / "android-play-upload-cert.sha256.license").write_text("SPDX-License-Identifier: MPL-2.0\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "Prepare 0.9.1"], cwd=repo, check=True)
+
+        ok_out = io.StringIO()
+        with redirect_stdout(ok_out):
+            rc_ok = store_release.cmd_preflight(
+                store_release.build_parser().parse_args([
+                    "preflight", "0.9.1", "--offline", "--skip-checks", "--ledger-file", str(ledger),
+                ]),
+                root=repo,
+            )
+        self.assertEqual(rc_ok, 0, ok_out.getvalue())
+        self.assertIn("git tag -s v0.9.1", ok_out.getvalue())
+
+    def _populate_artifacts(self, dl_dir):
+        (dl_dir / "android-unsigned").mkdir(parents=True)
+        (dl_dir / "android-sourcemaps").mkdir(parents=True)
+        with zipfile.ZipFile(dl_dir / "android-unsigned" / "app-release.aab", "w") as zf:
+            zf.writestr("base/lib/arm64-v8a/libnbt_installer.so", b"\x7fELF")
+            zf.writestr("base/assets/index.android.bundle", b"jsbundle")
+            zf.writestr("base/assets/app.manifest", json.dumps({"id": "abc-123"}))
+        (dl_dir / "android-unsigned" / "mapping.txt").write_text("a -> b:\n", encoding="utf-8")
+        (dl_dir / "android-sourcemaps" / "mapping.txt").write_text("a -> b:\n", encoding="utf-8")
+        (dl_dir / "android-sourcemaps" / "index.android.bundle.map").write_text("{}", encoding="utf-8")
+
+        (dl_dir / "ios-unsigned").mkdir(parents=True)
+        (dl_dir / "ios-sourcemaps").mkdir(parents=True)
+        stage = self.dir / "ios_stage"
+        app = stage / "NBTManager.xcarchive" / "Products" / "Applications" / "NBTManager.app"
+        (app / "EXUpdates.bundle").mkdir(parents=True)
+        (app / "Frameworks" / "nbt_installerFFI.framework").mkdir(parents=True)
+        (app / "Frameworks" / "nbt_installerFFI.framework" / "nbt_installerFFI").write_bytes(b"ffi")
+        (app / "main.jsbundle").write_bytes(b"ios-js")
+        (app / "Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleShortVersionString": "0.9.1",
+            "CFBundleVersion": "9001",
+            "CFBundleExecutable": "NBTManager",
+        }))
+        (app / "EXUpdates.bundle" / "Expo.plist").write_bytes(plistlib.dumps({
+            "EXUpdatesRuntimeVersion": "0.9.1-222222222222",
+            "EXUpdatesRequestHeaders": {"expo-channel-name": "production"},
+        }))
+        with tarfile.open(dl_dir / "ios-unsigned" / "NBTManager.xcarchive.tar.gz", "w:gz") as tf:
+            tf.add(stage / "NBTManager.xcarchive", arcname="NBTManager.xcarchive")
+        (dl_dir / "ios-sourcemaps" / "main.jsbundle.map").write_text("{}", encoding="utf-8")
+
+    def test_dry_run_artifact_and_job_verification(self):
+        def fake_gh(platform):
+            def _run(cmd, *, cwd=None, check=True):
+                if cmd[:3] == ["gh", "run", "list"]:
+                    return subprocess.CompletedProcess(cmd, 0, "[]", "")
+                if cmd[:3] == ["gh", "workflow", "run"]:
+                    return subprocess.CompletedProcess(cmd, 0, "https://github.com/NBTFoundry/mobile-app/actions/runs/999\n", "")
+                if cmd[:3] == ["gh", "run", "watch"]:
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                if cmd[:3] == ["gh", "run", "view"]:
+                    jobs = [
+                        {"name": "meta", "conclusion": "success"},
+                        {"name": "build-android", "conclusion": "success" if platform in ("android", "both") else "skipped"},
+                        {"name": "build-ios", "conclusion": "success" if platform in ("ios", "both") else "skipped"},
+                        {"name": "sign-submit-android", "conclusion": "skipped"},
+                        {"name": "sign-submit-ios", "conclusion": "skipped"},
+                        {"name": "publish", "conclusion": "skipped"},
+                        {"name": "catalog", "conclusion": "skipped"},
+                    ]
+                    return subprocess.CompletedProcess(cmd, 0, json.dumps({"url": "https://example.test/999", "conclusion": "success", "jobs": jobs}), "")
+                if cmd[:3] == ["gh", "run", "download"]:
+                    dl = Path(cmd[cmd.index("-D") + 1])
+                    self._populate_artifacts(dl)
+                    return subprocess.CompletedProcess(cmd, 0, "", "")
+                raise AssertionError(f"unexpected cmd: {cmd}")
+            return _run
+
+        out_a = io.StringIO()
+        with redirect_stdout(out_a):
+            rc = store_release.cmd_dry_run(
+                store_release.build_parser().parse_args(["dry-run", "--platform", "both"]),
+                root=self.dir, run=fake_gh("both"),
+            )
+        self.assertEqual(rc, 0)
+        self.assertIn("Verified uploaded dry-run artifacts for platform=both", out_a.getvalue())
 
 
 if __name__ == "__main__":

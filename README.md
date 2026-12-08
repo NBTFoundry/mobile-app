@@ -265,13 +265,17 @@ keys; uninstalling deletes its keys and requires pairing again.
 
 Store releases run on GitHub Actions (`.github/workflows/release.yml`) from a signed
 `vMAJOR.MINOR.PATCH` tag whose version matches `package.json` and `app.config.ts` and has
-release notes at `release/notes/X.Y.Z.md` (`workflow_dispatch` defaults to `platform=android`
-and accepts `android`, `ios`, or `both` for unsigned dry-run builds without signing or store
-submission):
+release notes at `release/notes/X.Y.Z.md`. Use `yarn store-release` to prepare, check, and
+dry-run releases (`workflow_dispatch` defaults to `platform=android` and accepts `android`,
+`ios`, or `both` for unsigned dry-run builds without signing or store submission):
 
 ```sh
+yarn store-release bump 0.9.1          # update package.json + app.config.ts, scaffold release/notes/0.9.1.md
+# edit release/notes/0.9.1.md and commit
+yarn store-release preflight 0.9.1     # checks lockstep, notes, cert, clean tree, ledger, secrets, tests
 git tag -s v0.9.1 -m "NBT Manager 0.9.1"
 git push origin v0.9.1
+yarn store-release dry-run --platform ios   # optional unsigned CI dry run
 ```
 
 Both platforms use the monotonic store build number `X*1000000 + Y*1000 + Z` (`NBT_VERSION_CODE`
@@ -319,7 +323,7 @@ iOS details and entitlements: [docs/ios.md](docs/ios.md).
 | `modules/car-install/` | Rust transport through UniFFI and downloaded signed JS actions; holds the car network and mobile data (Kotlin) |
 | `plugins/` | `withCarApp.js`: backup off, network security config, Wi-Fi permissions, release signing hook; `runtimeVersion.js`: which builds an update reaches |
 | `release/notes/` | Release notes (`X.Y.Z.md`) for tagged GitHub Actions store releases |
-| `scripts/` | Desk car, contract test, installer core, release build, Play/TestFlight upload and build ledger, README captures, application icons, Lottie animations, publishing an update |
+| `scripts/` | Desk car, contract test, installer core, release build, `store-release` CLI, Play/TestFlight upload and build ledger, README captures, application icons, Lottie animations, publishing an update |
 
 ## License
 
