@@ -90,7 +90,10 @@ class UsbWireTest {
     val target = "usb:" + "ab".repeat(16) + ":worker"
     val failure = AtomicReference<Throwable?>()
     val wire = UsbWire(incoming, outgoing, disconnect = { incoming.close(); outgoing.close() })
-    private val host = thread { try { script() } catch (e: Throwable) { failure.set(e) } }
+    // A pipe fails its reader once the thread that wrote to it has ended: this one stays until
+    // the test has read the last reply.
+    private val done = java.util.concurrent.CountDownLatch(1)
+    private val host = thread { try { script() } catch (e: Throwable) { failure.set(e) } finally { done.await() } }
     /** The next frame that is not a heartbeat. */
     fun receive(): UsbWire.Frame {
       val data = DataInputStream(hostIn)
@@ -109,7 +112,7 @@ class UsbWireTest {
     }
     fun ask(): String { val input = wire.open(); wire.data("request".toByteArray()); wire.end(); return input.readBytes().toString(Charsets.UTF_8) }
     fun finish() {
-      host.join(3000); assertFalse(host.isAlive)
+      done.countDown(); host.join(3000); assertFalse(host.isAlive)
       wire.close(); hostIn.close(); hostOut.close()
       failure.get()?.let { throw AssertionError(it) }
     }
