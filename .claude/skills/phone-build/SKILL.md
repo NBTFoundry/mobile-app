@@ -26,7 +26,7 @@ yarn test:contract                                # protocol against the manager
 - CI (`.github/workflows/ci.yml`) always runs `JavaScript` (`typecheck`, `lint`, `test`,
   `test:release`, `expo export`) on every push to `main`, `ios`, or
   `downloadable-installer-core` and every pull request, forks included. `Platforms`
-  (`scripts/ci-platforms.py`) gates `Android` and `iOS` (`macos-26`) so native jobs only run
+  (`scripts/ci-platforms.py`) gates `Android` and `iOS` (`xcode-27`) so native jobs only run
   when their native or config inputs change (or on `workflow_dispatch`), and automatically
   skips both native jobs on version-only release bumps. The contract test stays local.
 - Report phone, car and release-signing checks separately (`AGENTS.md`): Jest
@@ -79,7 +79,7 @@ automate release prep and checks:
   `NBT_IOS_BUILD_NUMBER` on iOS), verified above `store-builds/builds.json`.
 - `meta` runs JS checks and `yarn test:release`; `build-android` (`ubuntu-24.04`) builds the
   Rust installer core (`eas/pins.env`, `eas/manager-public.pem`, no manager release) and
-  produces the unsigned `.aab` with no secrets. `build-ios` (`macos-26`) only runs on
+  produces the unsigned `.aab` with no secrets. `build-ios` (`xcode-27`) only runs on
   `workflow_dispatch` dry runs and uses `.github/actions/build-ios-archive` to upload an
   unsigned `.xcarchive`.
 - On `v*` tags after maintainer approval on the protected `release` environment:
@@ -91,7 +91,7 @@ automate release prep and checks:
     temporary keychain, patches only the `NBTManager` `Release` target for manual signing
     (`scripts/ios-configure-signing.js`), archives and exports via `scripts/ios-export-upload.sh`,
     uploads `.ipa` to TestFlight with `xcrun altool`, and runs `scripts/upload-embedded-ota.sh`
-    on a single `macos-26` runner.
+    on a single `xcode-27` runner.
 - `publish` creates GitHub release `vX.Y.Z` (`build-metadata.json` only, no public `.aab`/`.ipa`)
   and appends both entries to `store-builds/builds.json` (`scripts/record-build.py`);
   `catalog` optionally starts `NBTFoundry.github.io`'s rebuild.

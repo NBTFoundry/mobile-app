@@ -301,7 +301,7 @@ environment:
   on the `NBTManager` target (`scripts/ios-configure-signing.js`), archives & exports the `.ipa`
   (`scripts/ios-export-upload.sh`), verifies `Info.plist`, `Expo.plist`, and the
   `HotspotConfiguration` + `multicast` entitlements, uploads to TestFlight via `xcrun altool`,
-  and registers the embedded bundle for bsdiff OTA patches on a single `macos-26` runner.
+  and registers the embedded bundle for bsdiff OTA patches on a single `xcode-27` runner.
 - **Publish** creates GitHub release `vX.Y.Z` (`build-metadata.json` only, never public `.aab`/`.ipa`
   binaries), appends both entries to the rolling `store-builds/builds.json` ledger, and triggers
   `NBTFoundry.github.io`'s catalog rebuild when configured.

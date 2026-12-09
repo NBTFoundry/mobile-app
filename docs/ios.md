@@ -54,7 +54,7 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
 
 | Step | Needs |
 | --- | --- |
-| Compiling anything | A Mac with Xcode, or GitHub Actions (`macos-26` in `.github/workflows/ci.yml` for simulator checks and `.github/workflows/release.yml` for unsigned dry runs or `vX.Y.Z` TestFlight releases) |
+| Compiling anything | A Mac with Xcode, or GitHub Actions (`xcode-27` in `.github/workflows/ci.yml` for simulator checks and `.github/workflows/release.yml` for unsigned dry runs or `vX.Y.Z` TestFlight releases) |
 | Running the screens | A Mac's simulator: no Secure Enclave (software keys) and no Wi-Fi join |
 | Joining the car's Wi-Fi | An iPhone and the Apple Developer Program: the Hotspot Configuration capability is not given to free accounts |
 | Testers and the store | The Apple Developer Program: TestFlight, App Store Connect |
