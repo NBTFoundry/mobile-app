@@ -86,9 +86,12 @@ automate release prep and checks:
   - `sign-submit-android` signs the `.aab` with the Play upload keystore (checked against
     `android-play-upload-cert.sha256`), submits `.aab` + `mapping.txt` to Play track `alpha`
     (`scripts/submit-play.py`), and runs `scripts/upload-embedded-ota.sh`.
-  - `sign-submit-ios` runs `.github/actions/build-ios-archive`, cloud-signs via App Store
-    Connect API Key (`scripts/ios-export-upload.sh`, `-allowProvisioningUpdates`), uploads
-    `.ipa` to TestFlight, and runs `scripts/upload-embedded-ota.sh` on a single `macos-26` runner.
+  - `sign-submit-ios` prepares the iOS project with `.github/actions/build-ios-archive`
+    (`skip-archive: "true"`), imports the distribution `.p12` and provisioning profile into a
+    temporary keychain, patches only the `NBTManager` `Release` target for manual signing
+    (`scripts/ios-configure-signing.js`), archives and exports via `scripts/ios-export-upload.sh`,
+    uploads `.ipa` to TestFlight with `xcrun altool`, and runs `scripts/upload-embedded-ota.sh`
+    on a single `macos-26` runner.
 - `publish` creates GitHub release `vX.Y.Z` (`build-metadata.json` only, no public `.aab`/`.ipa`)
   and appends both entries to `store-builds/builds.json` (`scripts/record-build.py`);
   `catalog` optionally starts `NBTFoundry.github.io`'s rebuild.

@@ -6,7 +6,7 @@
 #   build-android        unsigned AAB + Rust installer core, no secrets
 #   build-ios            unsigned XCArchive + Rust installer XCFramework (workflow_dispatch dry runs only)
 #   sign-submit-android  environment "release" (v* tags only, maintainer approval): signs & submits Android
-#   sign-submit-ios      environment "release" (v* tags only, maintainer approval): archives, cloud-signs & submits iOS on 1 macOS runner
+#   sign-submit-ios      environment "release" (v* tags only, maintainer approval): archives, signs & submits iOS on 1 macOS runner
 #   publish              creates GitHub release vX.Y.Z and updates store-builds/builds.json ledger
 #   catalog              environment "catalog": triggers NBTFoundry.github.io rebuild
 name: Release
@@ -347,9 +347,13 @@ jobs:
           version: ${{ needs.meta.outputs.version }}
           sequence: ${{ needs.meta.outputs.sequence }}
           ios-runtime: ${{ needs.meta.outputs.ios_runtime }}
-      - name: Cloud-sign, verify, and upload to TestFlight
+          skip-archive: "true"
+      - name: Archive, sign, verify, and upload to TestFlight
         working-directory: app
         env:
+          IOS_DIST_CERT_P12_B64: ${{ secrets.IOS_DIST_CERT_P12_B64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_B64: ${{ secrets.IOS_PROVISIONING_PROFILE_B64 }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
@@ -359,8 +363,15 @@ jobs:
           EXPECTED_RUNTIME: ${{ needs.meta.outputs.ios_runtime }}
           EXPECTED_CHANNEL: production
         run: |
-          mkdir -p build/export
-          bash scripts/ios-export-upload.sh build/NBTManager.xcarchive build/export
+          mkdir -p build/export out/sourcemaps
+          export SOURCEMAP_FILE="$PWD/build/main.jsbundle.map"
+          bash scripts/ios-export-upload.sh \
+            "$PWD/build/NBTManager.xcarchive" \
+            "$PWD/build/export" \
+            --archive-workspace "$PWD/ios/NBTManager.xcworkspace" \
+            --scheme NBTManager \
+            --xcodeproj "$PWD/ios/NBTManager.xcodeproj"
+          [[ ! -f build/main.jsbundle.map ]] || cp build/main.jsbundle.map out/sourcemaps/
           if [[ -d build/NBTManager.xcarchive/dSYMs ]] && [[ -n "$(ls -A build/NBTManager.xcarchive/dSYMs)" ]]; then
             (cd build/NBTManager.xcarchive && zip -qr "$OLDPWD/build/export/NBTManager-dSYMs.zip" dSYMs)
           fi

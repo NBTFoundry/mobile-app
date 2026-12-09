@@ -859,5 +859,177 @@ class CiPlatformsTests(unittest.TestCase):
         self.assertEqual(gh_out.read_text(encoding="utf-8"), "android=false\nios=true\n")
 
 
+class IosConfigureSigningTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_patches_only_target_release_and_reparse_succeeds(self):
+        pbxproj = self.dir / "project.pbxproj"
+        pbxproj.write_text(
+            """// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 54;
+	objects = {
+/* Begin PBXNativeTarget section */
+		13B07F861A680F5B00A75B9A /* NBTManager */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "NBTManager" */;
+			name = NBTManager;
+			productName = NBTManager;
+		};
+		23B07F861A680F5B00A75B9B /* Pods-NBTManager */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 23B07F931A680F5B00A75B9B /* Build configuration list for PBXNativeTarget "Pods-NBTManager" */;
+			name = "Pods-NBTManager";
+			productName = "Pods-NBTManager";
+		};
+/* End PBXNativeTarget section */
+/* Begin PBXProject section */
+		83CBB9F71A601CBA00E9B192 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				TargetAttributes = {
+					13B07F861A680F5B00A75B9A = {
+						ProvisioningStyle = Automatic;
+					};
+					23B07F861A680F5B00A75B9B = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			targets = (
+				13B07F861A680F5B00A75B9A /* NBTManager */,
+				23B07F861A680F5B00A75B9B /* Pods-NBTManager */,
+			);
+		};
+/* End PBXProject section */
+/* Begin XCBuildConfiguration section */
+		13B07F941A680F5B00A75B9A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = NBTManager;
+			};
+			name = Debug;
+		};
+		13B07F951A680F5B00A75B9A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
+				PRODUCT_NAME = NBTManager;
+				PROVISIONING_PROFILE = "old-profile";
+			};
+			name = Release;
+		};
+		23B07F941A680F5B00A75B9B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "Pods-NBTManager";
+			};
+			name = Debug;
+		};
+		23B07F951A680F5B00A75B9B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				PRODUCT_NAME = "Pods-NBTManager";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+/* Begin XCConfigurationList section */
+		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "NBTManager" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				13B07F941A680F5B00A75B9A /* Debug */,
+				13B07F951A680F5B00A75B9A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		23B07F931A680F5B00A75B9B /* Build configuration list for PBXNativeTarget "Pods-NBTManager" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				23B07F941A680F5B00A75B9B /* Debug */,
+				23B07F951A680F5B00A75B9B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 83CBB9F71A601CBA00E9B192 /* Project object */;
+}
+""",
+            encoding="utf-8",
+        )
+
+        script = ROOT / "scripts" / "ios-configure-signing.js"
+        sha1 = "11D3E7F6836C48892F9E264B9BC0AA59AD29727F"
+        uuid = "93c313a8-5500-409f-adff-41b4d3290815"
+        res = subprocess.run(
+            ["node", str(script), str(pbxproj), "NBTManager", "L874RU66M9", sha1, uuid],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+        verify_js = """
+const xcode = require('xcode');
+const p = xcode.project(process.argv[1]);
+p.parseSync();
+const cfgs = p.pbxXCBuildConfigurationSection();
+const proj = p.pbxProjectSection()[p.getFirstProject().uuid];
+console.log(JSON.stringify({
+  appDebug: cfgs['13B07F941A680F5B00A75B9A'].buildSettings,
+  appRelease: cfgs['13B07F951A680F5B00A75B9A'].buildSettings,
+  podsRelease: cfgs['23B07F951A680F5B00A75B9B'].buildSettings,
+  attrs: proj.attributes.TargetAttributes,
+}));
+"""
+        parsed_res = subprocess.run(
+            ["node", "-e", verify_js, str(pbxproj)],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        parsed = json.loads(parsed_res.stdout)
+        self.assertEqual(parsed["appDebug"].get("CODE_SIGN_STYLE"), "Automatic")
+        self.assertNotIn("PROVISIONING_PROFILE_SPECIFIER", parsed["appDebug"])
+
+        rel = parsed["appRelease"]
+        self.assertEqual(rel.get("CODE_SIGN_STYLE"), "Manual")
+        self.assertEqual(rel.get("DEVELOPMENT_TEAM"), "L874RU66M9")
+        self.assertEqual(rel.get("CODE_SIGN_IDENTITY"), f'"{sha1}"')
+        self.assertEqual(rel.get('"CODE_SIGN_IDENTITY[sdk=iphoneos*]"'), f'"{sha1}"')
+        self.assertEqual(rel.get("PROVISIONING_PROFILE_SPECIFIER"), f'"{uuid}"')
+        self.assertNotIn("PROVISIONING_PROFILE", rel)
+
+        self.assertEqual(parsed["podsRelease"].get("CODE_SIGN_STYLE"), "Automatic")
+        self.assertNotIn("PROVISIONING_PROFILE_SPECIFIER", parsed["podsRelease"])
+        self.assertNotIn("DEVELOPMENT_TEAM", parsed["podsRelease"])
+
+        self.assertEqual(parsed["attrs"]["13B07F861A680F5B00A75B9A"]["ProvisioningStyle"], "Manual")
+        self.assertEqual(parsed["attrs"]["13B07F861A680F5B00A75B9A"]["DevelopmentTeam"], "L874RU66M9")
+        self.assertEqual(parsed["attrs"]["23B07F861A680F5B00A75B9B"]["ProvisioningStyle"], "Automatic")
+
+        bad = subprocess.run(
+            ["node", str(script), str(pbxproj), "MissingTarget", "L874RU66M9", sha1, uuid],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(bad.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

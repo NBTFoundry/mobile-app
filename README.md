@@ -295,11 +295,13 @@ environment:
   `mapping.txt` to Google Play closed testing (`alpha`, `scripts/submit-play.py`), and registers
   the embedded bundle with Expo (`scripts/upload-embedded-ota.sh` → `eas update:embedded:upload`)
   for bsdiff OTA patches.
-- **iOS** (`sign-submit-ios`) runs the archive step (`.github/actions/build-ios-archive`),
-  cloud-signs the `.ipa` using the App Store Connect API Key (`scripts/ios-export-upload.sh`,
-  automatic cloud signing), verifies `Info.plist`, `Expo.plist`, and the `HotspotConfiguration` +
-  `multicast` entitlements, uploads to TestFlight, and registers the embedded bundle for bsdiff
-  OTA patches on a single `macos-26` runner.
+- **iOS** (`sign-submit-ios`) runs `.github/actions/build-ios-archive` (`skip-archive: "true"`)
+  to compile Rust + prebuild + check plists/entitlements, then imports the distribution `.p12`
+  and App Store provisioning profile into a temporary keychain, configures manual Release signing
+  on the `NBTManager` target (`scripts/ios-configure-signing.js`), archives & exports the `.ipa`
+  (`scripts/ios-export-upload.sh`), verifies `Info.plist`, `Expo.plist`, and the
+  `HotspotConfiguration` + `multicast` entitlements, uploads to TestFlight via `xcrun altool`,
+  and registers the embedded bundle for bsdiff OTA patches on a single `macos-26` runner.
 - **Publish** creates GitHub release `vX.Y.Z` (`build-metadata.json` only, never public `.aab`/`.ipa`
   binaries), appends both entries to the rolling `store-builds/builds.json` ledger, and triggers
   `NBTFoundry.github.io`'s catalog rebuild when configured.

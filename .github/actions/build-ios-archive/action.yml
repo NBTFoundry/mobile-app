@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
-# Builds an unsigned iOS release .xcarchive (plus Rust installer XCFramework) from
-# an already checked-out mobile-app tree at ./app, keeping secrets out of the build.
-name: Build unsigned iOS release archive
-description: Build Rust installer core, run Swift unit tests, prebuild, verify plists/entitlements, and archive NBTManager.xcarchive
+# Builds an unsigned iOS release .xcarchive (or prepares prebuilt inputs when skip-archive
+# is set) plus Rust installer XCFramework from an already checked-out mobile-app tree at
+# ./app, keeping secrets out of the build.
+name: Prepare and archive iOS release
+description: Build Rust installer core, run Swift unit tests, prebuild, verify plists/entitlements, and optionally archive unsigned NBTManager.xcarchive
 
 inputs:
   version:
@@ -14,6 +15,10 @@ inputs:
   ios-runtime:
     description: Expected EXUpdatesRuntimeVersion
     required: true
+  skip-archive:
+    description: Skip the unsigned xcodebuild archive step when caller runs signed archive
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -96,6 +101,7 @@ runs:
         grep -qF "com.apple.developer.networking.HotspotConfiguration" "$ent"
         grep -qF "com.apple.developer.networking.multicast" "$ent"
     - name: Archive unsigned release build
+      if: ${{ inputs.skip-archive != 'true' }}
       shell: bash
       working-directory: app
       run: |
