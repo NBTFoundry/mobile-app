@@ -26,16 +26,19 @@ function discard(uri: string): void {
 }
 
 /** The modal a transfer shows: which file, its bytes so far, Cancel. */
-type Sending = { index: number; count: number; name: string; sent: number; total: number; stop: Stop };
+type Sending = { index: number; count: number; name: string; sent: number; total: number; stop: Stop;
+  /** The car is unpacking the archive: how far, null while it has not said. */
+  unpacked?: number | null };
 
 function SendingDialog({ sending }: { sending: Sending }) {
-  const { index, count, name, sent, total, stop } = sending;
-  const fraction = total ? sent / total : 0;
+  const { index, count, name, sent, total, stop, unpacked } = sending;
+  const fraction = unpacked !== undefined ? unpacked ?? 0 : total ? sent / total : 0;
   return <Dialog title={t('files.sendingTitle')} closeLabel={t('common.cancel')} onClose={() => stop.stop()}>
     <View style={{ alignItems: 'center' }}><Lottie name="transfer" size={104} /></View>
     <Body>{t('files.progressFile', { index, count, name })}</Body>
     <Progress value={fraction} />
     <Body muted>{stop.stopped ? t('files.stopping')
+      : unpacked !== undefined ? `${t('files.unpacking')}${unpacked === null ? '' : ` ${Math.floor(unpacked * 100)} %`}`
       : t('files.progressBytes', { sent: formatSize(sent), total: formatSize(total), percent: Math.floor(fraction * 100) })}</Body>
   </Dialog>;
 }
@@ -94,7 +97,8 @@ export function FilesPanel({ car, appId }: { car: CarRecord; appId: string }) {
         setSending({ index: index + 1, count, name, sent: 0, total: asset.size ?? 0, stop });
         const archive = isArchiveFor(name, current.extensions);
         const sent = await uploadFile(car, appId, { uri: asset.uri, name, archive }, stop, (bytes, total) =>
-          setSending(old => old && { ...old, sent: bytes, total }));
+          setSending(old => old && { ...old, sent: bytes, total }),
+        unpacked => setSending(old => old && { ...old, unpacked: unpacked ?? null }));
         if (!sent && !stop.stopped) failed = true;
       }
       discard(asset.uri);

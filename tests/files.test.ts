@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ProtocolError } from '../src/protocol/bytes';
 import { OLD_PHONE_FILE_MAX, PHONE_FILE_MAX, phoneFileMax, extensionOf, isFileName, listFiles, parseFiles, removeFile, sendFile,
-  storedName } from '../src/protocol/files';
+  storedName, unpackedFraction } from '../src/protocol/files';
 import { CarError, CarSession, LinkError, Stop, type Link, type LinkRequest, type LinkResponse } from '../src/protocol/session';
 import { bodyDigest, canonicalText } from '../src/protocol/signing';
 import { SoftwareKey, verifyWith } from './support/softwareKey';
@@ -198,4 +198,11 @@ describe('phoneFileMax', () => {
     expect(phoneFileMax(false)).toBe(OLD_PHONE_FILE_MAX);
     expect(phoneFileMax(true)).toBe(PHONE_FILE_MAX);
   });
+});
+
+test('the unpacking message says how far the car is', () => {
+  expect(unpackedFraction('Unpacking the archive: 45%')).toBe(0.45);
+  expect(unpackedFraction('Unpacking the archive: 100%')).toBe(1);
+  expect(unpackedFraction('Unpacking the archive')).toBeUndefined();
+  expect(unpackedFraction('Unpacking the archive: 345%')).toBeUndefined();
 });

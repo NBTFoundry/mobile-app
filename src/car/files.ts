@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 /** An application's files on a car: read, sent from this phone, deleted (the phone asks first). */
 import { CarLink } from '../../modules/car-link';
-import { listFiles, removeFile, sendFile, type FileListing } from '../protocol/files';
+import { listFiles, removeFile, sendFile, unpackedFraction, type FileListing } from '../protocol/files';
 import { followStatus, realWait } from '../protocol/actions';
+import type { Status } from '../protocol/replies';
 import { ProtocolError } from '../protocol/bytes';
 import { CarError, LinkError, type Stop } from '../protocol/session';
 import { updateActivity } from '../store/activity';
@@ -50,7 +51,8 @@ async function measure(uri: string): Promise<{ size: number; sha256: string }> {
  * joining (the join is abandoned), or mid-file (the car discards the part it received).
  */
 export function uploadFile(car: CarRecord, app: string, picked: PickedFile, stop: Stop,
-  progress?: (sent: number, total: number) => void): Promise<boolean | undefined> {
+  progress?: (sent: number, total: number) => void,
+  unpacking?: (fraction: number | undefined) => void): Promise<boolean | undefined> {
   let unbind: (() => void) | undefined;
   return act(car.name, t('files.sendTitle', { name: picked.name, app }), t('files.measuring'), async (id, cancel) => {
     if (stop.stopped) throw new LinkError('stopped');
@@ -72,7 +74,15 @@ export function uploadFile(car: CarRecord, app: string, picked: PickedFile, stop
       }
       if (!picked.archive) return { value: true, phase: 'done' as const, detail: t('files.sent') };
       updateActivity(id, { detail: t('files.unpacking'), progress: undefined });
-      const status = await followStatus(worker, { onStatus: () => undefined, cancel, wait: realWait }, 10 * 60_000);
+      unpacking?.(undefined);
+      // NBT Manager 0.36.1 and later end the waiting message with how far it is.
+      const onStatus = (status: Status) => {
+        const fraction = unpackedFraction(status.message);
+        if (status.state !== 'waiting' || fraction === undefined) return;
+        updateActivity(id, { progress: fraction });
+        unpacking?.(fraction);
+      };
+      const status = await followStatus(worker, { onStatus, cancel, wait: realWait }, 10 * 60_000);
       return status.state === 'installed' ? { value: true, phase: 'done' as const, detail: t('files.unpacked') }
         : { value: false, phase: 'failed' as const, detail: describeStatus(status) };
     }, id);

@@ -167,3 +167,9 @@ export async function removeFile(session: CarSession, app: string, name: string)
   if (!isListedName(name)) throw new ProtocolError('bad-request');
   parseOk((await session.ok('/v1/files/remove', { kind: 'text', text: `${app}\t${name}\n` })).body);
 }
+
+/** How far the car is in an archive, from its waiting message ("Unpacking the archive: 45%"). */
+export function unpackedFraction(message: string): number | undefined {
+  const percent = /: (\d{1,3})%$/.exec(message);
+  return percent && Number(percent[1]) <= 100 ? Number(percent[1]) / 100 : undefined;
+}
