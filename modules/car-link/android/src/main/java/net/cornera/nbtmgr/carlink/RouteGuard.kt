@@ -35,7 +35,8 @@ object RouteGuard {
   private val ipv4 = Regex("^(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$")
 
   fun checkUsb(host: String, method: String, route: String) {
-    if (!UsbWire.TARGET.matches(host) || route !in worker || methods[route] != method) throw LinkException("not-allowed")
+    // /v1/wake too: with App Manager closed, the car's door has the cable (NBT Manager 0.37.0).
+    if (!UsbWire.TARGET.matches(host) || methods[route] != method) throw LinkException("not-allowed")
   }
 
   fun isPrivateIpv4(ip: String): Boolean {

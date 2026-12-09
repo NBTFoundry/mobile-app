@@ -118,4 +118,11 @@ class RouteGuardTest {
     // Home Wi-Fi on another range.
     assertFalse(RouteGuard.onCarLink(byteArrayOf(192.toByte(), 168.toByte(), 1, 20), 24, "172.16.222.1"))
   }
+
+  @Test fun theCableCarriesAWakeForTheDoor() {
+    val cable = "usb:0123456789abcdef0123456789abcdef:worker"
+    RouteGuard.checkUsb(cable, "POST", "/v1/wake")
+    RouteGuard.checkUsb(cable, "GET", "/v1/apps")
+    try { RouteGuard.checkUsb(cable, "GET", "/v1/wake"); fail("refused") } catch (e: LinkException) { assertEquals("not-allowed", e.message) }
+  }
 }

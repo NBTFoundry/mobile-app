@@ -46,7 +46,8 @@ enum RouteGuard {
       bytes[4..<36].allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
   }
   static func checkUsb(host: String, method: String, route: String) throws {
-    guard isUsbTarget(host), methods[route] == method, worker.contains(route) else { throw LinkError("not-allowed") }
+    // /v1/wake too: with App Manager closed, the car's door has the cable (NBT Manager 0.37.0).
+    guard isUsbTarget(host), methods[route] == method else { throw LinkError("not-allowed") }
   }
 
   /** Four decimal parts 0-255 without leading zeros, as the Kotlin pattern accepts. */

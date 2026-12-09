@@ -88,7 +88,8 @@ final class Peer: CableStream {
   static func main() throws {
     precondition(RouteGuard.isUsbTarget("usb:0123456789abcdef0123456789abcdef:worker"))
     precondition(!RouteGuard.isUsbTarget("usb:0123456789abcdef0123456789ABCDEF:worker"))
-    do { try RouteGuard.checkUsb(host: "usb:0123456789abcdef0123456789abcdef:worker", method: "POST", route: "/v1/wake"); preconditionFailure() }
+    try RouteGuard.checkUsb(host: "usb:0123456789abcdef0123456789abcdef:worker", method: "POST", route: "/v1/wake")
+    do { try RouteGuard.checkUsb(host: "usb:0123456789abcdef0123456789abcdef:worker", method: "GET", route: "/v1/wake"); preconditionFailure() }
     catch let error as LinkError { precondition(error.code == "not-allowed") }
     let canonical = "NBT-REQ-USB-1\nGET\n/v1/apps\nusb:0123456789abcdef0123456789abcdef:worker\n" +
       String(repeating: "a", count: 64) + "\n0\n" + String(repeating: "b", count: 64) + "\n"

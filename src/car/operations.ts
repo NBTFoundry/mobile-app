@@ -5,7 +5,7 @@ import { changeAutostart, changeSetting, installPackage, listApps, pairPhone, re
   readSettings, realWait, removeApp, installRun, type Cancel, type Follow } from '../protocol/actions';
 import { compareU64, ProtocolError } from '../protocol/bytes';
 import { fileFormat } from '../protocol/packageHeader';
-import { pairHosts, reachManager } from '../protocol/opening';
+import { pairHosts, reachManager, reachManagerUsb, type OpeningEvent } from '../protocol/opening';
 import { managerReads, type Autostart, type Setting, type Status } from '../protocol/replies';
 import { CarError, CarSession, LinkError } from '../protocol/session';
 import { keyId } from '../protocol/signing';
@@ -20,7 +20,7 @@ import { describeBatch, describeError, describeManagerAccepted, describeOpening,
 import { createKey, deviceSigner, nativeLink, removeKey } from './nativeLink';
 import { busy, serialized } from './queue';
 import { phoneName } from './phoneName';
-import { onCarNetwork, interruptJoin, sessions, currentCarIp } from './transport';
+import { onCarNetwork, interruptJoin, reopenCable, sessions, currentCarIp } from './transport';
 export { onCarNetwork, connectCar, releaseCarNetwork } from './transport';
 
 const cancels = new Map<number, Cancel>();
@@ -198,19 +198,21 @@ const MANAGER_RESTART_MS = 8000;
 /** The worker, once App Manager is open on the car: installs, removals and files need it. */
 export function reachWorker(car: CarRecord, id: number, cancel: Cancel): Promise<CarSession> {
   const { worker, door } = sessions(car);
-  if (car.connection === 'usb') return worker.probe().then(() => worker);
   // "Open App Manager on the car" is the driver's to do, like a confirmation.
-  return reachManager(worker, door, e => updateActivity(id, { detail: describeOpening(e),
-    stage: e.kind === 'by-hand' ? 'confirm' : 'connect' }), cancel, realWait);
+  const onEvent = (e: OpeningEvent) => updateActivity(id, { detail: describeOpening(e),
+    stage: e.kind === 'by-hand' ? 'confirm' : 'connect' });
+  if (car.connection === 'usb') return reachManagerUsb(worker, () => reopenCable(car), onEvent, cancel, realWait);
+  return reachManager(worker, door, onEvent, cancel, realWait);
 }
 
 /** Asks the car to open App Manager, without waiting for the driver to do it; whether it is open. */
 export async function openManager(car: CarRecord): Promise<boolean> {
   const { worker, door } = sessions(car);
-  if (car.connection === 'usb') {
-    try { await worker.probe(); return true; } catch { return false; }
-  }
   try {
+    if (car.connection === 'usb') {
+      await reachManagerUsb(worker, () => reopenCable(car), () => undefined, { cancelled: false }, realWait, 0);
+      return true;
+    }
     await reachManager(worker, door, () => undefined, { cancelled: false }, realWait, 0);
     return true;
   } catch (error) {

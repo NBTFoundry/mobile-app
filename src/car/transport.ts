@@ -183,6 +183,15 @@ export async function onCarNetwork<T>(car: Network, run: () => Promise<T>, id?: 
   }
 }
 
+/** A new session on the cable's stream, after the car's side of it changed hands. */
+export async function reopenCable(car: CarRecord): Promise<void> {
+  try {
+    await CarLink.openUsb?.(`usb:${car.usbId}:worker`);
+  } catch (error) {
+    throw new LinkError(linkCode(error));
+  }
+}
+
 export function sessions(car: CarRecord) {
   const signer = deviceSigner(car.keyAlias, car.keyId);
   if (car.connection === 'usb') {
