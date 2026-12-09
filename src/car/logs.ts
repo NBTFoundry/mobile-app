@@ -17,7 +17,7 @@ export function fetchLog(car: CarRecord, title: string, name: string,
   read: (session: CarSession) => Promise<SavedReply>, empty = t('log.none')): Promise<LogResult> {
   return act<LogResult>(car.name, title, t('common.connecting'), async id => {
     try {
-      return await onCarNetwork(car, async () => {
+      return await onCarNetwork(car, async car => {
         const saved = await read(await anyListener(car));
         return { value: { log: { ...saved, name, empty } }, phase: 'done' as const,
           detail: saved.size ? t('log.received') : empty };
@@ -43,7 +43,7 @@ export function fetchManagerLog(car: CarRecord): Promise<LogResult> {
 
 export function clearLog(car: CarRecord, app: string): Promise<boolean | undefined> {
   return act(car.name, t('log.clearTitle', { app }), t('common.connecting'), async id =>
-    onCarNetwork(car, async () => {
+    onCarNetwork(car, async car => {
       await clearAppLog(await anyListener(car), app);
       return { value: true, phase: 'done' as const, detail: t('log.cleared') };
     }, id));

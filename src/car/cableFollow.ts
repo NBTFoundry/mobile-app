@@ -5,14 +5,17 @@
  * events: the cable is probed instead whenever the app comes to the front (Android brings it
  * there when the car's cable is plugged in). iOS has no cable events: it is probed the same way,
  * only for a car paired by cable (the car's connection takes up to 5 s to come). Never while an
- * action runs or waits: the cable is looked at again once they are all done. */
+ * action runs or waits: the cable is looked at again once they are all done. One exception: an
+ * action waiting for the car's Wi-Fi gives that join up for the cable at once (a car out of Wi-Fi
+ * range held the cable back for up to 2 minutes per action, 9 Dec) and goes on by cable. */
 import { useEffect, useEffectEvent } from 'react';
 import { AppState, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { rememberConnection, savedConnection, type CarRecord } from '../store/cars';
 import { linkCode } from './nativeLink';
 import { busy, serialized, whenIdle } from './queue';
-import { switchConnection } from './switchConnection';
+import { moveConnection, switchConnection } from './switchConnection';
+import { giveJoinToCable, onJoinWaiting } from './transport';
 
 /** What `car` should use now the car's cable is `attached`, if it should change. */
 export function cableMethod(car: CarRecord, attached: boolean): 'usb' | 'wifi' | undefined {
@@ -31,7 +34,14 @@ export async function followCable(car: CarRecord, attached: boolean, reload: () 
   const method = cableMethod(car, attached);
   const key = `${car.id}:${attached ? 'in' : 'out'}`;
   if (!method || tried === key) return true;
-  if (busy()) return false;
+  if (busy()) {
+    const moved = method === 'usb'
+      ? giveJoinToCable(car.id, () => moveConnection(car, 'usb', { inPlace: true })) : undefined;
+    if (!moved) return false;
+    tried = key;
+    if (await moved) await reload();
+    return true;
+  }
   tried = key;
   if (method === 'usb') {
     // Not first: it never stops an action queued meanwhile.
@@ -63,12 +73,13 @@ export function probeCable(car: CarRecord): Promise<boolean | undefined> {
 }
 
 /** Follows the cable for the selected car: now, when it is plugged in or out, when the app
- * comes back to the foreground, and once the actions under way are done. */
+ * comes back to the foreground, when an action starts waiting for its Wi-Fi, and once the
+ * actions under way are done. */
 export function useCableFollow(car: CarRecord | undefined, reload: () => Promise<unknown>): void {
   const look = useEffectEvent(async (attached?: boolean): Promise<boolean> => {
     if (!car) return true;
-    if (busy()) return false;
     if (!CarLink.usbAttached) {
+      if (busy()) return false;
       const now = await probeCable(car);
       return now === undefined || followCable(car, now, reload);
     }
@@ -86,6 +97,8 @@ export function useCableFollow(car: CarRecord | undefined, reload: () => Promise
     run();
     const cable = CarLink.usbAttached ? CarLink.addListener('onUsb', event => run(event.attached)) : undefined;
     const app = AppState.addEventListener('change', state => { if (state === 'active') run(); });
-    return () => { gone = true; stopWaiting(); cable?.remove(); app.remove(); };
+    // A join that starts with the cable already in gives way to it too.
+    const joins = CarLink.usbAttached ? onJoinWaiting(carId => { if (carId === car?.id) run(); }) : undefined;
+    return () => { gone = true; stopWaiting(); cable?.remove(); app.remove(); joins?.(); };
   }, [car?.id, car?.connection]);
 }

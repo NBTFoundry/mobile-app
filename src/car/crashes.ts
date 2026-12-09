@@ -35,7 +35,7 @@ export function fetchCrashes(car: CarRecord, app?: string): Promise<CrashList> {
   const title = app ? t('crash.ofApp', { app: appLabel(app) }) : t('crash.title');
   return act<CrashList>(car.name, title, t('common.connecting'), async id => {
     try {
-      return await onCarNetwork(car, async () => {
+      return await onCarNetwork(car, async car => {
         const session = await anyListener(car);
         const crashes = await listCrashes(session, app);
         if (!crashes) return { value: { unsupported: true as const }, phase: 'done' as const, detail: t('crash.unsupported') };
@@ -60,7 +60,7 @@ export function fetchCrash(car: CarRecord, crash: CarCrash): Promise<LogResult> 
 export function fetchAllCrashes(car: CarRecord, crashes: CarCrash[]): Promise<{ uri: string } | { problem: string }> {
   return act<{ uri: string } | { problem: string }>(car.name, t('crash.allTitle'), t('common.connecting'), async id => {
     try {
-      return await onCarNetwork(car, async () => {
+      return await onCarNetwork(car, async car => {
         const session = await anyListener(car);
         const parts: string[] = [];
         for (const crash of crashes) {
@@ -80,7 +80,7 @@ export function fetchAllCrashes(car: CarRecord, crashes: CarCrash[]): Promise<{ 
 /** Removes the reports: all, or `app`'s. */
 export function clearCrashReports(car: CarRecord, app?: string): Promise<boolean | undefined> {
   return act(car.name, t('crash.clearTitle'), t('common.connecting'), async id =>
-    onCarNetwork(car, async () => {
+    onCarNetwork(car, async car => {
       await clearCrashes(await anyListener(car), app);
       return { value: true, phase: 'done' as const, detail: t('crash.cleared') };
     }, id));

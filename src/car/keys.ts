@@ -15,7 +15,7 @@ export type KeyList = { keys: CarKey[] } | { unsupported: true } | { problem: st
 export function fetchKeys(car: CarRecord): Promise<KeyList> {
   return act<KeyList>(car.name, t('keys.title'), t('common.connecting'), async id => {
     try {
-      return await onCarNetwork(car, async () => {
+      return await onCarNetwork(car, async car => {
         const keys = await listKeys(await anyListener(car));
         if (!keys) return { value: { unsupported: true as const }, phase: 'done' as const, detail: t('keys.unsupported') };
         return { value: { keys }, phase: 'done' as const, detail: tn('keys.count', keys.length) };
@@ -28,11 +28,11 @@ export function fetchKeys(car: CarRecord): Promise<KeyList> {
 }
 
 export function trustKey(car: CarRecord, name: string, key: DeveloperKey): Promise<Status | undefined> {
-  return act(car.name, t('keys.addTitle', { name }), t('common.joining'), (id, cancel) => onCarNetwork(car, () =>
+  return act(car.name, t('keys.addTitle', { name }), t('common.joining'), (id, cancel) => onCarNetwork(car, car =>
     managerAction(car, id, cancel, worker => addKey(worker, name, key, follow(id, cancel))), id));
 }
 
 export function forgetKey(car: CarRecord, key: CarKey): Promise<Status | undefined> {
   return act(car.name, t('keys.removeTitle', { name: key.name }), t('common.joining'), (id, cancel) =>
-    onCarNetwork(car, () => managerAction(car, id, cancel, worker => removeKey(worker, key.id, follow(id, cancel))), id));
+    onCarNetwork(car, car => managerAction(car, id, cancel, worker => removeKey(worker, key.id, follow(id, cancel))), id));
 }

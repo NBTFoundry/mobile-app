@@ -7,7 +7,7 @@ import { realWait } from '../protocol/actions';
 import { atCarIp, listenerHosts } from '../protocol/opening';
 import { CarSession, LinkError } from '../protocol/session';
 import { updateActivity } from '../store/activity';
-import type { CarRecord } from '../store/cars';
+import { loadCars, type CarRecord } from '../store/cars';
 import { t } from '../i18n';
 import { setActiveRequestCar, setConnection } from './connection';
 import { describeError } from './messages';
@@ -88,11 +88,14 @@ AppState.addEventListener('change', state => {
   }
 });
 
-async function joinCar(car: Extract<Network, { connection?: 'wifi' }>, onRetry: () => void): Promise<void> {
+async function joinCar(car: Extract<Network, { connection?: 'wifi' }>, onRetry: () => void,
+  yielding: boolean): Promise<void> {
   setConnection({ state: 'joining', ssid: car.ssid, carId: car.id });
   const pause = releasedAt + REJOIN_PAUSE_MS - Date.now();
   if (pause > 0) await realWait(pause);
   joining = true;
+  joiningFor = yielding ? car.id : undefined;
+  if (joiningFor) for (const listener of joinListeners) listener(joiningFor);
   try {
     for (let attempt = 0; ; attempt++) {
       try {
@@ -103,7 +106,10 @@ async function joinCar(car: Extract<Network, { connection?: 'wifi' }>, onRetry: 
         const code = linkCode(error);
         if (code !== 'join-failed' || attempt > 0) {
           const failure = new LinkError(code);
-          setConnection({ state: 'none', ssid: car.ssid, carId: car.id, problem: describeError(failure) });
+          // Given way to the cable: the action goes on there, nothing failed.
+          if (handover?.carId !== car.id) {
+            setConnection({ state: 'none', ssid: car.ssid, carId: car.id, problem: describeError(failure) });
+          }
           throw failure;
         }
         onRetry();
@@ -111,6 +117,7 @@ async function joinCar(car: Extract<Network, { connection?: 'wifi' }>, onRetry: 
     }
   } finally {
     joining = false;
+    joiningFor = undefined;
   }
 }
 
@@ -121,6 +128,32 @@ export function interruptJoin(): void {
   releasedAt = Date.now();
 }
 
+/** The car an action's Wi-Fi join waits for, while that join may give way to the car's cable. */
+let joiningFor: string | undefined;
+let handover: { carId: string; moved: Promise<Network | undefined> } | undefined;
+const joinListeners = new Set<(carId: string) => void>();
+
+/** Tells `listener` each time an action starts waiting for a car's Wi-Fi it may leave for the cable. */
+export function onJoinWaiting(listener: (carId: string) => void): () => void {
+  joinListeners.add(listener);
+  return () => { joinListeners.delete(listener); };
+}
+
+/**
+ * The car's cable came while an action waits for `carId`'s Wi-Fi: that join stops, `move` puts the
+ * car on its cable (outside the queue: the waiting action sent nothing yet), and the action goes
+ * on with what it gave, or joins the Wi-Fi again without it. Undefined: no such join waits now.
+ */
+export function giveJoinToCable(carId: string, move: () => Promise<Network | undefined>): Promise<Network | undefined> | undefined {
+  if (!joining || joiningFor !== carId || handover) return undefined;
+  let settle!: (moved: Network | undefined) => void;
+  const moved = new Promise<Network | undefined>(resolve => { settle = resolve; });
+  handover = { carId, moved };
+  interruptJoin();
+  void move().then(settle, () => settle(undefined));
+  return moved;
+}
+
 /** Joins the car's Wi-Fi ahead of an action, so that actions start at once. */
 export function connectCar(car: CarRecord): Promise<void> {
   if (car.desk) return Promise.resolve();
@@ -129,49 +162,84 @@ export function connectCar(car: CarRecord): Promise<void> {
       carId: car.id, problem: describeError(error) }));
 }
 
-export async function onCarNetwork<T>(car: Network, run: () => Promise<T>, id?: number): Promise<T> {
+/** The saved record when the car moved to its other connection since `car` was read (the cable
+ * follow), so that queued actions go the way the car goes now. */
+async function latest<N extends Network>(car: N): Promise<N> {
+  const keyId = (car as { keyId?: unknown }).keyId;
+  if (!car.id || typeof keyId !== 'string') return car;
+  const saved = (await loadCars()).cars.find(c => c.id === car.id && c.keyId === keyId);
+  return saved && (saved.connection === 'usb') !== (car.connection === 'usb') ? saved as unknown as N : car;
+}
+
+async function reach(car: Network, id: number | undefined, yielding: boolean): Promise<void> {
+  if (car.connection === 'usb') {
+    if (!cableHeldInBackground && AppState.currentState === 'background') throw new LinkError('cancelled');
+    if (!CarLink.openUsb || !CarLink.usbAvailable?.()) throw new LinkError('usb-unavailable');
+    setConnection({ state: 'joining', method: 'usb', carId: car.id });
+    if (cableCar && cableCar !== car.usbId) CarLink.closeUsb?.();
+    const target = `usb:${car.usbId}:worker`;
+    try {
+      await CarLink.openUsb(target);
+    } catch (error) {
+      const code = linkCode(error);
+      if (code !== 'usb-lost') throw new LinkError(code);
+      // A re-enumeration can invalidate the descriptor while opening it.
+      // Retry before sending any car request.
+      await realWait(750);
+      if (!cableHeldInBackground && backgroundSince) throw new LinkError('cancelled');
+      try { await CarLink.openUsb(target); }
+      catch (retryError) { throw new LinkError(linkCode(retryError)); }
+    }
+    cableCar = car.usbId;
+    setConnection({ state: 'connected', method: 'usb', carId: car.id });
+    return;
+  }
+  if (cableCar) { CarLink.closeUsb?.(); cableCar = undefined; }
+  CarLink.setDeskIp(car.desk ?? null);
+  if (car.desk) return;
+  await wifiPermission();
+  await joinCar(car, () => {
+    if (id !== undefined) updateActivity(id, { detail: t('common.connecting') });
+  }, yielding && !!car.id);
+}
+
+/**
+ * Runs `run` on the car's connection, given the car as it goes now. `exact`: exactly `car`'s
+ * connection, never another (a switch of connection checks the one it asks for); otherwise the
+ * car's saved record decides, and a Wi-Fi join may give way to the car's cable (cableFollow.ts).
+ */
+export async function onCarNetwork<T, N extends Network>(car: N, run: (car: N) => Promise<T>, id?: number,
+  exact = false): Promise<T> {
   await activateKeepAwakeAsync(KEEP_AWAKE);
   running++;
   if (idleTimer) clearTimeout(idleTimer);
   idleTimer = undefined;
+  let target = car;
   try {
-    if (car.connection === 'usb') {
-      if (!cableHeldInBackground && AppState.currentState === 'background') throw new LinkError('cancelled');
-      if (!CarLink.openUsb || !CarLink.usbAvailable?.()) throw new LinkError('usb-unavailable');
-      setConnection({ state: 'joining', method: 'usb', carId: car.id });
-      if (cableCar && cableCar !== car.usbId) CarLink.closeUsb?.();
-      const target = `usb:${car.usbId}:worker`;
-      try {
-        await CarLink.openUsb(target);
-      } catch (error) {
-        const code = linkCode(error);
-        if (code !== 'usb-lost') throw new LinkError(code);
-        // A re-enumeration can invalidate the descriptor while opening it.
-        // Retry before sending any car request.
-        await realWait(750);
-        if (!cableHeldInBackground && backgroundSince) throw new LinkError('cancelled');
-        try { await CarLink.openUsb(target); }
-        catch (retryError) { throw new LinkError(linkCode(retryError)); }
+    if (!exact) target = await latest(car);
+    for (;;) {
+      let reached = true;
+      let failure: unknown;
+      try { await reach(target, id, !exact); } catch (error) { reached = false; failure = error; }
+      const given = handover;
+      if (!given || given.carId !== target.id || target.connection === 'usb') {
+        if (!reached) throw failure;
+        break;
       }
-      cableCar = car.usbId;
-      setConnection({ state: 'connected', method: 'usb', carId: car.id });
-    } else {
-      if (cableCar) { CarLink.closeUsb?.(); cableCar = undefined; }
-      CarLink.setDeskIp(car.desk ?? null);
-      if (!car.desk) {
-        await wifiPermission();
-        await joinCar(car, () => {
-          if (id !== undefined) updateActivity(id, { detail: t('common.connecting') });
-        });
-      }
+      // The join gave way to the cable (or made it just then): nothing is sent before the move ends.
+      handover = undefined;
+      const moved = (await given.moved) as N | undefined;
+      if (moved) target = moved;
+      // Not this car's cable: its Wi-Fi again, unless the join made it.
+      else if (reached) break;
     }
     if (id !== undefined) updateActivity(id, { detail: t('common.connected') });
-    setActiveRequestCar(car.id);
-    return await run();
+    setActiveRequestCar(target.id);
+    return await run(target);
   } catch (error) {
-    if (car.connection === 'usb') {
+    if (target.connection === 'usb') {
       CarLink.closeUsb?.(); cableCar = undefined;
-      setConnection({ state: 'none', method: 'usb', carId: car.id, problem: describeError(error) });
+      setConnection({ state: 'none', method: 'usb', carId: target.id, problem: describeError(error) });
     }
     throw error;
   } finally {

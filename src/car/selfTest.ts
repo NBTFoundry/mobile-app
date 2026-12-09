@@ -58,7 +58,7 @@ export async function startSelfTest(car: CarRecord): Promise<string | undefined>
   const first = await tap();
   if (first !== 'closed') return first;
   try {
-    if (!(await onCarNetwork(car, () => openManager(car)))) return t('selfTest.openManager');
+    if (!(await onCarNetwork(car, car => openManager(car)))) return t('selfTest.openManager');
   } catch (error) {
     return describeError(error);
   }
@@ -97,7 +97,7 @@ export const resultLabel = (row: SelfTestRow) =>
 export function fetchSelfTest(car: CarRecord): Promise<SelfTestRead> {
   return act<SelfTestRead>(car.name, t('selfTest.title'), t('common.connecting'), async id => {
     try {
-      return await onCarNetwork(car, async () => {
+      return await onCarNetwork(car, async car => {
         const report = await readSelfTest(await anyListener(car));
         if (!report) return { value: { unsupported: true as const }, phase: 'done' as const, detail: t('selfTest.unsupported') };
         return { value: { report }, phase: 'done' as const, detail: t('selfTest.read') };

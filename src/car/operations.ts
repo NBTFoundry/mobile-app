@@ -157,7 +157,7 @@ export function pairCar(wifi: WifiCode, deskTarget?: string, onStarted?: (id: nu
 
 export function refreshApps(car: CarRecord): Promise<CarRecord | undefined> {
   return act(car.name, t('car.readApps'), t('common.joining'), async id =>
-    onCarNetwork(car, async () => {
+    onCarNetwork(car, async car => {
       const updated = await remember(car, await anyListener(car));
       return { value: updated, phase: 'done' as const, detail: tn('op.appsOnCar', updated.apps?.length ?? 0) };
     }, id));
@@ -168,7 +168,7 @@ export type AppSettings = { settings: Setting[]; autostart: Autostart | null };
 
 export function loadSettings(car: CarRecord, app: string): Promise<AppSettings | undefined> {
   return act(car.name, t('op.settingsOf', { app }), t('common.joining'), async id =>
-    onCarNetwork(car, async () => {
+    onCarNetwork(car, async car => {
       const session = await anyListener(car);
       const settings = await readSettings(session, app);
       const autostart = await readAutostart(session, app);
@@ -178,7 +178,7 @@ export function loadSettings(car: CarRecord, app: string): Promise<AppSettings |
 
 export function applyAutostart(car: CarRecord, app: string, on: boolean): Promise<boolean | undefined> {
   return act(car.name, t(on ? 'op.autostartOn' : 'op.autostartOff', { app }), t('common.joining'), async id =>
-    onCarNetwork(car, async () => {
+    onCarNetwork(car, async car => {
       await changeAutostart(await anyListener(car), app, on);
       return { value: true, phase: 'done' as const, detail: t('op.applied', { app }) };
     }, id));
@@ -186,7 +186,7 @@ export function applyAutostart(car: CarRecord, app: string, on: boolean): Promis
 
 export function applySetting(car: CarRecord, app: string, setting: Setting, value: string): Promise<boolean | undefined> {
   return act(car.name, t('op.settingTitle', { label: setting.label, value }), t('common.joining'), async id =>
-    onCarNetwork(car, async () => {
+    onCarNetwork(car, async car => {
       await changeSetting(await anyListener(car), app, setting.key, value);
       return { value: true, phase: 'done' as const, detail: t('op.applied', { app }) };
     }, id));
@@ -236,7 +236,7 @@ export function install(car: CarRecord, entry: LibraryEntry,
   const older = !!installed && compareU64(entry.info.sequence, installed.sequence) < 0;
   const title = t(older ? 'op.goBackTitle' : installed || manager ? 'op.updateTitle' : 'op.installTitle',
     { app: appLabel(entry.info.app), version: entry.info.version });
-  return act(car.name, title, t('common.joining'), (id, cancel) => onCarNetwork(car, () =>
+  return act(car.name, title, t('common.joining'), (id, cancel) => onCarNetwork(car, car =>
     managerAction(car, id, cancel, async worker => {
       // A package the car's manager cannot read (NBTMGR2 on an older one): its update comes first.
       // Manager releases go as they are: the car says what it takes.
@@ -258,7 +258,7 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
   const count = entries.length;
   const label = (index: number) => t('op.updateAllStep', { app: appLabel(entries[index]!.info.app),
     version: entries[index]!.info.version, index: index + 1, count });
-  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => onCarNetwork(car, async () => {
+  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => onCarNetwork(car, async car => {
     const worker = await reachWorker(car, id, cancel);
     const followed = follow(id, cancel);
     const outcomes = await installRun(worker,
@@ -301,6 +301,6 @@ async function afterManagerUpdate<T extends { value: Status; phase: ActivityPhas
 }
 
 export function uninstall(car: CarRecord, app: string): Promise<Status | undefined> {
-  return act(car.name, t('op.uninstallTitle', { app }), t('common.joining'), (id, cancel) => onCarNetwork(car, () =>
+  return act(car.name, t('op.uninstallTitle', { app }), t('common.joining'), (id, cancel) => onCarNetwork(car, car =>
     managerAction(car, id, cancel, worker => removeApp(worker, app, follow(id, cancel))), id));
 }

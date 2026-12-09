@@ -24,7 +24,7 @@ export const isArchiveFor = (name: string, extensions: string[]) =>
 
 /** The application's files; null when it takes none (or the car's manager has no files). */
 export function loadFiles(car: CarRecord, app: string): Promise<FileListing | null | undefined> {
-  return act(car.name, t('files.readTitle', { app }), t('common.joining'), (id, cancel) => onCarNetwork(car, async () => {
+  return act(car.name, t('files.readTitle', { app }), t('common.joining'), (id, cancel) => onCarNetwork(car, async car => {
     const worker = await reachWorker(car, id, cancel);
     try {
       const listing = await listFiles(worker, app);
@@ -58,7 +58,7 @@ export function uploadFile(car: CarRecord, app: string, picked: PickedFile, stop
     if (stop.stopped) throw new LinkError('stopped');
     const file = await measure(picked.uri);
     updateActivity(id, { detail: t('common.joining') });
-    return onCarNetwork(car, async () => {
+    return onCarNetwork(car, async car => {
       const worker = await reachWorker(car, id, cancel);
       if (stop.stopped) throw new LinkError('stopped');
       updateActivity(id, { detail: t('files.sending'), progress: 0, stage: 'transfer' });
@@ -90,7 +90,7 @@ export function uploadFile(car: CarRecord, app: string, picked: PickedFile, stop
 }
 
 export function deleteFile(car: CarRecord, app: string, name: string): Promise<boolean | undefined> {
-  return act(car.name, t('files.deleteTitle', { name, app }), t('common.joining'), (id, cancel) => onCarNetwork(car, async () => {
+  return act(car.name, t('files.deleteTitle', { name, app }), t('common.joining'), (id, cancel) => onCarNetwork(car, async car => {
     await removeFile(await reachWorker(car, id, cancel), app, name);
     return { value: true, phase: 'done' as const, detail: t('files.deleted') };
   }, id));

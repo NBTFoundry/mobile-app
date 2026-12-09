@@ -9,6 +9,7 @@ import type { CarRecord } from '../src/store/cars';
 import { SoftwareKey, verifyWith } from './support/softwareKey';
 
 jest.mock('../src/car/messages', () => ({ describeError: (e: Error) => e.message }));
+jest.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined }));
 jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn() }, Platform: { OS: 'android' },
   PermissionsAndroid: { request: jest.fn(), PERMISSIONS: {}, RESULTS: { GRANTED: 'granted' } } }));
 jest.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: jest.fn(), deactivateKeepAwake: jest.fn() }));

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-import { switchConnection } from '../src/car/switchConnection';
+import { moveConnection, switchConnection } from '../src/car/switchConnection';
 import { CarLink } from '../modules/car-link';
 import { DeviceKey } from '../modules/device-key';
 import { loadCars, saveCar, type CarRecord } from '../src/store/cars';
-import { releaseCarNetwork, sessions } from '../src/car/transport';
+import { giveJoinToCable, onCarNetwork, onJoinWaiting, releaseCarNetwork, sessions } from '../src/car/transport';
 
 const storage = new Map<string, string>();
 const cancel = { cancelled: false };
@@ -73,4 +73,61 @@ it('a cancelled connection check never changes the saved preference', async () =
   cancel.cancelled = true;
   await expect(switchConnection(car, 'usb')).rejects.toThrow();
   expect((await loadCars()).cars[0]).toMatchObject({ connection: 'wifi' });
+});
+
+/** A join that waits until the app lets the network go (CarLink.release), as Android's does. */
+function waitingJoin(): void {
+  let fail: ((error: Error) => void) | undefined;
+  jest.mocked(CarLink.join).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+  jest.mocked(CarLink.release).mockImplementation(() => fail?.(new Error('cancelled')));
+}
+/** Runs the fake clock (the rejoin pause) until `done` holds. */
+async function until(done: () => boolean): Promise<void> {
+  for (let i = 0; i < 30 && !done(); i++) await jest.advanceTimersByTimeAsync(500);
+  expect(done()).toBe(true);
+}
+async function settled<T>(promise: Promise<T>): Promise<T> {
+  let done = false;
+  promise.then(() => { done = true; }, () => { done = true; });
+  await until(() => done);
+  return promise;
+}
+async function joinStarted(): Promise<void> {
+  let started = false;
+  const stop = onJoinWaiting(() => { started = true; });
+  try { await until(() => started); } finally { stop(); }
+}
+it("a Wi-Fi join gives way to the car's cable, and the waiting action goes on there", async () => {
+  waitingJoin();
+  const run = jest.fn(async (reached: CarRecord) => reached.connection);
+  const action = onCarNetwork(car, run);
+  await joinStarted();
+  const moved = giveJoinToCable(car.id, () => moveConnection(car, 'usb', { inPlace: true }));
+  expect(moved).toBeDefined();
+  await expect(settled(action)).resolves.toBe('usb');
+  await expect(moved).resolves.toMatchObject({ connection: 'usb', alternate: { connection: 'wifi' } });
+  expect(CarLink.openUsb).toHaveBeenCalledWith(null);
+  expect(CarLink.join).toHaveBeenCalledTimes(1);
+  expect((await loadCars()).cars[0]).toMatchObject({ connection: 'usb' });
+  // A later action, read before the move, goes by cable too.
+  await expect(onCarNetwork(car, run)).resolves.toBe('usb');
+  expect(CarLink.join).toHaveBeenCalledTimes(1);
+});
+it("joins its Wi-Fi again when the cable is not this car's", async () => {
+  waitingJoin();
+  const action = onCarNetwork(car, async reached => reached.connection);
+  await joinStarted();
+  expect(giveJoinToCable(car.id, async () => undefined)).toBeDefined();
+  await expect(settled(action)).resolves.toBe('wifi');
+  expect(CarLink.join).toHaveBeenCalledTimes(2);
+  expect((await loadCars()).cars[0]).toMatchObject({ connection: 'wifi' });
+});
+it('never takes a join over that a switch of connection or another car asked for', async () => {
+  waitingJoin();
+  const action = onCarNetwork(car, async reached => reached.connection, undefined, true);
+  await until(() => jest.mocked(CarLink.join).mock.calls.length > 0);
+  expect(giveJoinToCable(car.id, async () => undefined)).toBeUndefined();
+  expect(giveJoinToCable('another', async () => undefined)).toBeUndefined();
+  CarLink.release();
+  await expect(action).rejects.toThrow('cancelled');
 });

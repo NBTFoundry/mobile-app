@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 import { cableMethod, followCable, probeCable } from '../src/car/cableFollow';
 import { serialized, whenIdle } from '../src/car/queue';
-import { switchConnection } from '../src/car/switchConnection';
+import { moveConnection, switchConnection } from '../src/car/switchConnection';
+import { giveJoinToCable } from '../src/car/transport';
 import { Platform } from 'react-native';
 import { CarLink } from '../modules/car-link';
 import type { CarRecord } from '../src/store/cars';
@@ -10,7 +11,8 @@ jest.mock('expo-secure-store', () => ({}));
 jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn() }, Platform: { OS: 'android' } }));
 jest.mock('../modules/car-link', () => ({ CarLink: {} }));
 jest.mock('../src/car/nativeLink', () => ({ linkCode: (e: unknown) => (e instanceof Error ? e.message : 'io') }));
-jest.mock('../src/car/switchConnection', () => ({ switchConnection: jest.fn() }));
+jest.mock('../src/car/switchConnection', () => ({ switchConnection: jest.fn(), moveConnection: jest.fn() }));
+jest.mock('../src/car/transport', () => ({ giveJoinToCable: jest.fn(), onJoinWaiting: jest.fn() }));
 jest.mock('../src/store/cars', () => ({
   ...jest.requireActual('../src/store/cars'), rememberConnection: jest.fn() }));
 
@@ -87,6 +89,27 @@ describe('Following the cable', () => {
     await expect(followCable(plugged, true, reload)).resolves.toBe(true);
     expect(switched).toHaveBeenCalledWith(plugged, 'usb', undefined, undefined, false);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the cable at once from an action waiting for the car's Wi-Fi", async () => {
+    const give = giveJoinToCable as jest.Mock;
+    const moved = car(usb);
+    give.mockImplementationOnce((_id: string, move: () => Promise<unknown>) => move());
+    (moveConnection as jest.Mock).mockResolvedValue(moved);
+    const reload = jest.fn().mockResolvedValue(undefined);
+    let finish!: () => void;
+    const action = serialized(() => new Promise<void>(resolve => { finish = resolve; }));
+    const plugged = car({ ...wifi, id: 'joining' });
+    await expect(followCable(plugged, true, reload)).resolves.toBe(true);
+    expect(give).toHaveBeenCalledWith('joining', expect.any(Function));
+    expect(moveConnection).toHaveBeenCalledWith(plugged, 'usb', { inPlace: true });
+    expect(reload).toHaveBeenCalledTimes(1);
+    // Tried once for this plugging in: no switch again once the queue is empty.
+    await expect(followCable(plugged, true, reload)).resolves.toBe(true);
+    expect(give).toHaveBeenCalledTimes(1);
+    finish();
+    await action;
+    expect(switchConnection).not.toHaveBeenCalledWith(plugged, 'usb', undefined, undefined, false);
   });
 
   it('tells who waits once the queue is empty', async () => {

@@ -46,7 +46,7 @@ export function openCompanion(car: CarRecord, app: string): Promise<CompanionRes
   listeners.delete(car.id);
   return act<CompanionResult>(car.name, t('companion.title'), t('common.connecting'), async id => {
     try {
-      return await onCarNetwork(car, async () => {
+      return await onCarNetwork(car, async car => {
         const result = await read(car, app);
         const detail = 'page' in result ? t(result.page.on ? 'companion.shown' : 'companion.notRunning')
           : t('companion.unsupported');
@@ -61,23 +61,23 @@ export function openCompanion(car: CarRecord, app: string): Promise<CompanionRes
 
 /** Reads the page again (no activity entry). */
 export function refreshCompanion(car: CarRecord, app: string): Promise<CompanionResult> {
-  return serialized(() => onCarNetwork(car, () => read(car, app)))
+  return serialized(() => onCarNetwork(car, car => read(car, app)))
     .catch(error => ({ problem: describeError(error) }));
 }
 
 /** NBT Manager's own page, read as a poll; null from a manager without it. Throws what the
  * link or the car answered. */
 export function readManager(car: CarRecord): Promise<CompanionPage | null> {
-  return serialized(() => onCarNetwork(car, () => onListener(car, readManagerPage)));
+  return serialized(() => onCarNetwork(car, car => onListener(car, readManagerPage)));
 }
 
 /** Sends a tap and throws what the car answered (tapCompanion describes it instead). */
 export function sendTap(car: CarRecord, app: string, id: string, value: string): Promise<void> {
-  return serialized(() => onCarNetwork(car, () => onListener(car, session => sendCompanionEvent(session, app, id, value))));
+  return serialized(() => onCarNetwork(car, car => onListener(car, session => sendCompanionEvent(session, app, id, value))));
 }
 
 /** Sends a tap; its problem, or undefined once the car has it. */
 export function tapCompanion(car: CarRecord, app: string, id: string, value: string): Promise<string | undefined> {
-  return serialized(() => onCarNetwork(car, () => onListener(car, session => sendCompanionEvent(session, app, id, value))))
+  return serialized(() => onCarNetwork(car, car => onListener(car, session => sendCompanionEvent(session, app, id, value))))
     .then(() => undefined, error => describeError(error));
 }

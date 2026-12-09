@@ -185,5 +185,8 @@ when the car's NBT Manager accessory is plugged in (at start, on the attach inte
 back in the foreground), the car switches to USB as above, the attached Manager
 verified with the car's key; when it is unplugged, a car with a saved Wi-Fi goes
 back to it, joined at the next action. A failed switch is not tried again until
-the cable comes or goes. Needs the native `usbAttached` (the store builds after 1031 and
+the cable comes or goes. It waits while an action runs or waits, except for an action
+still joining the car's Wi-Fi: that join stops at once, the car moves to the cable and
+the action goes on there (`giveJoinToCable`). Every action takes the car's saved
+connection when it starts, so queued ones follow a move. Needs the native `usbAttached` (the store builds after 1031 and
 later); iOS keeps the chosen connection.
