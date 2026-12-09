@@ -92,8 +92,10 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
     release()
   }
   private fun release() {
-    session = false
-    replies.clear(); replies.offer(Frame(RESET, requestId))
+    synchronized(replies) {
+      session = false
+      replies.clear(); replies.offer(Frame(RESET, requestId))
+    }
     synchronized(flow) { lost = true; flow.notifyAll() }
   }
 
@@ -114,12 +116,14 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
       stalled = null
       beats()
     }
-    session = false; refused = false
-    syncing = true
-    window = 1
-    counter = OFFER // this session's first request asks for the window
+    synchronized(replies) {
+      session = false; refused = false
+      syncing = true
+      window = 1
+      counter = OFFER // this session's first request asks for the window
+      replies.clear()
+    }
     synchronized(flow) { unacked = 0; lost = false }
-    replies.clear()
     write(HELLO, 0)
     // No answer: the cable reaches a car whose App Manager is not open.
     val frame = replies.poll(helloSeconds, TimeUnit.SECONDS) ?: throw LinkException("usb-cable")
@@ -127,17 +131,23 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
     if (frame.kind != HELLO || frame.id != 0) throw LinkException("bad-reply")
     val target = frame.data.toString(Charsets.US_ASCII)
     if (!TARGET.matches(target)) throw LinkException("bad-reply")
-    session = true
+    synchronized(replies) {
+      if (closed) throw LinkException("usb-lost")
+      session = true
+    }
     return target
   }
 
   fun open(): InputStream {
-    if (!ready() || counter == Int.MAX_VALUE || replies.isNotEmpty()) throw LinkException("usb-lost")
-    requestId = ++counter
-    earlyReply = false
-    refused = false
-    synchronized(flow) { unacked = 0 }
-    write(OPEN, requestId)
+    val id = synchronized(replies) {
+      if (!ready() || counter == Int.MAX_VALUE || replies.isNotEmpty()) throw LinkException("usb-lost")
+      requestId = ++counter
+      earlyReply = false
+      refused = false
+      synchronized(flow) { unacked = 0 }
+      requestId
+    }
+    write(OPEN, id)
     return object : InputStream() {
       var pending = byteArrayOf()
       var offset = 0
@@ -221,33 +231,35 @@ class UsbWire(private val raw: InputStream, private val out: OutputStream,
           val id = ByteBuffer.wrap(pending, used + 8, 4).int
           val kind = pending[used + 4].toInt()
           if ((kind == HELLO) != (id == 0)) throw LinkException("bad-reply")
-          if (syncing || kind == HELLO) {
-            // Until the car answers a handshake, frames are an older session's; an answer
-            // nobody waits for is one that came late.
-            if (syncing && kind == HELLO) {
-              syncing = false
+          synchronized(replies) {
+            if (syncing || kind == HELLO) {
+              // Until the car answers a handshake, frames are an older session's; an answer
+              // nobody waits for is one that came late.
+              if (syncing && kind == HELLO) {
+                syncing = false
+                if (!replies.offer(Frame(kind, id, pending.copyOfRange(used + HEADER, used + size)))) throw LinkException("bad-reply")
+              }
+            } else if (kind == HEARTBEAT) {
+              // The car's answer to the window asked for; it never sends more than it was asked.
+              if (id !in 2..WINDOW || window != 1) throw LinkException("bad-reply")
+              window = id
+            } else if (kind == ACK && id in (OFFER + 1) until requestId) {
+              // An upload the car refused early: its last frames are answered after the reply.
+            } else if (id != requestId) {
+              throw LinkException("bad-reply")
+            } else if (kind == RESET) {
+              refused = true
+              replies.clear(); replies.offer(Frame(kind, id))
+              synchronized(flow) { lost = true; flow.notifyAll() }
+            } else if (kind == ACK) {
+              synchronized(flow) {
+                if (unacked == 0) throw LinkException("bad-reply")
+                --unacked; flow.notifyAll()
+              }
+            } else {
+              if (kind == DATA) earlyReply = true
               if (!replies.offer(Frame(kind, id, pending.copyOfRange(used + HEADER, used + size)))) throw LinkException("bad-reply")
             }
-          } else if (kind == HEARTBEAT) {
-            // The car's answer to the window asked for; it never sends more than it was asked.
-            if (id !in 2..WINDOW || window != 1) throw LinkException("bad-reply")
-            window = id
-          } else if (kind == ACK && id in (OFFER + 1) until requestId) {
-            // An upload the car refused early: its last frames are answered after the reply.
-          } else if (id != requestId) {
-            throw LinkException("bad-reply")
-          } else if (kind == RESET) {
-            refused = true
-            replies.clear(); replies.offer(Frame(kind, id))
-            synchronized(flow) { lost = true; flow.notifyAll() }
-          } else if (kind == ACK) {
-            synchronized(flow) {
-              if (unacked == 0) throw LinkException("bad-reply")
-              --unacked; flow.notifyAll()
-            }
-          } else {
-            if (kind == DATA) earlyReply = true
-            if (!replies.offer(Frame(kind, id, pending.copyOfRange(used + HEADER, used + size)))) throw LinkException("bad-reply")
           }
           used += size
         }

@@ -215,4 +215,21 @@ class UsbWireTest {
       catch (e: LinkException) { assertEquals("usb-cable", e.message) }
     } finally { wire.close(); feed.close() }
   }
+  @Test fun repeatedResetAndHelloDiscardsInFlightReplies() {
+    val cycles = 50
+    val car = Car {
+      repeat(cycles) {
+        assertEquals(UsbWire.HELLO, receive().kind); send(UsbWire.HELLO, 0, target)
+        val open = receive(); assertEquals(UsbWire.OPEN, open.kind)
+        assertEquals(UsbWire.END, receive().kind)
+        send(UsbWire.END, open.id)
+      }
+    }
+    repeat(cycles) {
+      assertEquals(car.target, car.wire.hello())
+      car.wire.open(); car.wire.end()
+      car.wire.reset()
+    }
+    car.finish()
+  }
 }
