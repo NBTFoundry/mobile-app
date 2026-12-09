@@ -56,13 +56,14 @@ tag matching `package.json` and `app.config.ts` version (`release-version` skill
 `release/notes/X.Y.Z.md` committed (`release-notes` skill). Use `yarn store-release` to
 automate release prep and checks:
 
-- `yarn store-release bump <X.Y.Z>`: verifies `X*1000000+Y*1000+Z > store-builds/builds.json`,
-  updates `package.json` and `app.config.ts`, prints commits since the last store build, and
-  scaffolds `release/notes/X.Y.Z.md` if missing.
+- `yarn store-release bump [patch|minor|major|X.Y.Z]`: defaults to `patch`, verifies
+  `X*1000000+Y*1000+Z > store-builds/builds.json`, updates `package.json` and `app.config.ts`,
+  prints commits since the last store build, and scaffolds `release/notes/X.Y.Z.md` if missing.
 - `yarn store-release preflight [X.Y.Z]`: verifies version lockstep, completed release notes,
   `android-play-upload-cert.sha256` (+ `.license`), clean tree, monotonic sequence, unused tag,
-  GitHub `release` secrets (warns if optional `catalog` secrets are unset), and full checks/tests
-  before printing `git tag -s vX.Y.Z` / `git push origin vX.Y.Z`.
+  GitHub `release` secrets (warns if optional `catalog` secrets are unset), and full checks/tests.
+- `yarn store-release tag [X.Y.Z] [--push]`: runs `preflight` first, creates signed tag
+  `vX.Y.Z` on pass, and pushes to `origin` when `--push` is set.
 - `yarn store-release dry-run [--platform android|ios|both]`: dispatches `release.yml`,
   watches completion, checks job outcomes, and verifies downloaded unsigned artifacts in a
   temporary directory. Manual `workflow_dispatch` defaults to `platform=android` so test runs

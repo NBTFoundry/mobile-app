@@ -272,11 +272,9 @@ dry-run releases (`workflow_dispatch` defaults to `platform=android` and accepts
 `ios`, or `both` for unsigned dry-run builds without signing or store submission):
 
 ```sh
-yarn store-release bump 0.9.1          # update package.json + app.config.ts, scaffold release/notes/0.9.1.md
-# edit release/notes/0.9.1.md and commit
-yarn store-release preflight 0.9.1     # checks lockstep, notes, cert, clean tree, ledger, secrets, tests
-git tag -s v0.9.1 -m "NBT Manager 0.9.1"
-git push origin v0.9.1
+yarn store-release bump                # patch (default), minor, major, or X.Y.Z + release/notes skeleton
+# edit release/notes/X.Y.Z.md, commit, and land to main
+yarn store-release tag --push          # runs preflight checks, creates signed vX.Y.Z tag, pushes origin
 yarn store-release dry-run --platform ios   # optional unsigned CI dry run
 ```
 

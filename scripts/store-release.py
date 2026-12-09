@@ -123,9 +123,30 @@ def _compute_runtimes(root, run=_run):
     return json.loads(res.stdout)
 
 
+def resolve_bump_version(spec, current_version):
+    token = (spec or "patch").strip()
+    if token in ("patch", "minor", "major"):
+        cur_ver, _ = parse_version(current_version)
+        maj, min_, pat = (int(p) for p in cur_ver.split("."))
+        if token == "patch":
+            pat += 1
+        elif token == "minor":
+            min_ += 1
+            pat = 0
+        else:
+            maj += 1
+            min_ = 0
+            pat = 0
+        return parse_version(f"{maj}.{min_}.{pat}")
+    return parse_version(token)
+
+
 def cmd_bump(args, *, root=None, run=_run, ledger_loader=load_ledger, runtime_fn=None):
     root = Path(root) if root else _default_root()
-    version, sequence = parse_version(args.version)
+    pkg_path = root / "package.json"
+    pkg_text = pkg_path.read_text(encoding="utf-8")
+    current_version = json.loads(pkg_text).get("version") or ""
+    version, sequence = resolve_bump_version(args.version, current_version)
 
     ledger = {"schema": 1, "builds": []}
     if not args.no_ledger_check:
@@ -137,8 +158,6 @@ def cmd_bump(args, *, root=None, run=_run, ledger_loader=load_ledger, runtime_fn
                 f"sequence {sequence} for {version} is not above ledger max builds (android={max_a}, ios={max_i})"
             )
 
-    pkg_path = root / "package.json"
-    pkg_text = pkg_path.read_text(encoding="utf-8")
     new_pkg_text, pkg_count = re.subn(r'("version"\s*:\s*)"[^"]*"', rf'\g<1>"{version}"', pkg_text, count=1)
     if pkg_count != 1:
         raise ValueError(f"could not update unique \"version\" field in {pkg_path}")
@@ -192,8 +211,8 @@ def cmd_bump(args, *, root=None, run=_run, ledger_loader=load_ledger, runtime_fn
         print(commits_text)
     print("\nNext steps:")
     print(f"  1. Edit {notes_path} (remove all TODO lines)")
-    print(f"  2. Commit changes cleanly on branch")
-    print(f"  3. Run: python3 -I scripts/store-release.py preflight {version}")
+    print("  2. Commit changes and land to main")
+    print("  3. Run: yarn store-release tag --push")
     return 0
 
 
@@ -248,7 +267,7 @@ def cmd_preflight(args, *, root=None, run=_run, ledger_loader=load_ledger):
         else:
             record("Play upload cert", "PASS", f"{fp[:12]}...{fp[-8:]} (+ .license)")
 
-    if not args.allow_dirty:
+    if not getattr(args, "allow_dirty", False):
         st = run(["git", "status", "--porcelain"], cwd=root, check=False)
         if st.returncode != 0:
             record("Working tree", "FAIL", st.stderr.strip() or "git status failed")
@@ -516,12 +535,37 @@ def cmd_dry_run(args, *, root=None, run=_run):
     return 0
 
 
+def cmd_tag(args, *, root=None, run=_run, ledger_loader=load_ledger):
+    root = Path(root) if root else _default_root()
+    rc = cmd_preflight(args, root=root, run=run, ledger_loader=ledger_loader)
+    if rc != 0:
+        return rc
+    pkg = json.loads((root / "package.json").read_text(encoding="utf-8"))
+    version, _ = parse_version(args.version or pkg.get("version") or "")
+    tag = f"v{version}"
+
+    def _exec_interactive(cmd):
+        if run is _run:
+            subprocess.run(cmd, cwd=str(root), check=True)
+        else:
+            run(cmd, cwd=root, check=True)
+
+    _exec_interactive(["git", "tag", "-s", tag, "-m", f"NBT Manager {version}"])
+    print(f"Created signed tag {tag}")
+    if args.push:
+        _exec_interactive(["git", "push", "origin", tag])
+        print(f"Pushed tag {tag} to origin")
+    else:
+        print(f"Next: git push origin {tag}")
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_bump = sub.add_parser("bump", help="Bump version, print recent commits, and scaffold release notes")
-    p_bump.add_argument("version")
+    p_bump = sub.add_parser("bump", help="Bump version (patch|minor|major|X.Y.Z), print recent commits, and scaffold release notes")
+    p_bump.add_argument("version", nargs="?", default="patch")
     p_bump.add_argument("--no-ledger-check", action="store_true")
     p_bump.add_argument("--ledger-url", default=DEFAULT_BUILDS_URL)
     p_bump.add_argument("--ledger-file")
@@ -534,6 +578,15 @@ def build_parser():
     p_pre.add_argument("--ledger-url", default=DEFAULT_BUILDS_URL)
     p_pre.add_argument("--ledger-file")
     p_pre.add_argument("--repo", default=DEFAULT_REPO)
+
+    p_tag = sub.add_parser("tag", help="Run preflight checks, create signed tag vX.Y.Z, and optionally push")
+    p_tag.add_argument("version", nargs="?")
+    p_tag.add_argument("--push", action="store_true")
+    p_tag.add_argument("--offline", action="store_true")
+    p_tag.add_argument("--skip-checks", action="store_true")
+    p_tag.add_argument("--ledger-url", default=DEFAULT_BUILDS_URL)
+    p_tag.add_argument("--ledger-file")
+    p_tag.add_argument("--repo", default=DEFAULT_REPO)
 
     p_dry = sub.add_parser("dry-run", help="Trigger, watch, and verify an unsigned GitHub Actions dry run")
     p_dry.add_argument("--platform", choices=("android", "ios", "both"), default="android")
@@ -552,6 +605,8 @@ def main(argv=None):
             return cmd_bump(args)
         if args.cmd == "preflight":
             return cmd_preflight(args)
+        if args.cmd == "tag":
+            return cmd_tag(args)
         if args.cmd == "dry-run":
             return cmd_dry_run(args)
     except (ValueError, RuntimeError, FileNotFoundError, json.JSONDecodeError, urllib.error.URLError, subprocess.CalledProcessError) as err:

@@ -592,6 +592,81 @@ class StoreReleaseTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("Verified uploaded dry-run artifacts for platform=both", out_a.getvalue())
 
+    def test_bump_auto_and_tag_commands(self):
+        repo, ledger = self._init_git_repo()
+        fake_rt = lambda _root: {"android": "0.9.1-111111111111", "ios": "0.9.1-222222222222"}
+
+        # Default bump increments patch: 0.9.0 -> 0.9.1.
+        with redirect_stdout(io.StringIO()):
+            store_release.cmd_bump(
+                store_release.build_parser().parse_args(["bump", "--ledger-file", str(ledger)]),
+                root=repo, runtime_fn=fake_rt,
+            )
+        self.assertEqual(json.loads((repo / "package.json").read_text(encoding="utf-8"))["version"], "0.9.1")
+
+        # Minor and major increments.
+        with redirect_stdout(io.StringIO()):
+            store_release.cmd_bump(
+                store_release.build_parser().parse_args(["bump", "minor", "--ledger-file", str(ledger)]),
+                root=repo, runtime_fn=fake_rt,
+            )
+        self.assertEqual(json.loads((repo / "package.json").read_text(encoding="utf-8"))["version"], "0.10.0")
+        with redirect_stdout(io.StringIO()):
+            store_release.cmd_bump(
+                store_release.build_parser().parse_args(["bump", "major", "--ledger-file", str(ledger)]),
+                root=repo, runtime_fn=fake_rt,
+            )
+        self.assertEqual(json.loads((repo / "package.json").read_text(encoding="utf-8"))["version"], "1.0.0")
+
+        # Prepare clean 1.0.0 except TODO remains -> tag refuses.
+        (repo / "android-play-upload-cert.sha256").write_text("a" * 64 + "\n", encoding="utf-8")
+        (repo / "android-play-upload-cert.sha256.license").write_text("SPDX-License-Identifier: MPL-2.0\n", encoding="utf-8")
+        notes = repo / "release" / "notes" / "1.0.0.md"
+        notes.write_text("<!-- SPDX-License-Identifier: MPL-2.0 -->\n### New\n\n- TODO: finish\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "Draft 1.0.0"], cwd=repo, check=True)
+
+        calls = []
+
+        def wrap_run(cmd, *, cwd=None, check=True):
+            calls.append(list(cmd))
+            if cmd[:2] == ["git", "tag"] or cmd[:2] == ["git", "push"]:
+                return subprocess.CompletedProcess(cmd, 0, "", "")
+            return store_release._run(cmd, cwd=cwd, check=check)
+
+        with redirect_stdout(io.StringIO()):
+            rc_blocked = store_release.cmd_tag(
+                store_release.build_parser().parse_args(["tag", "--offline", "--skip-checks", "--ledger-file", str(ledger)]),
+                root=repo, run=wrap_run,
+            )
+        self.assertEqual(rc_blocked, 1)
+        self.assertFalse(any(c[:2] == ["git", "tag"] for c in calls))
+
+        # Fix notes, commit cleanly -> tag creates signed tag without pushing unless --push.
+        notes.write_text("<!-- SPDX-License-Identifier: MPL-2.0 -->\n### New\n\n- Production ready.\n", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "Finalize 1.0.0"], cwd=repo, check=True)
+        calls.clear()
+        with redirect_stdout(io.StringIO()):
+            rc_tag = store_release.cmd_tag(
+                store_release.build_parser().parse_args(["tag", "--offline", "--skip-checks", "--ledger-file", str(ledger)]),
+                root=repo, run=wrap_run,
+            )
+        self.assertEqual(rc_tag, 0)
+        self.assertIn(["git", "tag", "-s", "v1.0.0", "-m", "NBT Manager 1.0.0"], calls)
+        self.assertFalse(any(c[:2] == ["git", "push"] for c in calls))
+
+        # With --push -> pushes tag too.
+        calls.clear()
+        with redirect_stdout(io.StringIO()):
+            rc_push = store_release.cmd_tag(
+                store_release.build_parser().parse_args(["tag", "--push", "--offline", "--skip-checks", "--ledger-file", str(ledger)]),
+                root=repo, run=wrap_run,
+            )
+        self.assertEqual(rc_push, 0)
+        self.assertIn(["git", "tag", "-s", "v1.0.0", "-m", "NBT Manager 1.0.0"], calls)
+        self.assertIn(["git", "push", "origin", "v1.0.0"], calls)
+
 
 if __name__ == "__main__":
     unittest.main()
