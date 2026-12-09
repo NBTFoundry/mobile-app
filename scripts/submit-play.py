@@ -165,7 +165,7 @@ def submit_aab(
         if mapping_path and Path(mapping_path).is_file() and Path(mapping_path).stat().st_size > 0:
             mapping_bytes = Path(mapping_path).read_bytes()
             call(
-                f"{UPLOAD_BASE}/{package}/edits/{edit_id}/apks/{version_code}/deobfuscationfiles/proguard?uploadType=media",
+                f"{UPLOAD_BASE}/{package}/edits/{edit_id}/apks/{version_code}/deobfuscationFiles/proguard?uploadType=media",
                 mapping_bytes,
                 {**auth, "Content-Type": "application/octet-stream"},
                 "POST",
@@ -223,7 +223,10 @@ def main(argv=None):
             expected_version_code=args.expected_version_code,
         )
     except Exception as err:
-        detail = f" (HTTP {err.code})" if isinstance(err, urllib.error.HTTPError) else ""
+        detail = ""
+        if isinstance(err, urllib.error.HTTPError):
+            where = urllib.parse.urlsplit(err.geturl() or "").path
+            detail = f" (HTTP {err.code} at {where})"
         print(f"submit-play: failed{detail}: {err}", file=sys.stderr)
         return 1
     print(f"Submitted {args.package} versionCode {code} to Play track {args.track} ({args.status})")

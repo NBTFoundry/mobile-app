@@ -192,7 +192,7 @@ class SubmitPlayTests(unittest.TestCase):
                     self.send_response(200)
                     self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/upload-session/1")
                     self.end_headers()
-                elif "deobfuscationfiles/proguard" in self.path:
+                elif "deobfuscationFiles/proguard" in self.path:
                     state["mapping"] = body
                     self._json(200, {"deobfuscationFile": {"symbolType": "proguard"}})
                 elif self.path.endswith(":commit"):
