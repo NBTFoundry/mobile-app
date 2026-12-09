@@ -2,12 +2,13 @@
 # Builds and publishes Android (Google Play .aab) and iOS (TestFlight .ipa) store releases
 # from a vMAJOR.MINOR.PATCH tag. Manual workflow_dispatch runs unsigned dry-run builds only.
 # Mirrors NBTFoundry/manager/.github/workflows/release.yml:
-#   meta          checks version/notes/tests and validates monotonic build number
-#   build-android unsigned AAB + Rust installer core, no secrets
-#   build-ios     unsigned XCArchive + Rust installer XCFramework, no secrets
-#   sign-submit-* environment "release" (v* tags only, maintainer approval): signs & submits
-#   publish       creates GitHub release vX.Y.Z and updates store-builds/builds.json ledger
-#   catalog       environment "catalog": triggers NBTFoundry.github.io rebuild
+#   meta                 checks version/notes/tests and validates monotonic build number
+#   build-android        unsigned AAB + Rust installer core, no secrets
+#   build-ios            unsigned XCArchive + Rust installer XCFramework (workflow_dispatch dry runs only)
+#   sign-submit-android  environment "release" (v* tags only, maintainer approval): signs & submits Android
+#   sign-submit-ios      environment "release" (v* tags only, maintainer approval): archives, cloud-signs & submits iOS on 1 macOS runner
+#   publish              creates GitHub release vX.Y.Z and updates store-builds/builds.json ledger
+#   catalog              environment "catalog": triggers NBTFoundry.github.io rebuild
 name: Release
 
 on:
@@ -227,7 +228,7 @@ jobs:
           retention-days: 30
 
   build-ios:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'ios' || inputs.platform == 'both'
+    if: github.event_name == 'workflow_dispatch' && (inputs.platform == 'ios' || inputs.platform == 'both')
     needs: meta
     runs-on: macos-26
     timeout-minutes: 60
@@ -238,89 +239,16 @@ jobs:
         with:
           path: app
           persist-credentials: false
-      - name: Read installer pins (eas/pins.env)
-        run: grep -E '^[A-Z_]+=' app/eas/pins.env >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./app/.github/actions/build-ios-archive
         with:
-          repository: NBTFoundry/installer
-          ref: ${{ env.INSTALLER_REF }}
-          path: installer
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry
-            app/build/installer-core-ios
-          key: installer-core-ios-release-${{ env.INSTALLER_REF }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('app/eas/manager-public.pem') }}
-      - name: Install Rust for iOS device
-        run: |
-          if ! command -v rustup >/dev/null; then
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-              | sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" >/dev/null
-          fi
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          export PATH="$HOME/.cargo/bin:$PATH"
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-apple-ios
-          rustup default "$RUST_TOOLCHAIN"
-      - name: Install dependencies
+          version: ${{ needs.meta.outputs.version }}
+          sequence: ${{ needs.meta.outputs.sequence }}
+          ios-runtime: ${{ needs.meta.outputs.ios_runtime }}
+      - name: Package unsigned archive
         working-directory: app
         run: |
-          corepack enable
-          yarn install --immutable
-      - name: Build installer core for iOS device
-        working-directory: app
-        env:
-          NBT_INSTALLER_SOURCE: ${{ github.workspace }}/installer
-          NBT_MANAGER_PUBLIC_KEY: ${{ github.workspace }}/app/eas/manager-public.pem
-        run: env -u NBT_MANAGER_RELEASE bash scripts/build-installer-core-ios.sh --release --device-only
-      - name: Run iOS module tests
-        working-directory: app
-        run: |
-          yarn test:ios-usb
-          yarn test:ios-installer
-      - name: Prebuild iOS project
-        working-directory: app
-        env:
-          NBT_IOS_BUILD_NUMBER: ${{ needs.meta.outputs.sequence }}
-          NBT_UPDATES_CHANNEL: production
-          CI: "1"
-        run: yarn expo prebuild --platform ios --clean
-      - name: Verify prebuild iOS plist and entitlements
-        working-directory: app
-        env:
-          EXPECTED_VERSION: ${{ needs.meta.outputs.version }}
-          EXPECTED_CODE: ${{ needs.meta.outputs.sequence }}
-          EXPECTED_RUNTIME: ${{ needs.meta.outputs.ios_runtime }}
-        run: |
-          pb="/usr/libexec/PlistBuddy"
-          expo_plist="ios/NBTManager/Supporting/Expo.plist"
-          info_plist="ios/NBTManager/Info.plist"
-          ent="ios/NBTManager/NBTManager.entitlements"
-          [[ "$("$pb" -c "Print :EXUpdatesRuntimeVersion" "$expo_plist")" == "$EXPECTED_RUNTIME" ]]
-          [[ "$("$pb" -c "Print :EXUpdatesRequestHeaders:expo-channel-name" "$expo_plist")" == "production" ]]
-          [[ "$("$pb" -c "Print :CFBundleShortVersionString" "$info_plist")" == "$EXPECTED_VERSION" ]]
-          [[ "$("$pb" -c "Print :CFBundleVersion" "$info_plist")" == "$EXPECTED_CODE" ]]
-          grep -qF "com.apple.developer.networking.HotspotConfiguration" "$ent"
-          grep -qF "com.apple.developer.networking.multicast" "$ent"
-      - name: Archive unsigned release build
-        working-directory: app
-        run: |
-          mkdir -p build out/unsigned out/sourcemaps
-          export SOURCEMAP_FILE="$PWD/build/main.jsbundle.map"
-          xcodebuild -quiet \
-            -workspace ios/NBTManager.xcworkspace \
-            -scheme NBTManager \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$PWD/build/NBTManager.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO \
-            archive
+          mkdir -p out/unsigned
           tar -C build -czf out/unsigned/NBTManager.xcarchive.tar.gz NBTManager.xcarchive
-          [[ ! -f build/main.jsbundle.map ]] || cp build/main.jsbundle.map out/sourcemaps/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-unsigned
@@ -403,28 +331,24 @@ jobs:
 
   sign-submit-ios:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [meta, build-ios]
+    needs: meta
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 75
     environment: release
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          path: app
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./app/.github/actions/build-ios-archive
         with:
-          node-version: 24
-      - name: Install dependencies (for OTA embedded upload)
-        run: |
-          corepack enable
-          yarn install --immutable
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ios-unsigned
-          path: unsigned
+          version: ${{ needs.meta.outputs.version }}
+          sequence: ${{ needs.meta.outputs.sequence }}
+          ios-runtime: ${{ needs.meta.outputs.ios_runtime }}
       - name: Cloud-sign, verify, and upload to TestFlight
+        working-directory: app
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -436,12 +360,12 @@ jobs:
           EXPECTED_CHANNEL: production
         run: |
           mkdir -p build/export
-          tar -C build -xzf unsigned/NBTManager.xcarchive.tar.gz
           bash scripts/ios-export-upload.sh build/NBTManager.xcarchive build/export
           if [[ -d build/NBTManager.xcarchive/dSYMs ]] && [[ -n "$(ls -A build/NBTManager.xcarchive/dSYMs)" ]]; then
             (cd build/NBTManager.xcarchive && zip -qr "$OLDPWD/build/export/NBTManager-dSYMs.zip" dSYMs)
           fi
       - name: Register embedded OTA bundle
+        working-directory: app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -452,10 +376,16 @@ jobs:
           bash scripts/upload-embedded-ota.sh ios "${ipas[0]}" production
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: ios-sourcemaps
+          path: app/out/sourcemaps
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
           name: ios-signed
           path: |
-            build/export/*.ipa
-            build/export/*.zip
+            app/build/export/*.ipa
+            app/build/export/*.zip
           if-no-files-found: error
           retention-days: 7
 

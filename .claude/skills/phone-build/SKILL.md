@@ -23,9 +23,12 @@ yarn test:contract                                # protocol against the manager
   plugin, permission or installer change, not for JavaScript.
 - No Android SDK at hand, or only the JavaScript changed: `yarn expo export
   --platform android --output-dir <scratchpad>/export` proves the bundle builds.
-- CI (`.github/workflows/ci.yml`) runs the first two lines and the bundle check on every
-  push to `main` or `ios` and every pull request, forks included, plus an unsigned iOS
-  simulator build (macOS runner) when `platforms` names iOS. The contract test stays local.
+- CI (`.github/workflows/ci.yml`) always runs `JavaScript` (`typecheck`, `lint`, `test`,
+  `test:release`, `expo export`) on every push to `main`, `ios`, or
+  `downloadable-installer-core` and every pull request, forks included. `Platforms`
+  (`scripts/ci-platforms.py`) gates `Android` and `iOS` (`macos-26`) so native jobs only run
+  when their native or config inputs change (or on `workflow_dispatch`), and automatically
+  skips both native jobs on version-only release bumps. The contract test stays local.
 - Report phone, car and release-signing checks separately (`AGENTS.md`): Jest
   and the debug APK are not a car test.
 
@@ -59,9 +62,12 @@ automate release prep and checks:
 - `yarn store-release bump [patch|minor|major|X.Y.Z]`: defaults to `patch`, verifies
   `X*1000000+Y*1000+Z > store-builds/builds.json`, updates `package.json` and `app.config.ts`,
   prints commits since the last store build, and scaffolds `release/notes/X.Y.Z.md` if missing.
+  Do not add `[skip ci]` to the commit message (native CI already skips version-only bumps,
+  and `[skip ci]` prevents `push: tags: v*` from triggering `release.yml`).
 - `yarn store-release preflight [X.Y.Z]`: verifies version lockstep, completed release notes,
-  `android-play-upload-cert.sha256` (+ `.license`), clean tree, monotonic sequence, unused tag,
-  GitHub `release` secrets (warns if optional `catalog` secrets are unset), and full checks/tests.
+  `android-play-upload-cert.sha256` (+ `.license`), clean tree, no `[skip ci]` in `HEAD`,
+  monotonic sequence, unused tag, GitHub `release` secrets (warns if optional `catalog` secrets
+  are unset), and full checks/tests.
 - `yarn store-release tag [X.Y.Z] [--push]`: runs `preflight` first, creates signed tag
   `vX.Y.Z` on pass, and pushes to `origin` when `--push` is set.
 - `yarn store-release dry-run [--platform android|ios|both]`: dispatches `release.yml`,
@@ -71,17 +77,18 @@ automate release prep and checks:
 
 - Build numbers are monotonic `X*1000000 + Y*1000 + Z` (`NBT_VERSION_CODE` on Android,
   `NBT_IOS_BUILD_NUMBER` on iOS), verified above `store-builds/builds.json`.
-- `meta` runs JS checks and `yarn test:release`; `build-android` (`ubuntu-24.04`) and
-  `build-ios` (`macos-26`) compile the Rust installer core (`eas/pins.env`,
-  `eas/manager-public.pem`, no manager release), inject `expo-channel-name: production` via
-  `app.config.ts`, and produce unsigned `.aab` / `.xcarchive` artifacts with no secrets.
-- `sign-submit-android` and `sign-submit-ios` wait on the protected `release` environment
-  (tags `v*` only, maintainer approval): Android signs with the Play upload keystore
-  (checked against `android-play-upload-cert.sha256`) and submits `.aab` + `mapping.txt` to
-  Play track `alpha` (`scripts/submit-play.py`); iOS cloud-signs via App Store Connect API
-  Key (`scripts/ios-export-upload.sh`, `-allowProvisioningUpdates`) and uploads `.ipa` to
-  TestFlight; both run `scripts/upload-embedded-ota.sh` (`eas update:embedded:upload`) for
-  SDK 58 bsdiff OTA patches.
+- `meta` runs JS checks and `yarn test:release`; `build-android` (`ubuntu-24.04`) builds the
+  Rust installer core (`eas/pins.env`, `eas/manager-public.pem`, no manager release) and
+  produces the unsigned `.aab` with no secrets. `build-ios` (`macos-26`) only runs on
+  `workflow_dispatch` dry runs and uses `.github/actions/build-ios-archive` to upload an
+  unsigned `.xcarchive`.
+- On `v*` tags after maintainer approval on the protected `release` environment:
+  - `sign-submit-android` signs the `.aab` with the Play upload keystore (checked against
+    `android-play-upload-cert.sha256`), submits `.aab` + `mapping.txt` to Play track `alpha`
+    (`scripts/submit-play.py`), and runs `scripts/upload-embedded-ota.sh`.
+  - `sign-submit-ios` runs `.github/actions/build-ios-archive`, cloud-signs via App Store
+    Connect API Key (`scripts/ios-export-upload.sh`, `-allowProvisioningUpdates`), uploads
+    `.ipa` to TestFlight, and runs `scripts/upload-embedded-ota.sh` on a single `macos-26` runner.
 - `publish` creates GitHub release `vX.Y.Z` (`build-metadata.json` only, no public `.aab`/`.ipa`)
   and appends both entries to `store-builds/builds.json` (`scripts/record-build.py`);
   `catalog` optionally starts `NBTFoundry.github.io`'s rebuild.

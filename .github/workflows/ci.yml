@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
-# The checks of .claude/skills/phone-build on every push and pull request: JavaScript,
-# the Android modules' tests and a debug build, and an iOS simulator build when
-# `platforms` in app.config.ts names iOS. No secrets: pull requests from forks run it too.
+# The checks of .claude/skills/phone-build on every push and pull request: JavaScript
+# always runs; Android module tests + debug build and the iOS simulator build run when
+# their native/config inputs change (or on workflow_dispatch), automatically skipping
+# version-only release bumps. No secrets: pull requests from forks run it too.
 # The contract test (yarn test:contract) needs the manager's host build and stays local.
 name: CI
 
@@ -40,6 +41,8 @@ jobs:
 
   android:
     name: Android
+    needs: platforms
+    if: needs.platforms.outputs.android == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -94,19 +97,31 @@ jobs:
         run: yarn prebuild --no-install
       - name: Module tests and the debug build
         working-directory: app
-        run: ./android/gradlew -p android :car-install:testDebugUnitTest :car-link:testDebugUnitTest :device-key:testDebugUnitTest :car-install:testDebugUnitTest assembleDebug
+        run: ./android/gradlew -p android :car-install:testDebugUnitTest :car-link:testDebugUnitTest :device-key:testDebugUnitTest assembleDebug
 
   platforms:
     name: Platforms
     runs-on: ubuntu-24.04
     outputs:
-      ios: ${{ steps.config.outputs.ios }}
+      android: ${{ steps.detect.outputs.android }}
+      ios: ${{ steps.detect.outputs.ios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: config
-        name: Does app.config.ts build iOS?
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        name: Detect affected native platforms
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
-          if grep -Eq "^\s*platforms:.*'ios'" app.config.ts; then echo ios=true; else echo ios=false; fi >> "$GITHUB_OUTPUT"
+          python3 -I scripts/ci-platforms.py \
+            --event "$EVENT_NAME" \
+            --base "$BASE_SHA" \
+            --head "$HEAD_SHA" \
+            --github-output "$GITHUB_OUTPUT"
 
   ios:
     name: iOS

@@ -267,9 +267,13 @@ keys; uninstalling deletes its keys and requires pairing again.
 
 Store releases run on GitHub Actions (`.github/workflows/release.yml`) from a signed
 `vMAJOR.MINOR.PATCH` tag whose version matches `package.json` and `app.config.ts` and has
-release notes at `release/notes/X.Y.Z.md`. Use `yarn store-release` to prepare, check, and
-dry-run releases (`workflow_dispatch` defaults to `platform=android` and accepts `android`,
-`ios`, or `both` for unsigned dry-run builds without signing or store submission):
+release notes at `release/notes/X.Y.Z.md`. Regular pushes run native Android/iOS CI
+(`.github/workflows/ci.yml` → `scripts/ci-platforms.py`) only when their native or config
+inputs change, and automatically skip native builds on version-only release bumps; do not put
+`[skip ci]` in a release commit message because GitHub Actions ignores `v*` tag pushes on
+commits marked `[skip ci]`. Use `yarn store-release` to prepare, check, and dry-run releases
+(`workflow_dispatch` defaults to `platform=android` and accepts `android`, `ios`, or `both`
+for unsigned dry-run builds without signing or store submission):
 
 ```sh
 yarn store-release bump                # patch (default), minor, major, or X.Y.Z + release/notes skeleton
@@ -279,19 +283,23 @@ yarn store-release dry-run --platform ios   # optional unsigned CI dry run
 ```
 
 Both platforms use the monotonic store build number `X*1000000 + Y*1000 + Z` (`NBT_VERSION_CODE`
-on Android, `NBT_IOS_BUILD_NUMBER` on iOS). Unsigned `build-android` and `build-ios` jobs build
-the Rust installer core from `eas/pins.env` with `eas/manager-public.pem` (and no manager release),
-bake `expo-channel-name: production` via `app.config.ts`, and verify generated manifests/plists.
-After maintainer approval on the protected `release` environment:
+on Android, `NBT_IOS_BUILD_NUMBER` on iOS). Shared build checks compile the Rust installer core
+from `eas/pins.env` with `eas/manager-public.pem` (and no manager release), inject
+`expo-channel-name: production` via `app.config.ts`, and verify generated manifests/plists.
+On `workflow_dispatch` dry runs, unprivileged `build-android` and `build-ios` upload unsigned
+artifacts only. On a signed `v*` tag after maintainer approval on the protected `release`
+environment:
 
-- **Android** signs the `.aab` with the Google Play upload key (verified against
-  `android-play-upload-cert.sha256`), uploads `.aab` + R8 `mapping.txt` to Google Play closed
-  testing (`alpha`, `scripts/submit-play.py`), and registers the embedded bundle with Expo
-  (`scripts/upload-embedded-ota.sh` → `eas update:embedded:upload`) for bsdiff OTA patches.
-- **iOS** exports and cloud-signs the `.ipa` using the App Store Connect API Key
-  (`scripts/ios-export-upload.sh`, automatic cloud signing), verifies `Info.plist`, `Expo.plist`,
-  and the `HotspotConfiguration` + `multicast` entitlements, uploads to TestFlight, and registers
-  the embedded bundle for bsdiff OTA patches.
+- **Android** (`build-android` → `sign-submit-android`) signs the `.aab` with the Google Play
+  upload key (verified against `android-play-upload-cert.sha256`), uploads `.aab` + R8
+  `mapping.txt` to Google Play closed testing (`alpha`, `scripts/submit-play.py`), and registers
+  the embedded bundle with Expo (`scripts/upload-embedded-ota.sh` → `eas update:embedded:upload`)
+  for bsdiff OTA patches.
+- **iOS** (`sign-submit-ios`) runs the archive step (`.github/actions/build-ios-archive`),
+  cloud-signs the `.ipa` using the App Store Connect API Key (`scripts/ios-export-upload.sh`,
+  automatic cloud signing), verifies `Info.plist`, `Expo.plist`, and the `HotspotConfiguration` +
+  `multicast` entitlements, uploads to TestFlight, and registers the embedded bundle for bsdiff
+  OTA patches on a single `macos-26` runner.
 - **Publish** creates GitHub release `vX.Y.Z` (`build-metadata.json` only, never public `.aab`/`.ipa`
   binaries), appends both entries to the rolling `store-builds/builds.json` ledger, and triggers
   `NBTFoundry.github.io`'s catalog rebuild when configured.

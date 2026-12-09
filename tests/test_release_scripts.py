@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-"""Unit tests for the GitHub release scripts (record-build.py, submit-play.py, upload-embedded-ota.sh)."""
+"""Unit tests for the GitHub release and CI helper scripts."""
 
 import base64
 from contextlib import redirect_stdout
@@ -34,6 +34,7 @@ def load_module(name, path):
 record_build = load_module("record_build", ROOT / "scripts" / "record-build.py")
 submit_play = load_module("submit_play", ROOT / "scripts" / "submit-play.py")
 store_release = load_module("store_release", ROOT / "scripts" / "store-release.py")
+ci_platforms = load_module("ci_platforms", ROOT / "scripts" / "ci-platforms.py")
 
 
 class RecordBuildTests(unittest.TestCase):
@@ -511,7 +512,20 @@ class StoreReleaseTests(unittest.TestCase):
         (repo / "android-play-upload-cert.sha256").write_text("a" * 64 + "\n", encoding="utf-8")
         (repo / "android-play-upload-cert.sha256.license").write_text("SPDX-License-Identifier: MPL-2.0\n", encoding="utf-8")
         subprocess.run(["git", "add", "."], cwd=repo, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "Prepare 0.9.1"], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "Prepare 0.9.1 [skip ci]"], cwd=repo, check=True)
+
+        skip_out = io.StringIO()
+        with redirect_stdout(skip_out):
+            rc_skip = store_release.cmd_preflight(
+                store_release.build_parser().parse_args([
+                    "preflight", "0.9.1", "--offline", "--skip-checks", "--ledger-file", str(ledger),
+                ]),
+                root=repo,
+            )
+        self.assertEqual(rc_skip, 1)
+        self.assertIn("[FAIL] No [skip ci] in HEAD", skip_out.getvalue())
+
+        subprocess.run(["git", "commit", "--amend", "-q", "-m", "Prepare 0.9.1"], cwd=repo, check=True)
 
         ok_out = io.StringIO()
         with redirect_stdout(ok_out):
@@ -522,6 +536,7 @@ class StoreReleaseTests(unittest.TestCase):
                 root=repo,
             )
         self.assertEqual(rc_ok, 0, ok_out.getvalue())
+        self.assertIn("[PASS] No [skip ci] in HEAD", ok_out.getvalue())
         self.assertIn("git tag -s v0.9.1", ok_out.getvalue())
 
     def _populate_artifacts(self, dl_dir):
@@ -666,6 +681,182 @@ class StoreReleaseTests(unittest.TestCase):
         self.assertEqual(rc_push, 0)
         self.assertIn(["git", "tag", "-s", "v1.0.0", "-m", "NBT Manager 1.0.0"], calls)
         self.assertIn(["git", "push", "origin", "v1.0.0"], calls)
+
+
+class CiPlatformsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_classify_paths(self):
+        self.assertEqual(
+            ci_platforms.classify_paths([
+                "src/App.tsx",
+                "tests/cableFollow.test.ts",
+                "tests/test_release_scripts.py",
+                "modules/car-link/index.ts",
+                "docs/ios.md",
+                "README.md",
+                "release/notes/0.10.0.md",
+                "android-play-upload-cert.sha256",
+                ".github/workflows/release.yml",
+                "scripts/store-release.py",
+            ]),
+            (False, False),
+        )
+        self.assertEqual(
+            ci_platforms.classify_paths(["modules/car-link/android/src/main/java/UsbWire.kt"]),
+            (True, False),
+        )
+        self.assertEqual(
+            ci_platforms.classify_paths(["scripts/build-installer-core.sh"]),
+            (True, False),
+        )
+        for ios_path in (
+            "modules/car-link/ios/UsbWire.swift",
+            "tests/ios/UsbTests.swift",
+            "scripts/build-installer-core-ios.sh",
+            "scripts/test-ios-usb.sh",
+            "scripts/test-ios-installer.sh",
+        ):
+            self.assertEqual(ci_platforms.classify_paths([ios_path]), (False, True), ios_path)
+            self.assertEqual(
+                ci_platforms.classify_paths([ios_path], ios_configured=False),
+                (False, False),
+                ios_path,
+            )
+
+        for shared_path in (
+            "app.config.ts",
+            "package.json",
+            "yarn.lock",
+            ".yarnrc.yml",
+            ".yarn/releases/yarn-4.1.0.cjs",
+            "eas/pins.env",
+            "plugins/withCarApp.js",
+            "assets/icon.png",
+            ".github/workflows/ci.yml",
+            "scripts/ci-platforms.py",
+            "modules/car-link/expo-module.config.json",
+        ):
+            self.assertEqual(ci_platforms.classify_paths([shared_path]), (True, True), shared_path)
+            self.assertEqual(
+                ci_platforms.classify_paths([shared_path], ios_configured=False),
+                (True, False),
+                shared_path,
+            )
+
+        self.assertEqual(
+            ci_platforms.classify_paths(
+                ["app.config.ts", "package.json", "release/notes/0.10.0.md"],
+                skip_package_json=True,
+                skip_app_config=True,
+            ),
+            (False, False),
+        )
+
+    def test_version_only_detectors(self):
+        pkg_a = json.dumps({"name": "nbt-manager", "version": "0.9.0", "dependencies": {"expo": "58.0.25"}})
+        pkg_b = json.dumps({"name": "nbt-manager", "version": "0.10.0", "dependencies": {"expo": "58.0.25"}})
+        pkg_dep = json.dumps({"name": "nbt-manager", "version": "0.10.0", "dependencies": {"expo": "58.0.26"}})
+        pkg_no_ver = json.dumps({"name": "nbt-manager", "dependencies": {"expo": "58.0.25"}})
+        self.assertTrue(ci_platforms.is_version_only_package_json(pkg_a, pkg_b))
+        self.assertFalse(ci_platforms.is_version_only_package_json(pkg_a, pkg_dep))
+        self.assertFalse(ci_platforms.is_version_only_package_json(pkg_a, pkg_no_ver))
+        self.assertFalse(ci_platforms.is_version_only_package_json(None, pkg_b))
+        self.assertFalse(ci_platforms.is_version_only_package_json("{bad", pkg_b))
+
+        cfg_a = "const cfg = {\n  name: 'NBT Manager',\n  version: '0.9.0',\n  platforms: ['android', 'ios'],\n};\n"
+        cfg_b = "const cfg = {\n  name: 'NBT Manager',\n  version: '0.10.0',\n  platforms: ['android', 'ios'],\n};\n"
+        cfg_plat = "const cfg = {\n  name: 'NBT Manager',\n  version: '0.10.0',\n  platforms: ['android'],\n};\n"
+        self.assertTrue(ci_platforms.is_version_only_app_config(cfg_a, cfg_b))
+        self.assertFalse(ci_platforms.is_version_only_app_config(cfg_a, cfg_plat))
+        self.assertFalse(ci_platforms.is_version_only_app_config(None, cfg_b))
+
+    def test_detect_platforms_git_events(self):
+        repo = self.dir / "repo"
+        repo.mkdir()
+        (repo / "modules" / "car-link" / "android").mkdir(parents=True)
+        (repo / "modules" / "car-link" / "ios").mkdir(parents=True)
+        (repo / "release" / "notes").mkdir(parents=True)
+        (repo / "src").mkdir(parents=True)
+        (repo / "package.json").write_text(
+            json.dumps({"name": "nbt-manager", "version": "0.9.0", "dependencies": {"expo": "58.0.25"}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        (repo / "app.config.ts").write_text(
+            "const cfg = {\n  version: '0.9.0',\n  platforms: ['android', 'ios'],\n};\nexport default cfg;\n",
+            encoding="utf-8",
+        )
+        (repo / "modules" / "car-link" / "android" / "UsbWire.kt").write_text("class UsbWire {}\n", encoding="utf-8")
+        (repo / "modules" / "car-link" / "ios" / "UsbWire.swift").write_text("final class UsbWire {}\n", encoding="utf-8")
+        (repo / "src" / "App.tsx").write_text("export default function App() { return null; }\n", encoding="utf-8")
+
+        def git(*args):
+            return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+        git("init", "-q", "-b", "main")
+        git("config", "user.email", "test@example.com")
+        git("config", "user.name", "Test")
+        git("config", "commit.gpgsign", "false")
+        git("add", ".")
+        git("commit", "-q", "-m", "Baseline")
+        c0 = git("rev-parse", "HEAD")
+
+        # 1. Version-only bump + release notes skips native Android & iOS.
+        (repo / "package.json").write_text(
+            json.dumps({"name": "nbt-manager", "version": "0.10.0", "dependencies": {"expo": "58.0.25"}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        (repo / "app.config.ts").write_text(
+            "const cfg = {\n  version: '0.10.0',\n  platforms: ['android', 'ios'],\n};\nexport default cfg;\n",
+            encoding="utf-8",
+        )
+        (repo / "release" / "notes" / "0.10.0.md").write_text("### New\n\n- USB window.\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-q", "-m", "Prepare 0.10.0")
+        c1 = git("rev-parse", "HEAD")
+        self.assertEqual(ci_platforms.detect_platforms(repo, event="push", base=c0, head=c1)[:2], (False, False))
+
+        # 2. Dependency change triggers both.
+        (repo / "package.json").write_text(
+            json.dumps({"name": "nbt-manager", "version": "0.10.0", "dependencies": {"expo": "58.0.26"}}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        git("add", "package.json")
+        git("commit", "-q", "-m", "Update expo dep")
+        c2 = git("rev-parse", "HEAD")
+        self.assertEqual(ci_platforms.detect_platforms(repo, event="push", base=c1, head=c2)[:2], (True, True))
+
+        # 3. Android Kotlin change triggers Android only.
+        (repo / "modules" / "car-link" / "android" / "UsbWire.kt").write_text("class UsbWire { val v = 1 }\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-q", "-m", "Fix UsbWire")
+        c3 = git("rev-parse", "HEAD")
+        self.assertEqual(ci_platforms.detect_platforms(repo, event="push", base=c2, head=c3)[:2], (True, False))
+
+        # 4. workflow_dispatch and unavailable base SHAs fail open cleanly.
+        self.assertEqual(ci_platforms.detect_platforms(repo, event="workflow_dispatch")[:2], (True, True))
+        self.assertEqual(ci_platforms.detect_platforms(repo, event="push", base="0" * 40, head=c3)[:2], (True, True))
+        self.assertEqual(ci_platforms.detect_platforms(repo, event="push", base="1" * 40, head=c3)[:2], (True, True))
+
+        # 5. pull_request merge commit uses HEAD^1..HEAD.
+        git("checkout", "-q", "-b", "ios-fix", c3)
+        (repo / "modules" / "car-link" / "ios" / "UsbWire.swift").write_text("final class UsbWire { let v = 1 }\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-q", "-m", "Swift tweak")
+        git("checkout", "-q", "main")
+        git("merge", "--no-ff", "-q", "ios-fix", "-m", "PR merge")
+        self.assertEqual(ci_platforms.detect_platforms(repo, event="pull_request", base=c3, head="HEAD")[:2], (False, True))
+
+        gh_out = self.dir / "github_output.txt"
+        with redirect_stdout(io.StringIO()):
+            rc = ci_platforms.main(["--event", "pull_request", "--root", str(repo), "--github-output", str(gh_out)])
+        self.assertEqual(rc, 0)
+        self.assertEqual(gh_out.read_text(encoding="utf-8"), "android=false\nios=true\n")
 
 
 if __name__ == "__main__":

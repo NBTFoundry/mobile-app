@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: MPL-2.0
+# Builds an unsigned iOS release .xcarchive (plus Rust installer XCFramework) from
+# an already checked-out mobile-app tree at ./app, keeping secrets out of the build.
+name: Build unsigned iOS release archive
+description: Build Rust installer core, run Swift unit tests, prebuild, verify plists/entitlements, and archive NBTManager.xcarchive
+
+inputs:
+  version:
+    description: Semantic version string (MAJOR.MINOR.PATCH)
+    required: true
+  sequence:
+    description: Monotonic CFBundleVersion integer string
+    required: true
+  ios-runtime:
+    description: Expected EXUpdatesRuntimeVersion
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: pins
+      name: Read installer pins (eas/pins.env)
+      shell: bash
+      run: |
+        grep -E '^[A-Z_]+=' app/eas/pins.env >> "$GITHUB_ENV"
+        grep -E '^[A-Z_]+=' app/eas/pins.env >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: NBTFoundry/installer
+        ref: ${{ steps.pins.outputs.INSTALLER_REF }}
+        path: installer
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry
+          app/build/installer-core-ios
+        key: installer-core-ios-release-${{ steps.pins.outputs.INSTALLER_REF }}-${{ steps.pins.outputs.RUST_TOOLCHAIN }}-${{ hashFiles('app/eas/manager-public.pem') }}
+    - name: Install Rust for iOS device
+      shell: bash
+      run: |
+        if ! command -v rustup >/dev/null; then
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain "$RUST_TOOLCHAIN" >/dev/null
+        fi
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        export PATH="$HOME/.cargo/bin:$PATH"
+        rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target aarch64-apple-ios
+        rustup default "$RUST_TOOLCHAIN"
+    - name: Install dependencies
+      shell: bash
+      working-directory: app
+      run: |
+        corepack enable
+        yarn install --immutable
+    - name: Build installer core for iOS device
+      shell: bash
+      working-directory: app
+      env:
+        NBT_INSTALLER_SOURCE: ${{ github.workspace }}/installer
+        NBT_MANAGER_PUBLIC_KEY: ${{ github.workspace }}/app/eas/manager-public.pem
+      run: env -u NBT_MANAGER_RELEASE bash scripts/build-installer-core-ios.sh --release --device-only
+    - name: Run iOS module tests
+      shell: bash
+      working-directory: app
+      run: |
+        yarn test:ios-usb
+        yarn test:ios-installer
+    - name: Prebuild iOS project
+      shell: bash
+      working-directory: app
+      env:
+        NBT_IOS_BUILD_NUMBER: ${{ inputs.sequence }}
+        NBT_UPDATES_CHANNEL: production
+        CI: "1"
+      run: yarn expo prebuild --platform ios --clean
+    - name: Verify prebuild iOS plist and entitlements
+      shell: bash
+      working-directory: app
+      env:
+        EXPECTED_VERSION: ${{ inputs.version }}
+        EXPECTED_CODE: ${{ inputs.sequence }}
+        EXPECTED_RUNTIME: ${{ inputs.ios-runtime }}
+      run: |
+        pb="/usr/libexec/PlistBuddy"
+        expo_plist="ios/NBTManager/Supporting/Expo.plist"
+        info_plist="ios/NBTManager/Info.plist"
+        ent="ios/NBTManager/NBTManager.entitlements"
+        [[ "$("$pb" -c "Print :EXUpdatesRuntimeVersion" "$expo_plist")" == "$EXPECTED_RUNTIME" ]]
+        [[ "$("$pb" -c "Print :EXUpdatesRequestHeaders:expo-channel-name" "$expo_plist")" == "production" ]]
+        [[ "$("$pb" -c "Print :CFBundleShortVersionString" "$info_plist")" == "$EXPECTED_VERSION" ]]
+        [[ "$("$pb" -c "Print :CFBundleVersion" "$info_plist")" == "$EXPECTED_CODE" ]]
+        grep -qF "com.apple.developer.networking.HotspotConfiguration" "$ent"
+        grep -qF "com.apple.developer.networking.multicast" "$ent"
+    - name: Archive unsigned release build
+      shell: bash
+      working-directory: app
+      run: |
+        mkdir -p build out/sourcemaps
+        export SOURCEMAP_FILE="$PWD/build/main.jsbundle.map"
+        xcodebuild -quiet \
+          -workspace ios/NBTManager.xcworkspace \
+          -scheme NBTManager \
+          -configuration Release \
+          -sdk iphoneos \
+          -destination 'generic/platform=iOS' \
+          -archivePath "$PWD/build/NBTManager.xcarchive" \
+          CODE_SIGNING_ALLOWED=NO \
+          archive
+        [[ ! -f build/main.jsbundle.map ]] || cp build/main.jsbundle.map out/sourcemaps/

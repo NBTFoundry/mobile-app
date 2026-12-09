@@ -211,7 +211,7 @@ def cmd_bump(args, *, root=None, run=_run, ledger_loader=load_ledger, runtime_fn
         print(commits_text)
     print("\nNext steps:")
     print(f"  1. Edit {notes_path} (remove all TODO lines)")
-    print("  2. Commit changes and land to main")
+    print("  2. Commit changes and land to main (version-only bumps skip native CI automatically)")
     print("  3. Run: yarn store-release tag --push")
     return 0
 
@@ -275,6 +275,14 @@ def cmd_preflight(args, *, root=None, run=_run, ledger_loader=load_ledger):
             record("Working tree", "FAIL", "uncommitted changes present")
         else:
             record("Working tree", "PASS", "clean")
+
+    head_msg = run(["git", "log", "-1", "--format=%B", "HEAD"], cwd=root, check=False)
+    if head_msg.returncode != 0:
+        record("No [skip ci] in HEAD", "FAIL", head_msg.stderr.strip() or "git log failed")
+    elif re.search(r"\[(skip ci|ci skip|no ci|skip actions|actions skip)\]", head_msg.stdout, re.IGNORECASE):
+        record("No [skip ci] in HEAD", "FAIL", "HEAD commit message skips GitHub Actions on tag push; amend without [skip ci]")
+    else:
+        record("No [skip ci] in HEAD", "PASS")
 
     if version and (args.ledger_file or not args.offline):
         try:
