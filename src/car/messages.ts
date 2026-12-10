@@ -10,6 +10,7 @@ import { CarError, LinkError } from '../protocol/session';
 import { CatalogError } from '../store/catalog';
 import { appLabel, LibraryError } from '../store/library';
 import { KeyError } from './nativeLink';
+import { installPlace } from './updateAllProgress';
 
 const LINK: Record<string, Key> = {
   'connection-wrong-car': 'cars.wrongCar',
@@ -127,10 +128,8 @@ export function describeStatus(status: Status): string {
  * then each install, "<app> (<index> of <count>)". */
 export function describeBatch(status: Status): string {
   if (status.state === 'verified') return t('op.updateAllReview');
-  const step = /^([a-z0-9_-]{1,48}) \((\d+) of (\d+)\)$/.exec(status.message);
-  if (status.state === 'installing' && step) {
-    return t('op.updateAllInstalling', { app: appLabel(step[1]!), index: Number(step[2]), count: Number(step[3]) });
-  }
+  const place = installPlace(status);
+  if (place) return t('op.updateAllInstalling', { app: appLabel(place.app), index: place.index, count: place.count });
   return describeStatus(status);
 }
 

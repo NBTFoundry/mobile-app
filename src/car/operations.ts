@@ -16,6 +16,7 @@ import { appLabel, packageFile, type LibraryEntry } from '../store/library';
 import { t, tn } from '../i18n';
 import { readAppIcons } from './appIcons';
 import { detectNewCrashes } from './crashes';
+import { betweenPackages, installShare, sentShare } from './updateAllProgress';
 import { describeBatch, describeError, describeManagerAccepted, describeOpening, describeStatus, managerRestarts } from './messages';
 import { createKey, deviceSigner, nativeLink, removeKey } from './nativeLink';
 import { busy, serialized } from './queue';
@@ -256,23 +257,33 @@ export function install(car: CarRecord, entry: LibraryEntry,
 export function installAll(car: CarRecord, entries: LibraryEntry[],
   onStarted?: (id: number) => void): Promise<Status | undefined> {
   const count = entries.length;
+  const sizes = entries.map(entry => entry.size);
   const label = (index: number) => t('op.updateAllStep', { app: appLabel(entries[index]!.info.app),
     version: entries[index]!.info.version, index: index + 1, count });
   return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => onCarNetwork(car, async car => {
     const worker = await reachWorker(car, id, cancel);
     const followed = follow(id, cancel);
+    // One bar for all: the bytes sent of every package, then the car's installs.
+    let sending = 0;
     const outcomes = await installRun(worker,
       entries.map(entry => ({ uri: packageFile(entry.sha256).uri, size: entry.size, sha256: entry.sha256,
         app: entry.info.app })), {
-        onStart: index => updateActivity(id, { detail: `${label(index)}\n${t('op.sending')}`, progress: 0, stage: 'transfer' }),
-        onProgress: (sent, total) => updateActivity(id, { progress: total ? sent / total : 0 }),
+        onStart: index => {
+          sending = index;
+          updateActivity(id, { detail: `${label(index)}\n${t('op.sending')}`, progress: sentShare(sizes, index, 0), stage: 'transfer' });
+        },
+        onProgress: sent => updateActivity(id, { progress: sentShare(sizes, sending, sent) }),
         onStatus: (index, status) => {
+          if (betweenPackages(status, index, count)) { // checked or left out: the next one follows
+            updateActivity(id, { detail: `${label(index)}\n${describeStatus(status)}`, progress: sentShare(sizes, index, sizes[index]!), stage: 'transfer' });
+            return;
+          }
           followed.onStatus(status);
           updateActivity(id, { detail: `${label(index)}\n${describeStatus(status)}`, progress: undefined });
         },
         onBatch: status => {
           followed.onStatus(status);
-          updateActivity(id, { detail: describeBatch(status), progress: undefined });
+          updateActivity(id, { detail: describeBatch(status), progress: installShare(status) });
         },
       }, followed);
     await remember(car, worker).catch(() => undefined);
