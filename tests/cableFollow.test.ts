@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { cableMethod, followCable, probeCable } from '../src/car/cableFollow';
+import { cableMethod, followCable, forgetCableTry, probeCable } from '../src/car/cableFollow';
 import { serialized, whenIdle } from '../src/car/queue';
 import { moveConnection, switchConnection } from '../src/car/switchConnection';
 import { giveJoinToCable } from '../src/car/transport';
@@ -12,7 +12,7 @@ jest.mock('react-native', () => ({ AppState: { addEventListener: jest.fn() }, Pl
 jest.mock('../modules/car-link', () => ({ CarLink: {} }));
 jest.mock('../src/car/nativeLink', () => ({ linkCode: (e: unknown) => (e instanceof Error ? e.message : 'io') }));
 jest.mock('../src/car/switchConnection', () => ({ switchConnection: jest.fn(), moveConnection: jest.fn() }));
-jest.mock('../src/car/transport', () => ({ giveJoinToCable: jest.fn(), onJoinWaiting: jest.fn() }));
+jest.mock('../src/car/transport', () => ({ giveJoinToCable: jest.fn(), onJoinWaiting: jest.fn(), setCableFirst: jest.fn() }));
 jest.mock('../src/store/cars', () => ({
   ...jest.requireActual('../src/store/cars'), rememberConnection: jest.fn() }));
 
@@ -110,6 +110,24 @@ describe('Following the cable', () => {
     finish();
     await action;
     expect(switchConnection).not.toHaveBeenCalledWith(plugged, 'usb', undefined, undefined, false);
+  });
+
+  it('tries again at the next plugging in, or back in front, after a switch that failed', async () => {
+    const switched = switchConnection as jest.Mock;
+    switched.mockReset();
+    switched.mockResolvedValue(undefined); // the phone was locked: the car stays on its Wi-Fi
+    const reload = jest.fn().mockResolvedValue(undefined);
+    const plugged = car({ ...wifi, id: 'locked' });
+    await expect(followCable(plugged, true, reload)).resolves.toBe(true);
+    await expect(followCable(plugged, true, reload)).resolves.toBe(true);
+    expect(switched).toHaveBeenCalledTimes(1); // not again while nothing changed
+    await expect(followCable(plugged, false, reload)).resolves.toBe(true); // unplugged
+    await expect(followCable(plugged, true, reload)).resolves.toBe(true); // plugged in again
+    expect(switched).toHaveBeenCalledTimes(2);
+    forgetCableTry(); // the app back in front
+    await expect(followCable(plugged, true, reload)).resolves.toBe(true);
+    expect(switched).toHaveBeenCalledTimes(3);
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('tells who waits once the queue is empty', async () => {

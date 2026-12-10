@@ -154,6 +154,10 @@ export function giveJoinToCable(carId: string, move: () => Promise<Network | und
   return moved;
 }
 
+/** Puts a car on its cable at an action's start while that cable is in (cableFollow.ts). */
+let cableFirst: ((car: { id: string }) => Promise<Network | undefined>) | undefined;
+export function setCableFirst(move: typeof cableFirst): void { cableFirst = move; }
+
 /** Joins the car's Wi-Fi ahead of an action, so that actions start at once. */
 export function connectCar(car: CarRecord): Promise<void> {
   if (car.desk) return Promise.resolve();
@@ -217,6 +221,13 @@ export async function onCarNetwork<T, N extends Network>(car: N, run: (car: N) =
   let target = car;
   try {
     if (!exact) target = await latest(car);
+    // The car's cable is in: the action goes by cable, whatever the saved choice (and the
+    // choice becomes the cable). Not this car's, or no answer: its Wi-Fi as before.
+    if (!exact && target.connection !== 'usb' && !target.desk && target.id && cableFirst
+      && CarLink.usbAttached?.()) {
+      const moved = await cableFirst({ id: target.id }).catch(() => undefined);
+      if (moved) target = moved as N;
+    }
     for (;;) {
       let reached = true;
       let failure: unknown;

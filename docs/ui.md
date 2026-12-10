@@ -184,9 +184,13 @@ On Android the phone follows the cable for the selected car (`car/cableFollow.ts
 when the car's NBT Manager accessory is plugged in (at start, on the attach intent,
 back in the foreground), the car switches to USB as above, the attached Manager
 verified with the car's key; when it is unplugged, a car with a saved Wi-Fi goes
-back to it, joined at the next action. A failed switch is not tried again until
-the cable comes or goes. It waits while an action runs or waits, except for an action
+back to it, joined at the next action. A failed switch (the phone locked, no
+answer) is tried again at the next plugging in or when the app comes back to the
+front, never in a loop. It waits while an action runs or waits, except for an action
 still joining the car's Wi-Fi: that join stops at once, the car moves to the cable and
 the action goes on there (`giveJoinToCable`). Every action takes the car's saved
-connection when it starts, so queued ones follow a move. Needs the native `usbAttached` (the store builds after 1031 and
+connection when it starts, so queued ones follow a move; and an action that starts
+while the car's cable is in goes by cable whatever the saved choice (Connect too):
+the car moves to the cable first (`setCableFirst`), and only a cable that is not this
+car's, or does not answer, leaves the action on the Wi-Fi. Needs the native `usbAttached` (the store builds after 1031 and
 later); iOS keeps the chosen connection.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { onCarNetwork, releaseCarNetwork, sessions } from '../src/car/transport';
+import { onCarNetwork, releaseCarNetwork, sessions, setCableFirst } from '../src/car/transport';
 import { CarLink } from '../modules/car-link';
 import { bodyDigest, canonicalText } from '../src/protocol/signing';
 import { nativeLink } from '../src/car/nativeLink';
@@ -88,4 +88,34 @@ it('Stop closes a USB channel immediately even while native I/O is waiting', asy
     .rejects.toThrow('stopped');
   expect(CarLink.cancel).toHaveBeenCalled();
   expect(CarLink.closeUsb).toHaveBeenCalled();
+});
+
+it('takes the car to its cable at an action\'s start while that cable is in', async () => {
+  const wifi = { connection: 'wifi', ssid: 'NBT', passphrase: 'secret', address: '172.16.222.1:8080', id: usb.id } as const;
+  const link = CarLink as unknown as Record<string, unknown>;
+  jest.mocked(CarLink.openUsb!).mockResolvedValue(target);
+  const move = jest.fn(async () => usb);
+  setCableFirst(move);
+  try {
+    link.usbAttached = () => true;
+    const operation = jest.fn(async (car: { connection?: string }) => car.connection);
+    expect(await onCarNetwork(wifi, operation)).toBe('usb');
+    expect(move).toHaveBeenCalledWith({ id: usb.id });
+    expect(CarLink.join).not.toHaveBeenCalled();
+    // Not this car's cable (or no answer): its Wi-Fi as before.
+    move.mockRejectedValueOnce(new Error('usb-wrong-car'));
+    jest.mocked(CarLink.join).mockResolvedValue('172.16.222.1');
+    jest.mocked(jest.requireMock('react-native').PermissionsAndroid.request).mockResolvedValue('granted');
+    expect(await onCarNetwork(wifi, operation)).toBe('wifi');
+    expect(CarLink.join).toHaveBeenCalledTimes(1);
+    // No cable: never tried; a switch asking for exactly Wi-Fi: never tried.
+    link.usbAttached = () => false;
+    expect(await onCarNetwork(wifi, operation)).toBe('wifi');
+    link.usbAttached = () => true;
+    expect(await onCarNetwork(wifi, operation, undefined, true)).toBe('wifi');
+    expect(move).toHaveBeenCalledTimes(2);
+  } finally {
+    setCableFirst(undefined);
+    delete link.usbAttached;
+  }
 });

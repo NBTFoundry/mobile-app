@@ -7,15 +7,17 @@
  * only for a car paired by cable (the car's connection takes up to 5 s to come). Never while an
  * action runs or waits: the cable is looked at again once they are all done. One exception: an
  * action waiting for the car's Wi-Fi gives that join up for the cable at once (a car out of Wi-Fi
- * range held the cable back for up to 2 minutes per action, 9 Dec) and goes on by cable. */
+ * range held the cable back for up to 2 minutes per action, 9 Dec) and goes on by cable. And an
+ * action that starts while the cable is in goes by cable whatever the saved choice (cableFirst:
+ * Connect went by Wi-Fi with the cable in, 10 Dec). */
 import { useEffect, useEffectEvent } from 'react';
 import { AppState, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
-import { rememberConnection, savedConnection, type CarRecord } from '../store/cars';
+import { loadCars, rememberConnection, savedConnection, type CarRecord } from '../store/cars';
 import { linkCode } from './nativeLink';
 import { busy, serialized, whenIdle } from './queue';
 import { moveConnection, switchConnection } from './switchConnection';
-import { giveJoinToCable, onJoinWaiting } from './transport';
+import { giveJoinToCable, onJoinWaiting, setCableFirst } from './transport';
 
 /** What `car` should use now the car's cable is `attached`, if it should change. */
 export function cableMethod(car: CarRecord, attached: boolean): 'usb' | 'wifi' | undefined {
@@ -26,14 +28,41 @@ export function cableMethod(car: CarRecord, attached: boolean): 'usb' | 'wifi' |
 }
 
 /** The last change tried, per car and cable state: a failed switch is not tried again until the
- * cable comes or goes. */
+ * cable comes or goes, or the app comes back to the front (the phone unlocked meanwhile). */
 let tried = '';
+/** Forgets the change tried: the next look tries again. */
+export function forgetCableTry(): void { tried = ''; }
+
+/** Reloads the cars shown once an action moved one to its cable (useCableFollow sets it). */
+let reloadShown: (() => Promise<unknown>) | undefined;
+
+/** An action starting while the car's cable is in goes by cable (transport.ts): the car moves to
+ * it first, in the action's turn. Undefined when it is not this car's cable or it does not answer. */
+async function cableFirst(car: { id: string }): Promise<CarRecord | undefined> {
+  const current = (await loadCars()).cars.find(c => c.id === car.id);
+  if (!current || current.desk || current.connection === 'usb') return undefined;
+  try {
+    const moved = await moveConnection(current, 'usb', { inPlace: true });
+    tried = `${current.id}:in`;
+    void reloadShown?.();
+    return moved;
+  } catch {
+    return undefined;
+  }
+}
+setCableFirst(cableFirst);
 
 /** Moves `car` to the cable's state; false when an action runs or waits, and nothing changed. */
 export async function followCable(car: CarRecord, attached: boolean, reload: () => Promise<unknown>): Promise<boolean> {
   const method = cableMethod(car, attached);
   const key = `${car.id}:${attached ? 'in' : 'out'}`;
-  if (!method || tried === key) return true;
+  if (!method) {
+    // Nothing to change (a failed switch left the car on its Wi-Fi, then the cable went):
+    // the next plugging in tries again.
+    if (tried.startsWith(`${car.id}:`)) tried = '';
+    return true;
+  }
+  if (tried === key) return true;
   if (busy()) {
     const moved = method === 'usb'
       ? giveJoinToCable(car.id, () => moveConnection(car, 'usb', { inPlace: true })) : undefined;
@@ -85,6 +114,7 @@ export function useCableFollow(car: CarRecord | undefined, reload: () => Promise
     }
     return followCable(car, attached ?? CarLink.usbAttached(), reload);
   });
+  useEffect(() => { reloadShown = reload; }, [reload]);
   useEffect(() => {
     let gone = false;
     let stopWaiting = () => {};
@@ -95,8 +125,12 @@ export function useCableFollow(car: CarRecord | undefined, reload: () => Promise
       }, () => undefined);
     };
     run();
-    const cable = CarLink.usbAttached ? CarLink.addListener('onUsb', event => run(event.attached)) : undefined;
-    const app = AppState.addEventListener('change', state => { if (state === 'active') run(); });
+    // A plugging in, or the app back in front (unlocked since), tries again what failed.
+    const cable = CarLink.usbAttached
+      ? CarLink.addListener('onUsb', event => { forgetCableTry(); run(event.attached); }) : undefined;
+    const app = AppState.addEventListener('change', state => {
+      if (state === 'active') { forgetCableTry(); run(); }
+    });
     // A join that starts with the cable already in gives way to it too.
     const joins = CarLink.usbAttached ? onJoinWaiting(carId => { if (carId === car?.id) run(); }) : undefined;
     return () => { gone = true; stopWaiting(); cable?.remove(); app.remove(); joins?.(); };
