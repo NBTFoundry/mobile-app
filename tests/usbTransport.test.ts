@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { onCarNetwork, releaseCarNetwork, sessions, setCableFirst } from '../src/car/transport';
+import { onCarNetwork, releaseCarNetwork, releaseCarWifi, sessions, setCableFirst } from '../src/car/transport';
 import { CarLink } from '../modules/car-link';
 import { bodyDigest, canonicalText } from '../src/protocol/signing';
 import { nativeLink } from '../src/car/nativeLink';
@@ -118,4 +118,38 @@ it('takes the car to its cable at an action\'s start while that cable is in', as
     setCableFirst(undefined);
     delete link.usbAttached;
   }
+});
+
+describe('releaseCarWifi', () => {
+  it('releases an idle Wi-Fi hold', async () => {
+    const wifi = { connection: 'wifi', ssid: 'NBT', passphrase: 'secret', address: '172.16.222.1:8080' } as const;
+    jest.mocked(CarLink.join).mockResolvedValue('172.16.222.1');
+    jest.mocked(jest.requireMock('react-native').PermissionsAndroid.request).mockResolvedValue('granted');
+    await onCarNetwork(wifi, async () => 'done');
+    jest.mocked(CarLink.release).mockClear();
+
+    releaseCarWifi();
+    expect(CarLink.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not release while a USB cable connection is held or while an action runs', async () => {
+    const wifi = { connection: 'wifi', ssid: 'NBT', passphrase: 'secret', address: '172.16.222.1:8080' } as const;
+    jest.mocked(CarLink.openUsb!).mockResolvedValue(target);
+    await onCarNetwork(usb, async () => 'done');
+    jest.mocked(CarLink.release).mockClear();
+    jest.mocked(CarLink.closeUsb!).mockClear();
+
+    releaseCarWifi();
+    expect(CarLink.release).not.toHaveBeenCalled();
+    expect(CarLink.closeUsb).not.toHaveBeenCalled();
+
+    releaseCarNetwork();
+    jest.mocked(CarLink.join).mockResolvedValue('172.16.222.1');
+    jest.mocked(jest.requireMock('react-native').PermissionsAndroid.request).mockResolvedValue('granted');
+    await onCarNetwork(wifi, async () => {
+      jest.mocked(CarLink.release).mockClear();
+      releaseCarWifi();
+      expect(CarLink.release).not.toHaveBeenCalled();
+    });
+  });
 });

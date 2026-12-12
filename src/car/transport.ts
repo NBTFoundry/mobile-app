@@ -62,6 +62,12 @@ export function releaseCarNetwork(): void {
   setConnection({ state: 'none' });
 }
 
+/** Lets go of an idle Wi-Fi hold without disturbing USB or an action in progress. */
+export function releaseCarWifi(): void {
+  if (running || cableCar) return;
+  releaseCarNetwork();
+}
+
 /** Lets go of the car's network after `ms`, unless an action takes it first. */
 function releaseLater(ms: number): void {
   if (idleTimer) clearTimeout(idleTimer);

@@ -14,3 +14,21 @@ export function releaseDelay(backgroundSince: number, now: number): number {
   if (!backgroundSince) return IDLE_RELEASE_MS;
   return Math.max(0, backgroundSince + BACKGROUND_RELEASE_MS - now);
 }
+
+/**
+ * On Android over Wi-Fi, let go of this app's own Wi-Fi request once an install finishes
+ * when Android Auto was installed/updated or is running on the car: a foreground
+ * WifiNetworkSpecifier overrides Android Auto's foreground service until released.
+ * When already sharing Android Auto's network, native release leaves its Wi-Fi intact.
+ */
+export function releaseAfterInstall(
+  platform: string,
+  connection: 'wifi' | 'usb' | undefined,
+  desk: string | undefined,
+  installedIds: readonly string[],
+  carApps: readonly { id: string; running: boolean }[] | undefined,
+): boolean {
+  if (platform !== 'android' || connection === 'usb' || desk) return false;
+  return installedIds.includes('android-auto')
+    || !!carApps?.some(a => a.id === 'android-auto' && a.running);
+}

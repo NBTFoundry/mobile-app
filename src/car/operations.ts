@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Every phone action: join the car's Wi-Fi (or reuse it), act, record the outcome. */
+import { Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { changeAutostart, changeSetting, installPackage, listApps, pairPhone, readAutostart, readManager, readTheme,
   readSettings, realWait, removeApp, installRun, type Cancel, type Follow } from '../protocol/actions';
@@ -19,9 +20,10 @@ import { detectNewCrashes } from './crashes';
 import { betweenPackages, installShare, sentShare } from './updateAllProgress';
 import { describeBatch, describeError, describeManagerAccepted, describeOpening, describeStatus, managerRestarts } from './messages';
 import { createKey, deviceSigner, nativeLink, removeKey } from './nativeLink';
-import { busy, serialized } from './queue';
+import { releaseAfterInstall } from './networkHold';
+import { busy, serialized, whenIdle } from './queue';
 import { phoneName } from './phoneName';
-import { onCarNetwork, interruptJoin, reopenCable, sessions, currentCarIp } from './transport';
+import { onCarNetwork, interruptJoin, releaseCarWifi, reopenCable, sessions, currentCarIp } from './transport';
 export { onCarNetwork, connectCar, releaseCarNetwork } from './transport';
 
 const cancels = new Map<number, Cancel>();
@@ -226,8 +228,8 @@ export async function managerAction(car: CarRecord, id: number, cancel: Cancel,
   run: (worker: CarSession) => Promise<Status>) {
   const session = await reachWorker(car, id, cancel);
   const status = await run(session);
-  await remember(car, session).catch(() => undefined);
-  return { value: status, phase: phaseOf(status), detail: describeStatus(status) };
+  const updated = await remember(car, session).catch(() => undefined);
+  return { value: status, phase: phaseOf(status), detail: describeStatus(status), updated };
 }
 
 export function install(car: CarRecord, entry: LibraryEntry,
@@ -237,8 +239,8 @@ export function install(car: CarRecord, entry: LibraryEntry,
   const older = !!installed && compareU64(entry.info.sequence, installed.sequence) < 0;
   const title = t(older ? 'op.goBackTitle' : installed || manager ? 'op.updateTitle' : 'op.installTitle',
     { app: appLabel(entry.info.app), version: entry.info.version });
-  return act(car.name, title, t('common.joining'), (id, cancel) => onCarNetwork(car, car =>
-    managerAction(car, id, cancel, async worker => {
+  return act(car.name, title, t('common.joining'), (id, cancel) => onCarNetwork(car, async reachedCar => {
+    const raw = await managerAction(reachedCar, id, cancel, async worker => {
       // A package the car's manager cannot read (NBTMGR2 on an older one): its update comes first.
       // Manager releases go as they are: the car says what it takes.
       const format = fileFormat(entry.info);
@@ -249,8 +251,14 @@ export function install(car: CarRecord, entry: LibraryEntry,
       updateActivity(id, { detail: t('op.sending'), progress: 0, stage: 'transfer' });
       return installPackage(worker, { uri: packageFile(entry.sha256).uri, size: entry.size, sha256: entry.sha256 },
         (sent, total) => updateActivity(id, { progress: total ? sent / total : 0 }), follow(id, cancel));
-    }).then(result => (manager && result.phase === 'done' ? afterManagerUpdate(car, id, cancel, result) : result)), id),
-  onStarted);
+    });
+    const result = manager && raw.phase === 'done' ? await afterManagerUpdate(reachedCar, id, cancel, raw) : raw;
+    if (result.phase === 'done'
+      && releaseAfterInstall(Platform.OS, reachedCar.connection, reachedCar.desk, [entry.info.app], (result.updated ?? reachedCar).apps)) {
+      whenIdle(releaseCarWifi);
+    }
+    return result;
+  }, id), onStarted);
 }
 
 /** "Update all": every package in one action, with one approval on the car (`installRun`). */
@@ -260,8 +268,8 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
   const sizes = entries.map(entry => entry.size);
   const label = (index: number) => t('op.updateAllStep', { app: appLabel(entries[index]!.info.app),
     version: entries[index]!.info.version, index: index + 1, count });
-  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => onCarNetwork(car, async car => {
-    const worker = await reachWorker(car, id, cancel);
+  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => onCarNetwork(car, async reachedCar => {
+    const worker = await reachWorker(reachedCar, id, cancel);
     const followed = follow(id, cancel);
     // One bar for all: the bytes sent of every package, then the car's installs.
     let sending = 0;
@@ -286,8 +294,13 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
           updateActivity(id, { detail: describeBatch(status), progress: installShare(status) });
         },
       }, followed);
-    await remember(car, worker).catch(() => undefined);
+    const updated = await remember(reachedCar, worker).catch(() => undefined);
     const done = outcomes.filter(s => s.state === 'installed').length;
+    const installedIds = entries.filter((_, index) => outcomes[index]?.state === 'installed').map(entry => entry.info.app);
+    if (installedIds.length > 0
+      && releaseAfterInstall(Platform.OS, reachedCar.connection, reachedCar.desk, installedIds, (updated ?? reachedCar).apps)) {
+      whenIdle(releaseCarWifi);
+    }
     const failed = outcomes.flatMap((s, index) => (s.state === 'failed' ? [appLabel(entries[index]!.info.app)] : []));
     const last = outcomes[outcomes.length - 1];
     const stopped = !!last && last.state !== 'installed' && last.state !== 'failed';
@@ -300,15 +313,17 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
 /** The car keeps an approved manager release: a manager from 0.5.2 starts it at once
  * ("… starts in a moment"), an older one at the next opening. Once it has restarted, the car's
  * release is read again, so that its pages do not offer the release it now runs. */
-async function afterManagerUpdate<T extends { value: Status; phase: ActivityPhase; detail: string }>(
+async function afterManagerUpdate<T extends { value: Status; phase: ActivityPhase; detail: string; updated?: CarRecord }>(
   car: CarRecord, id: number, cancel: Cancel, result: T): Promise<T> {
   const done = { ...result, detail: describeManagerAccepted(result.value) };
   if (!managerRestarts(result.value)) return done;
   updateActivity(id, { detail: t('op.managerRestarting') });
   await realWait(MANAGER_RESTART_MS);
   // Best effort, never a wait for the driver: the car's pages read it again at the next refresh.
-  if (!cancel.cancelled) await anyListener(car).then(session => remember(car, session)).catch(() => undefined);
-  return done;
+  const updated = cancel.cancelled
+    ? result.updated
+    : await anyListener(car).then(session => remember(car, session)).catch(() => result.updated);
+  return { ...done, updated };
 }
 
 export function uninstall(car: CarRecord, app: string): Promise<Status | undefined> {
