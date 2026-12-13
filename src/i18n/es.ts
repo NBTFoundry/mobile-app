@@ -308,6 +308,7 @@ export const es: Messages = {
   'installer.disconnected': 'Desconectado.',
   'installer.couldNotConnect': 'No se pudo conectar. Comprueba el Wi-Fi del adaptador o activa la conexión compartida por Ethernet si usas un cable.',
   'installer.couldNotConnectIos': 'No se pudo conectar. Comprueba el Wi-Fi del adaptador o el cable Ethernet USB.',
+  'installer.adapterNoSsh': 'SSH está activado, pero este adaptador Wi-Fi no llega a la unidad principal: los adaptadores de diagnóstico como el de MHD solo transmiten el diagnóstico. Usa el cable ENET mediante un adaptador Ethernet USB, o un ordenador.',
   'installer.enableTethering': 'El cable Ethernet no tiene dirección. Activa la conexión compartida por Ethernet.',
   'installer.tetheringTitle': 'Activa la conexión compartida por Ethernet',
   'installer.tetheringBody': 'Hay un cable Ethernet conectado sin dirección. Activa la conexión compartida por Ethernet (ajustes de Android › Compartir conexión) y vuelve a pulsar Conectar.',

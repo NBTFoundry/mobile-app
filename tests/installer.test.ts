@@ -209,6 +209,25 @@ describe('installer state', () => {
       .toBe('Could not connect. Check the adapter’s Wi-Fi or the USB Ethernet cable.');
   });
 
+  it('names diagnostic Wi-Fi adapters when SSH was enabled but never answered', () => {
+    const end = { type: 'finished', text: 'Activation reported success, but SSH did not become reachable.' } as const;
+    const wifi = run(started(initialState()), [
+      { type: 'detail', text: 'Interface fallback: 3 active interface(s), 0 matched, 0 usable IPv4 address(es).' },
+      { type: 'detail', text: 'Selected car network: wifi.' }, end,
+    ]);
+    expect(wifi.result).toBe('SSH is on, but this Wi-Fi adapter does not reach the head unit: diagnostic adapters '
+      + 'such as MHD’s carry diagnostics only. Use the ENET cable through a USB Ethernet adapter, or a computer.');
+    // On the cable the same end keeps the general hint, and a new attempt forgets the Wi-Fi.
+    const cable = run(started(wifi), [{ type: 'detail', text: 'Selected car network: ethernet.' }, end]);
+    expect(cable.result).toBe('Could not connect. Check the adapter’s Wi-Fi, or turn on Ethernet tethering if using a cable.');
+    expect(started(wifi).carWifi).toBeUndefined();
+    // Other failures on Wi-Fi keep the general hint.
+    const other = run(started(initialState()), [
+      { type: 'detail', text: 'Selected car network: wifi.' }, { type: 'finished', text: 'Enabling SSH failed.' },
+    ]);
+    expect(other.result).toBe('Could not connect. Check the adapter’s Wi-Fi, or turn on Ethernet tethering if using a cable.');
+  });
+
   it('asks to turn on Ethernet tethering when an unaddressed cable falls back to Wi-Fi and fails', () => {
     let state = run(started(initialState()), [
       { type: 'detail', text: 'Android reports 0 shared Ethernet interface(s).' },

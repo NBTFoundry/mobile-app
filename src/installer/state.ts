@@ -31,6 +31,8 @@ export type InstallerState = {
   busy: boolean;
   /** An Ethernet adapter was seen with no IPv4 address and Android reported no tethering. */
   cableNeedsTethering: boolean;
+  /** The car network chosen for this attempt is Wi-Fi (an adapter), not the cable. */
+  carWifi?: boolean;
   /** Count from "Android reports N shared Ethernet interface(s)." when available (API 36+). */
   sharedInterfaces?: number;
   /** SSH did not answer: enabling it waits for the user. */
@@ -61,6 +63,13 @@ const REPORTED_SHARED_RE = /^Android reports (\d+) shared Ethernet interface\(s\
 const UNADDRESSED_IFACE_RE =
   /^(?:Interface fallback|Reported Ethernet sharing): \d+ active interface\(s\), ([1-9]\d*) matched, 0 usable IPv4 address\(es\)\.$/;
 
+/**
+ * The core's end when SSH was enabled yet nothing on the adapter's network answers.
+ * On Wi-Fi this is a diagnostic adapter (MHD and the like): it relays the gateway's
+ * diagnostic port only, so the head unit never appears on its network.
+ */
+const ENABLED_UNREACHABLE = 'Activation reported success, but SSH did not become reachable.';
+
 function isUnaddressedEthernet(text: string): boolean {
   return text === 'Managed Ethernet has no IPv4 address.' || UNADDRESSED_IFACE_RE.test(text);
 }
@@ -86,8 +95,8 @@ export const outcome = (state: InstallerState, text: string, at: number): Instal
 /** A connection was started; its events follow. */
 export const started = (state: InstallerState): InstallerState =>
   ({ ...state, running: true, connected: false, target: false, busy: false, cableNeedsTethering: false,
-    sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false, coding: undefined,
-    thirdParty: undefined, lastOutcome: undefined, restarting: false, restarted: false, installedOk: false });
+    carWifi: undefined, sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false,
+    coding: undefined, thirdParty: undefined, lastOutcome: undefined, restarting: false, restarted: false, installedOk: false });
 
 /** An install, update or tool was sent. */
 export const working = (state: InstallerState, restarting = false): InstallerState =>
@@ -105,8 +114,9 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
       const reported = REPORTED_SHARED_RE.exec(event.text);
       if (reported) return { ...next, sharedInterfaces: Number(reported[1]) };
       if (isUnaddressedEthernet(event.text) && !state.sharedInterfaces) return { ...next, cableNeedsTethering: true };
-      if (event.text.startsWith('Selected car network: ') && event.text !== 'Selected car network: wifi.') {
-        return { ...next, cableNeedsTethering: false };
+      if (event.text === 'Selected car network: wifi.') return { ...next, carWifi: true };
+      if (event.text.startsWith('Selected car network: ')) {
+        return { ...next, cableNeedsTethering: false, carWifi: false };
       }
       return next;
     }
@@ -151,7 +161,9 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
         ? t('installer.disconnected')
         : state.cableNeedsTethering
           ? t('installer.enableTethering')
-          : t(ios ? 'installer.couldNotConnectIos' : 'installer.couldNotConnect');
+          : state.carWifi && event.text === ENABLED_UNREACHABLE
+            ? t('installer.adapterNoSsh')
+            : t(ios ? 'installer.couldNotConnectIos' : 'installer.couldNotConnect');
       return { ...outcome(line(event.text), message, at),
         running: false, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
         restart: false, coding: undefined, thirdParty: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };

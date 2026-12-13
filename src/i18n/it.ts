@@ -308,6 +308,7 @@ export const it: Messages = {
   'installer.disconnected': 'Disconnesso.',
   'installer.couldNotConnect': 'Impossibile connettersi. Controlla il Wi-Fi dell’adattatore oppure attiva il tethering Ethernet se usi un cavo.',
   'installer.couldNotConnectIos': 'Impossibile connettersi. Controlla il Wi-Fi dell’adattatore o il cavo Ethernet USB.',
+  'installer.adapterNoSsh': 'SSH è attivo, ma questo adattatore Wi-Fi non raggiunge l’unità principale: gli adattatori di diagnosi come quello di MHD trasmettono solo la diagnosi. Usa il cavo ENET tramite un adattatore Ethernet USB, oppure un computer.',
   'installer.enableTethering': 'Il cavo Ethernet non ha un indirizzo. Attiva il tethering Ethernet.',
   'installer.tetheringTitle': 'Attiva il tethering Ethernet',
   'installer.tetheringBody': 'È collegato un cavo Ethernet senza indirizzo. Attiva il tethering Ethernet (impostazioni Android › Hotspot e tethering), poi tocca di nuovo Connetti.',

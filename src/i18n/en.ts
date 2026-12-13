@@ -310,6 +310,7 @@ export const en = {
   'installer.disconnected': 'Disconnected.',
   'installer.couldNotConnect': 'Could not connect. Check the adapter’s Wi-Fi, or turn on Ethernet tethering if using a cable.',
   'installer.couldNotConnectIos': 'Could not connect. Check the adapter’s Wi-Fi or the USB Ethernet cable.',
+  'installer.adapterNoSsh': 'SSH is on, but this Wi-Fi adapter does not reach the head unit: diagnostic adapters such as MHD’s carry diagnostics only. Use the ENET cable through a USB Ethernet adapter, or a computer.',
   'installer.enableTethering': 'Ethernet cable has no address. Turn on Ethernet tethering.',
   'installer.tetheringTitle': 'Turn on Ethernet tethering',
   'installer.tetheringBody': 'An Ethernet cable is connected without an address. Turn on Ethernet tethering (Android settings › Hotspot & tethering), then tap Connect again.',

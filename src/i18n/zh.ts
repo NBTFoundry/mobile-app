@@ -308,6 +308,7 @@ export const zh: Messages = {
   'installer.disconnected': '已断开连接。',
   'installer.couldNotConnect': '无法连接。请检查适配器的 Wi-Fi，或者如果使用线缆请开启以太网网络共享。',
   'installer.couldNotConnectIos': '无法连接。请检查适配器的 Wi-Fi 或 USB 以太网线缆。',
+  'installer.adapterNoSsh': 'SSH 已开启，但此 Wi-Fi 适配器无法连到主机：MHD 等诊断适配器只传输诊断数据。请通过 USB 以太网适配器使用 ENET 线缆，或使用电脑。',
   'installer.enableTethering': '以太网线缆没有地址。请开启以太网网络共享。',
   'installer.tetheringTitle': '开启以太网网络共享',
   'installer.tetheringBody': '已连接没有地址的以太网线缆。请开启以太网网络共享（Android 设置 › 热点和网络共享），然后再次点击连接。',

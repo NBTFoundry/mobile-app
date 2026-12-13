@@ -308,6 +308,7 @@ export const fr: Messages = {
   'installer.disconnected': 'Déconnecté.',
   'installer.couldNotConnect': 'Connexion impossible. Vérifiez le Wi-Fi de l’adaptateur, ou activez le partage de connexion via Ethernet si vous utilisez un câble.',
   'installer.couldNotConnectIos': 'Connexion impossible. Vérifiez le Wi-Fi de l’adaptateur ou le câble Ethernet USB.',
+  'installer.adapterNoSsh': 'SSH est activé, mais cet adaptateur Wi-Fi n’atteint pas l’unité principale : les adaptateurs de diagnostic comme celui de MHD ne transmettent que le diagnostic. Utilisez le câble ENET via un adaptateur Ethernet USB, ou un ordinateur.',
   'installer.enableTethering': 'Le câble Ethernet n’a pas d’adresse. Activez le partage de connexion via Ethernet.',
   'installer.tetheringTitle': 'Activez le partage de connexion via Ethernet',
   'installer.tetheringBody': 'Un câble Ethernet est branché sans adresse. Activez le partage de connexion via Ethernet (paramètres Android › Point d’accès et partage de connexion), puis appuyez de nouveau sur Se connecter.',
