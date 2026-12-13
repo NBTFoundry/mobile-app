@@ -308,7 +308,7 @@ export const ja: Messages = {
   'installer.disconnected': '切断しました。',
   'installer.couldNotConnect': '接続できませんでした。アダプターの Wi-Fi を確認するか、ケーブルを使用している場合はイーサネット テザリングをオンにしてください。',
   'installer.couldNotConnectIos': '接続できませんでした。アダプターの Wi-Fi または USB イーサネット ケーブルを確認してください。',
-  'installer.adapterNoSsh': 'SSH は有効ですが、この Wi-Fi アダプターではヘッドユニットに届きません。MHD などの診断用アダプターは診断データしか通しません。USB イーサネットアダプター経由で ENET ケーブルを使うか、コンピューターを使ってください。',
+  'installer.adapterNoSsh': 'この Wi-Fi アダプターではヘッドユニットに届きません。MHD などの診断用アダプターは診断データしか通しません。USB イーサネットアダプター経由で ENET ケーブルを使うか、コンピューターを使ってください。',
   'installer.enableTethering': 'イーサネット ケーブルにアドレスがありません。イーサネット テザリングをオンにしてください。',
   'installer.tetheringTitle': 'イーサネット テザリングをオンにする',
   'installer.tetheringBody': 'アドレスのないイーサネット ケーブルが接続されています。イーサネット テザリングをオンにして（Android の設定 › アクセス ポイントとテザリング）、もう一度「接続」をタップしてください。',

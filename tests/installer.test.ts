@@ -215,8 +215,13 @@ describe('installer state', () => {
       { type: 'detail', text: 'Interface fallback: 3 active interface(s), 0 matched, 0 usable IPv4 address(es).' },
       { type: 'detail', text: 'Selected car network: wifi.' }, end,
     ]);
-    expect(wifi.result).toBe('SSH is on, but this Wi-Fi adapter does not reach the head unit: diagnostic adapters '
-      + 'such as MHD’s carry diagnostics only. Use the ENET cable through a USB Ethernet adapter, or a computer.');
+    const adapter = 'This Wi-Fi adapter does not reach the head unit: diagnostic adapters '
+      + 'such as MHD’s carry diagnostics only. Use the ENET cable through a USB Ethernet adapter, or a computer.';
+    expect(wifi.result).toBe(adapter);
+    // Known at once by the core, before SSH is enabled.
+    expect(run(started(initialState()), [{ type: 'finished',
+      text: 'This Wi-Fi adapter relays diagnostics only; the head unit cannot be reached through it.' }]).result)
+      .toBe(adapter);
     // On the cable the same end keeps the general hint, and a new attempt forgets the Wi-Fi.
     const cable = run(started(wifi), [{ type: 'detail', text: 'Selected car network: ethernet.' }, end]);
     expect(cable.result).toBe('Could not connect. Check the adapter’s Wi-Fi, or turn on Ethernet tethering if using a cable.');

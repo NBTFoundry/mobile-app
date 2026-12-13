@@ -308,7 +308,7 @@ export const de: Messages = {
   'installer.disconnected': 'Getrennt.',
   'installer.couldNotConnect': 'Verbindung nicht möglich. Prüfen Sie das WLAN des Adapters oder schalten Sie bei Verwendung eines Kabels Ethernet-Tethering ein.',
   'installer.couldNotConnectIos': 'Verbindung nicht möglich. Prüfen Sie das WLAN des Adapters oder das USB-Ethernet-Kabel.',
-  'installer.adapterNoSsh': 'SSH ist aktiv, aber dieser WLAN-Adapter erreicht die Headunit nicht: Diagnoseadapter wie der von MHD übertragen nur die Diagnose. Verwenden Sie das ENET-Kabel über einen USB-Ethernet-Adapter oder einen Computer.',
+  'installer.adapterNoSsh': 'Dieser WLAN-Adapter erreicht die Headunit nicht: Diagnoseadapter wie der von MHD übertragen nur die Diagnose. Verwenden Sie das ENET-Kabel über einen USB-Ethernet-Adapter oder einen Computer.',
   'installer.enableTethering': 'Das Ethernet-Kabel hat keine Adresse. Schalten Sie Ethernet-Tethering ein.',
   'installer.tetheringTitle': 'Ethernet-Tethering einschalten',
   'installer.tetheringBody': 'Ein Ethernet-Kabel ist ohne Adresse verbunden. Schalten Sie Ethernet-Tethering ein (Android-Einstellungen › Hotspot und Tethering) und tippen Sie erneut auf Verbinden.',

@@ -69,6 +69,8 @@ const UNADDRESSED_IFACE_RE =
  * diagnostic port only, so the head unit never appears on its network.
  */
 const ENABLED_UNREACHABLE = 'Activation reported success, but SSH did not become reachable.';
+/** The core's end when it knows the adapter as a diagnostic relay (sweep.rs `diagnostic_relay`). */
+const DIAGNOSTIC_ADAPTER = 'This Wi-Fi adapter relays diagnostics only; the head unit cannot be reached through it.';
 
 function isUnaddressedEthernet(text: string): boolean {
   return text === 'Managed Ethernet has no IPv4 address.' || UNADDRESSED_IFACE_RE.test(text);
@@ -161,7 +163,7 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
         ? t('installer.disconnected')
         : state.cableNeedsTethering
           ? t('installer.enableTethering')
-          : state.carWifi && event.text === ENABLED_UNREACHABLE
+          : event.text === DIAGNOSTIC_ADAPTER || (state.carWifi && event.text === ENABLED_UNREACHABLE)
             ? t('installer.adapterNoSsh')
             : t(ios ? 'installer.couldNotConnectIos' : 'installer.couldNotConnect');
       return { ...outcome(line(event.text), message, at),
