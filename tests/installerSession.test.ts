@@ -51,6 +51,10 @@ describe('installer session when the native module is absent', () => {
     const { runTool: isolatedRunTool } = await import('../src/installer/session');
     isolatedRunTool('removeThirdParty', 'plugin:ro:NbtAad');
     expect(toolMock).toHaveBeenCalledWith('removeThirdParty', 'plugin:ro:NbtAad');
+    // Coding checked (CodingPanel) goes to the core the same way.
+    const { CODING_CHECKED } = await import('../src/installer/coding');
+    isolatedRunTool(CODING_CHECKED);
+    expect(toolMock).toHaveBeenCalledWith('codingChecked', null);
     jest.dontMock('../modules/car-install');
   });
 

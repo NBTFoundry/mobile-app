@@ -24,8 +24,10 @@ export type InstallerEvent =
 /** The head unit's coding for apps, after Connect and each coding change: `known` false when it
  * could not be read; `codable` offers Code for apps, `restorable` Restore coding (while coding
  * writes are on); `changed`: the installer coded this head unit before (cores before it was
- * sent said so with `restorable`). */
-export type Coding = { known: boolean; coded: boolean; codable: boolean; restorable: boolean; changed?: boolean };
+ * sent said so with `restorable`); `dismissible`: the core's `codingChecked` tool removes that
+ * note (absent from cores before it). */
+export type Coding = { known: boolean; coded: boolean; codable: boolean; restorable: boolean; changed?: boolean;
+  dismissible?: boolean };
 
 /** Third-party iDrive plugin or companion install detected on the head unit. */
 export type ThirdPartyItem = {
@@ -52,7 +54,7 @@ export type LogKind = 'debug' | 'system' | 'collection';
 export type InstallTool =
   | 'logOn' | 'logOff' | 'fetchLog' | 'fetchSystemLog' | 'collectAll' | 'provisionTestApp'
   | 'writeConfig' | 'removeConfig' | 'removeAll' | 'restartIdrive' | 'shimOn' | 'shimOff'
-  | 'codeForApps' | 'restoreCoding' | 'removeThirdParty' | 'cleanThirdParty';
+  | 'codeForApps' | 'restoreCoding' | 'codingChecked' | 'removeThirdParty' | 'cleanThirdParty';
 
 export type ConnectSettings = { host: string; port: number; user: string; password: string; gateway: string | null };
 

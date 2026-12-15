@@ -76,7 +76,9 @@ flowchart TD
   (head-unit restart and pairing handoff). Coding is read only: Code for apps and Restore
   coding are off (`installer/coding.ts` `CODING_WRITES`, after a car's coding turned faulty);
   an uncoded head unit gets the BimmerCode or E-Sys steps, one the installer coded before a
-  note to check its coding.
+  note to check its coding. Coding checked (asks first) has the core delete its record on the
+  head unit, never the coding, so the note goes for good; shown only when the installed core
+  sends `dismissible` (installer cores before it keep the note without the button).
 - **Activity bar** (`ActivityBar`): over the tabs while an action runs (its picture, a line
   for its progress) and after one failed, until Activity is opened.
 

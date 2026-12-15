@@ -46,7 +46,7 @@ describe('installer state', () => {
       { type: 'connected' }, { type: 'target', ok: true },
       { type: 'coding', known: true, coded: false, codable: true, restorable: false },
     ]);
-    expect(state.coding).toEqual({ known: true, coded: false, codable: true, restorable: false, changed: false });
+    expect(state.coding).toEqual({ known: true, coded: false, codable: true, restorable: false, changed: false, dismissible: false });
     state = run(working(state), [
       { type: 'coding', known: true, coded: true, codable: false, restorable: true },
       { type: 'restartNeeded' },
@@ -55,7 +55,10 @@ describe('installer state', () => {
     expect(state.coding?.coded && state.coding.restorable).toBe(true);
     // A core that says `changed` (the installer coded this head unit before) keeps it.
     state = run(state, [{ type: 'coding', known: true, coded: false, codable: false, restorable: false, changed: true }]);
-    expect(state.coding).toEqual({ known: true, coded: false, codable: false, restorable: false, changed: true });
+    expect(state.coding).toEqual({ known: true, coded: false, codable: false, restorable: false, changed: true, dismissible: false });
+    // A core with Coding checked says it can remove that note.
+    state = run(state, [{ type: 'coding', known: true, coded: false, codable: false, restorable: false, changed: true, dismissible: true }]);
+    expect(state.coding?.dismissible).toBe(true);
     expect(state.restart && !state.busy).toBe(true);
     state = run(state, [{ type: 'finished', text: 'Disconnected.' }]);
     expect(state.coding).toBeUndefined();
