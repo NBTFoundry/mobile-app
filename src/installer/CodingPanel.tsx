@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 /**
- * The head unit's coding for apps (HU_NBT REMOTE_HMI, A4A, A4A_REMOTE_APPS),
- * as the installer core read it on Connect: Code for apps when a value is off,
- * Restore coding while the core's backup exists. Each asks first; the core
- * saves the values found, writes, reads them back and asks for the restart.
+ * The head unit's coding for apps (HU_NBT REMOTE_HMI, A4A, A4A_REMOTE_APPS), as the installer
+ * core read it on Connect. Coding writes are off (`CODING_WRITES`, ./coding.ts): the panel says whether
+ * the head unit is coded and, when not, how to code it with BimmerCode or E-Sys; a head unit the
+ * installer coded before gets a note to check its coding. With writes on it offers Code for apps
+ * when a value is off and Restore coding while the core's backup exists; each asks first.
  */
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -11,13 +12,14 @@ import type { Coding } from '../../modules/car-install';
 import { runTool } from './session';
 import { Body, Button, Label, Panel, useColors, useStyles } from '../ui/kit';
 import { t } from '../i18n';
+import { codingView } from './coding';
 
 export function CodingPanel({ coding, ready }: { coding: Coding; ready: boolean }) {
   const styles = useStyles(makeStyles);
   const [asking, setAsking] = useState<'code' | 'restore' | null>(null);
   if (!coding.known) return null;
-  const status = coding.coded ? 'installer.codingOn' : coding.codable ? 'installer.codingOff' : 'installer.codingManual';
-  if (asking) {
+  const view = codingView(coding);
+  if (asking && (view.code || view.restore)) {
     const code = asking === 'code';
     return (
       <Panel style={styles.ask}>
@@ -33,11 +35,12 @@ export function CodingPanel({ coding, ready }: { coding: Coding; ready: boolean 
   }
   return (
     <View style={styles.row}>
-      <Body>{t(status)}</Body>
-      {coding.codable || coding.restorable ? (
+      <Body>{t(view.status)}</Body>
+      {view.changed ? <Panel style={styles.ask}><Body>{t('installer.codingChanged')}</Body></Panel> : null}
+      {view.code || view.restore ? (
         <View style={styles.buttons}>
-          {coding.codable ? <Button label={t('installer.codeForApps')} disabled={!ready} onPress={() => setAsking('code')} /> : null}
-          {coding.restorable ? (
+          {view.code ? <Button label={t('installer.codeForApps')} disabled={!ready} onPress={() => setAsking('code')} /> : null}
+          {view.restore ? (
             <Button label={t('installer.restoreCoding')} kind="plain" disabled={!ready} onPress={() => setAsking('restore')} />
           ) : null}
         </View>

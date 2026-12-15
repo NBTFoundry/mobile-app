@@ -73,7 +73,10 @@ flowchart TD
   settings: Prepare (release status and download), Connection method (Wi-Fi ENET adapter vs
   ENET cable with Ethernet tethering), Connect (method-specific checklist, system settings
   shortcuts, SSH confirmation), Install & coding (`CodingPanel`, `ToolsPanel`), and Finish
-  (head-unit restart and pairing handoff).
+  (head-unit restart and pairing handoff). Coding is read only: Code for apps and Restore
+  coding are off (`installer/coding.ts` `CODING_WRITES`, after a car's coding turned faulty);
+  an uncoded head unit gets the BimmerCode or E-Sys steps, one the installer coded before a
+  note to check its coding.
 - **Activity bar** (`ActivityBar`): over the tabs while an action runs (its picture, a line
   for its progress) and after one failed, until Activity is opened.
 

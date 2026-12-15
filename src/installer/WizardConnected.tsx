@@ -10,6 +10,7 @@ import { Body, Button, Label, Panel, Progress, Strong, Title, useColors, useStyl
 import { Lottie } from '../ui/Lottie';
 import { LinkDot } from '../ui/motion';
 import { CodingPanel } from './CodingPanel';
+import { codingView } from './coding';
 import { ThirdPartyPanel } from './ThirdPartyPanel';
 import { FetchedLogs } from './LogPanel';
 import type { InstallRelease } from './release';
@@ -184,10 +185,10 @@ export function FinishStep({
       <View style={styles.step}>
         <View style={styles.hero}><Lottie name="restart" size={108} /></View>
         <Title>{t('installer.restartQuestion')}</Title>
-        {state.coding?.known && !state.coding.coded && state.coding.codable ? (
+        {state.coding?.known && !state.coding.coded ? (
           <Panel style={styles.warnPanel}>
             <Label>{t('installer.codingEyebrow')}</Label>
-            <Body muted>{t('installer.codeBeforeRestart')}</Body>
+            {codingView(state.coding).code ? <Body muted>{t('installer.codeBeforeRestart')}</Body> : null}
             <CodingPanel coding={state.coding} ready={ready} />
           </Panel>
         ) : null}

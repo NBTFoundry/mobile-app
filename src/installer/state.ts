@@ -141,7 +141,7 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
       return { ...state, restart: true };
     case 'coding':
       return { ...state, coding: { known: event.known, coded: event.coded, codable: event.codable,
-        restorable: event.restorable } };
+        restorable: event.restorable, changed: event.changed === true } };
     case 'thirdParty':
       return { ...state, thirdParty: { known: event.known, items: event.items } };
     case 'updateFinished':
