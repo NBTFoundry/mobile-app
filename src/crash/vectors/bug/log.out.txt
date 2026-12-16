@@ -1,0 +1,9 @@
+worker: phone <ip> joined uap0 from <mac>
+VIN <vin> read, vin=<vin>
+link <ip> up, peer <ip>
+wifi ssid=<redacted> psk=<redacted> name: <redacted> phone
+mail <email> token=<redacted>
+opened /fs/usb0/<file>.sav
+key <blob>
+bell and nul gone
+kept: frames=1234 state=ready version 0.40.3

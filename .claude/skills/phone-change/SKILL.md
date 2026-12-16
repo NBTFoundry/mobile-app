@@ -16,6 +16,7 @@ the Keystore, bounded untrusted input, the car's network held and released).
 | `src/store/` | What the phone keeps: `library.ts` (Downloads), `cars.ts` (SecureStore), `preferences.ts`, `catalog.ts`, `download.ts` and `downloads.ts` (`app-catalog` skill), `appList.ts` (each application once, with its next step), `appUpdate.ts` and `diagnostics.ts` (`docs/updates.md`) |
 | `src/protocol/` | Wire formats and parsers, including bounded package artwork reads in `packageIcon.ts`; changes shared with the car: `bridge-change` skill |
 | `src/car/` | Running actions on the car; `messages.ts` maps every error class and code to a fixed text |
+| `src/bugreport/` | More › Report a problem: the report's text and rules shared with the intake, masking, the queue and sending (`docs/bug-reports.md`); an intake change goes with `crash-intake` |
 | `src/i18n/` | Seven catalogs: `gui-text` skill |
 
 Rules:

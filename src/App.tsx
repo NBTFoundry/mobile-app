@@ -16,6 +16,7 @@ import { loadCars, selectCar, type CarRecord } from './store/cars';
 import { followAppUpdates } from './store/appUpdate';
 import { followPlayUpdates } from './store/playUpdate';
 import { currentCatalog, fetchCatalog, loadCachedCatalog, setLatestCatalog, type Catalog } from './store/catalog';
+import { followReportUploads } from './bugreport/send';
 import { flushOutbox, followCrashUploads } from './crash/upload';
 import { bindLibrary } from './store/downloads';
 import { prepareIosStorage } from './store/iosStorage';
@@ -38,6 +39,7 @@ import { KeysScreen } from './screens/KeysScreen';
 import { LicensesScreen } from './screens/LicensesScreen';
 import { MoreScreen } from './screens/MoreScreen';
 import { PairScreen } from './screens/PairScreen';
+import { ReportScreen } from './screens/ReportScreen';
 import { TabBar } from './screens/TabBar';
 import { StoreBar, UpdateBar } from './screens/UpdateBar';
 import { WhatsNewSheet } from './screens/WhatsNewSheet';
@@ -183,6 +185,8 @@ function App() {
   useEffect(() => (ready ? followPlayUpdates() : undefined), [ready]);
   // Scrubbed car crash reports: uploaded later on the phone's internet connection.
   useEffect(() => (ready ? followCrashUploads(currentCatalog) : undefined), [ready]);
+  // A bug report written without a connection: sent once there is one.
+  useEffect(() => (ready ? followReportUploads(currentCatalog) : undefined), [ready]);
 
   const state: AppState = {
     cars, car, library, libraryReady, setLibrary, catalog, setCatalog,
@@ -204,6 +208,7 @@ function App() {
   else if (route.page === 'cars') screen = <CarsScreen state={state} />;
   else if (route.page === 'activity') screen = <ActivityScreen />;
   else if (route.page === 'downloads') screen = <DownloadsScreen state={state} />;
+  else if (route.page === 'report') screen = <ReportScreen state={state} />;
   else if (route.app && (!route.carId || appCar)) {
     screen = <AppScreen state={state} car={appCar} appId={route.app} section={route.section} />;
   }

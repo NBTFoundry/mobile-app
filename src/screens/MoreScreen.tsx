@@ -73,6 +73,10 @@ export function MoreScreen({ state }: { state: AppState }) {
             onPress={() => state.go({ page: 'installer' })} />
         ) : null}
       </Section>
+      <Section title={t('more.help')}>
+        <Row compact icon={<IconTile small name="pen" />} title={t('report.title')} detail={t('report.rowDetail')}
+          onPress={() => state.go({ page: 'report' })} />
+      </Section>
       <Section title={t('more.about')}>
         <AboutCard state={state} />
       </Section>

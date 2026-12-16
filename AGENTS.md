@@ -41,6 +41,8 @@ native module. Test fixtures do not establish compatibility with a car.
   until chosen. On Android it also asks the Play Store app on the phone
   whether Play has a newer build (In-App Updates, `modules/play-update`).
   The app's texts say "updates" and "analytics", never Expo.
+  A bug report (More › Report a problem, `docs/bug-reports.md`) goes only when its sender taps
+  Send: logs masked on the phone first, pictures and contact as given.
   The privacy page (NBTFoundry.github.io `site/privacy.html`),
   `store/listing.md`, and `store/app-store.md` must say what the app sends:
   change them with it.

@@ -9,6 +9,7 @@ it('goes back one level at a time, then to the first tab, then out of the app', 
   expect(back({ tab: 'apps', app: 'doom', carId: 'c1' })).toEqual({ tab: 'apps' });
   expect(back({ tab: 'car', tool: 'selfTest' })).toEqual({ tab: 'car' });
   expect(back({ tab: 'more', page: 'downloads' })).toEqual({ tab: 'more' });
+  expect(back({ tab: 'more', page: 'report' })).toEqual({ tab: 'more' });
   expect(back({ tab: 'more' })).toEqual({ tab: 'apps' });
   expect(back({ tab: 'car' })).toEqual({ tab: 'apps' });
   expect(back({ tab: 'apps' })).toBeUndefined();

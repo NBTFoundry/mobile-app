@@ -36,6 +36,10 @@ Tracking: no. Data collected, none linked to the user's identity:
   iOS version; always sent once on cold start). Purpose: Analytics.
 - **Identifiers › Device ID:** a random number for this installation, sent with update checks,
   cold-launch usage pings, and analytics. Purposes: App functionality, Analytics.
+- **Bug reports** (More › Report a problem), only when the user sends one, purpose App
+  functionality: Contact Info › Email Address (the contact, if given), User Content › Photos or
+  Videos (pictures the user picks), User Content › Customer Support (the description),
+  Diagnostics › Other Diagnostic Data (masked logs).
 
 Privacy policy: https://nbtfoundry.github.io/privacy.html
 

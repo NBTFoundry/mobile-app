@@ -46,4 +46,7 @@ export function useActivities(): Activity[] {
   }, () => items);
 }
 
+/** The actions of this session, newest first. */
+export const activities = (): readonly Activity[] => items;
+
 export const runningCount = (list: Activity[]) => list.filter(a => a.phase === 'running').length;

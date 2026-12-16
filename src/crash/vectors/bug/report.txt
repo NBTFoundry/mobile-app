@@ -1,0 +1,15 @@
+NBT Manager bug report
+Report: 0123456789abcdef0123456789abcdef
+Phone app: 0.11.0 (android)
+System: Android 14
+Device: Google Pixel 6 oriole
+Language: fr
+About: app doom
+NBT Manager: 0.40.3
+Link: wifi
+Contact: someone@example.org
+Files: manager.log image-1.png
+Masked: 4
+
+Doom freezes when I plug the pad.
+The car was at <ip>, VIN <vin>.

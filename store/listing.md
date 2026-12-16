@@ -43,13 +43,18 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
 
 - **Ads:** no.
 - **App access:** "All functionality requires a car with a BMW NBT Evo head unit running NBT Manager; pairing needs the code shown on the car's screen. Without a car, Apps, More › Downloads and the settings can be opened: Apps downloads signed packages into Downloads. The packages are programs for the car's head unit (QNX); the phone stores and forwards them and never executes them."
-- **Data safety** (changed with 0.2.0 and car crash report upload):
+- **Data safety** (changed with 0.2.0, car crash report upload and bug reports):
   collects data: yes. Encrypted in transit: yes. Deletion request: no.
   - App info and performance → Crash logs: collected, not shared, optional (Analytics and
     Send crash reports from the car, both on by default with separate switches in More › Settings),
     purpose Analytics / App functionality. Car crash reports from all valid applications use a diagnostic-only format filtered on the phone before upload,
     after the crash disclosure. They carry no user or installation identifier; unknown log prose is omitted.
     PCSX crash diagnostics can include emulation settings, disc slot, save-state status, and emulated memory access addresses.
+  - Bug reports (More › Report a problem), only when the user sends one, all optional, collected, not
+    shared, purpose App functionality: Personal info → Email address (the contact, if given);
+    Photos and videos → Photos (pictures the user picks); App activity → Other user-generated
+    content (the description); App info and performance → Diagnostics (masked logs) and Other app
+    performance data; Device or other IDs: none.
   - App activity → App interactions: collected, not shared, required (cold-launch usage
     count with app version, platform, and Android version sent once on cold start via
     `expo-insights`; no switch), purpose Analytics.
@@ -61,7 +66,7 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
     always), with a cold-launch usage ping (always), and with analytics. (Car crash report uploads send no installation id.)
 - **Advertising ID:** no.
 - **Target audience:** 18 and over.
-- **Content rating:** utility; no user-generated content, no sharing of location, no purchases.
+- **Content rating:** utility; no user-generated content shown to others, no sharing of location, no purchases.
 - **News, health, financial, government:** no.
 
 When you open the installer, the app downloads a signed installer action package

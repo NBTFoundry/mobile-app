@@ -5,7 +5,7 @@ import type { WifiCode } from './protocol/wifiCode';
 
 export type Tab = 'apps' | 'car' | 'more';
 /** A page over the tabs, with a Back button. */
-export type Page = 'pairing' | 'installer' | 'cars' | 'licenses' | 'keys' | 'activity' | 'downloads';
+export type Page = 'pairing' | 'installer' | 'cars' | 'licenses' | 'keys' | 'activity' | 'downloads' | 'report';
 /** What an application's page opens. */
 export type AppSection = 'settings' | 'files' | 'page' | 'versions' | 'about' | 'help';
 /** What the Car tab opens. */

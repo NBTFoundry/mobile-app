@@ -35,7 +35,8 @@ const UPLOAD_TIMEOUT_MS = 15_000;
 
 type DevTestConfig = { url: string; allowTestApp: boolean };
 
-async function readDevTestConfig(): Promise<DevTestConfig | undefined> {
+/** Development builds only: an intake of the developer's own, from a file on the phone. */
+export async function readDevTestConfig(): Promise<DevTestConfig | undefined> {
   if (!__DEV__) return undefined;
   try {
     const file = new File(Paths.document, 'crash-test-intake.json');

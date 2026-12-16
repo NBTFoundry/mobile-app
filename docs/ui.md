@@ -66,8 +66,13 @@ flowchart TD
   on the car. The car's name opens Your cars.
 - **More** (`MoreScreen`, `AboutCard`): Settings (language, appearance, theme, betas,
   analytics, car crash reports), When the app opens (connect to the car, off),
-  This phone (Activity, Downloads, Your cars, the installer), About (versions, the app's own
-  update, links, Share details).
+  This phone (Activity, Downloads, Your cars, the installer), Help (Report a problem), About
+  (versions, the app's own update, links, Share details).
+- **Report a problem** (`ReportScreen`, `ReportAttachments`, `ReportQueue`;
+  [bug-reports.md](bug-reports.md)): what it is about (this app, NBT Manager, installing it, an
+  application on the car), the description, attachments (the car's logs read with Add and
+  readable before sending, this app's activity, up to three pictures), an optional contact,
+  Send. Then the report's code; a report without a connection waits in the list below.
 - **Install NBT Manager on a car** (`InstallerScreen`, `installer/wizard.ts`): a 5-step guided
   wizard with Lottie animations and discreet header access to debug logs and connection
   settings: Prepare (release status and download), Connection method (Wi-Fi ENET adapter vs

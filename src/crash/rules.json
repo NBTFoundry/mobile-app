@@ -195,5 +195,71 @@
     2,
     3,
     4
-  ]
+  ],
+  "bug": {
+    "title": "NBT Manager bug report",
+    "maxReportBytes": 16384,
+    "maxLogBytes": 262144,
+    "maxImageBytes": 3145728,
+    "maxParts": 10,
+    "maxImages": 3,
+    "logNamePattern": "^(manager|system|app|crash|phone)$",
+    "headers": {
+      "Report": {
+        "required": true,
+        "maxLen": 32,
+        "pattern": "^[0-9a-f]{32}$"
+      },
+      "Phone app": {
+        "required": true,
+        "maxLen": 48,
+        "pattern": "^[A-Za-z0-9._-]{1,32} \\((android|ios)\\)$"
+      },
+      "System": {
+        "required": false,
+        "maxLen": 32,
+        "pattern": "^(Android|iOS) [A-Za-z0-9.]{1,16}$"
+      },
+      "Device": {
+        "required": false,
+        "maxLen": 64,
+        "pattern": "^[A-Za-z0-9._+-]{1,31}( [A-Za-z0-9._+-]{1,31}){0,5}$"
+      },
+      "Language": {
+        "required": false,
+        "maxLen": 2,
+        "pattern": "^[a-z]{2}$"
+      },
+      "About": {
+        "required": true,
+        "maxLen": 52,
+        "pattern": "^(phone app|NBT Manager|installation|app [a-z0-9_-]{1,48})$"
+      },
+      "NBT Manager": {
+        "required": false,
+        "maxLen": 48,
+        "pattern": "^[A-Za-z0-9._-]{1,48}$"
+      },
+      "Link": {
+        "required": false,
+        "maxLen": 4,
+        "pattern": "^(wifi|usb|none)$"
+      },
+      "Contact": {
+        "required": false,
+        "maxLen": 120,
+        "pattern": "^[^\\n]{1,120}$"
+      },
+      "Files": {
+        "required": false,
+        "maxLen": 160,
+        "pattern": "^[a-z0-9-]{1,12}\\.[a-z]{3,4}( [a-z0-9-]{1,12}\\.[a-z]{3,4}){0,8}$"
+      },
+      "Masked": {
+        "required": true,
+        "maxLen": 6,
+        "pattern": "^[1-9][0-9]{0,5}$"
+      }
+    }
+  }
 }

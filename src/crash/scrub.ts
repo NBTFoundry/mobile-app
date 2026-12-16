@@ -36,7 +36,7 @@ function takeHead(text: string, maxBytes: number): string {
 }
 
 /** Longest UTF-8 valid suffix of `text` fitting within `maxBytes`, trimmed after a newline if possible. */
-function takeTail(text: string, maxBytes: number): string {
+export function takeTail(text: string, maxBytes: number): string {
   if (maxBytes <= 0 || !text) return '';
   let bytes = 0;
   let start = text.length;
