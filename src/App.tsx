@@ -16,7 +16,7 @@ import { loadCars, selectCar, type CarRecord } from './store/cars';
 import { followAppUpdates } from './store/appUpdate';
 import { followPlayUpdates } from './store/playUpdate';
 import { currentCatalog, fetchCatalog, loadCachedCatalog, setLatestCatalog, type Catalog } from './store/catalog';
-import { followReportUploads } from './bugreport/send';
+import { followReportUploads, sendQueued } from './bugreport/send';
 import { flushOutbox, followCrashUploads } from './crash/upload';
 import { bindLibrary } from './store/downloads';
 import { prepareIosStorage } from './store/iosStorage';
@@ -172,6 +172,7 @@ function App() {
     void fetchCatalog().then(next => {
       setCatalog(next);
       void flushOutbox(next);
+      void sendQueued(next);
     }, () => undefined);
   });
   useEffect(() => {
