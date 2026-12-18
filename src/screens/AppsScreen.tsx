@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { installerAvailable } from '../../modules/car-install';
 import type { AppState } from '../App';
-import { install, installAll } from '../car/operations';
+import { install, installAll } from '../car/installs';
 import { compareU64 } from '../protocol/bytes';
 import { appGroups, FOLD_OVER, searchApps } from '../store/appGroups';
 import { appItem, type AppItem } from '../store/appList';

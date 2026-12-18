@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** The app's own small movements, each tied to a state: a link that pulses while it is being
- * made, rows that stand in for a list being read, a line that runs while an action does, and
- * screens that slide in. The pictures of an action are Lottie animations (Lottie.tsx). None of them moves when the phone asks for
+ * made, rows that stand in for a list being read, a line that runs while an action does, a bar
+ * for work with no measure, and screens that slide in. The pictures of an action are Lottie animations (Lottie.tsx). None of them moves when the phone asks for
  * reduced motion (Android: Remove animations). */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -99,6 +99,24 @@ export function RunLine() {
   );
 }
 
+/** A bar for work that has no measure: a part of it runs along the track (kit.tsx's Progress
+ * with nothing to count). With reduced motion the part stays in the middle. */
+export function Indeterminate() {
+  const colors = useColors();
+  const still = useReducedMotion();
+  const [width, setWidth] = useState(0);
+  const loop = useLoop(width > 0, 1500);
+  const part = width * 0.4;
+  return (
+    <View accessibilityRole="progressbar" accessibilityState={{ busy: true }}
+      style={[styles.barTrack, { backgroundColor: colors.line, borderRadius: Math.min(colors.corner, 3) }]}
+      onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      <Animated.View style={[styles.barPart, { backgroundColor: colors.accent, width: part,
+        transform: [{ translateX: still ? (width - part) / 2 : loop.interpolate({ inputRange: [0, 1], outputRange: [-part, width] }) }] }]} />
+    </View>
+  );
+}
+
 /** A screen that slides in when it appears: from the right going deeper, from the left coming
  * back, in place between tabs. Give it a `key` that changes with the screen. */
 export function Enter({ from, style, children }: { from: 'right' | 'left' | 'none'; style?: ViewStyle; children: ReactNode }) {
@@ -123,6 +141,8 @@ const styles = StyleSheet.create({
   skeletonText: { flex: 1, gap: 8 },
   runTrack: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 2, overflow: 'hidden' },
   runLine: { height: 2 },
+  barTrack: { height: 6, overflow: 'hidden' },
+  barPart: { height: 6 },
 });
 
 const makeStyles = (colors: ReturnType<typeof useColors>) => StyleSheet.create({

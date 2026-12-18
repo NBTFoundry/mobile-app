@@ -7,7 +7,8 @@ import { Pressable, RefreshControl, StyleSheet, Text, View, type RefreshControlP
 import type { AppState } from '../App';
 import { useConnection } from '../car/connection';
 import { describeError } from '../car/messages';
-import { install, refreshApps } from '../car/operations';
+import { install } from '../car/installs';
+import { refreshApps } from '../car/operations';
 import { appList, type AppItem, type AppList } from '../store/appList';
 import { checkAppUpdate } from '../store/appUpdate';
 import { fetchCatalog } from '../store/catalog';

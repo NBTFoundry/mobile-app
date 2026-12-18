@@ -107,6 +107,17 @@ flowchart TD
   sends `dismissible` (installer cores before it keep the note without the button).
 - **Activity bar** (`ActivityBar`): over the tabs while an action runs (its picture, a line
   for its progress) and after one failed, until Activity is opened.
+- **Action dialog** (`ActivityDialog`): one action followed where it was started: its
+  picture, a line for what happens now, its bar and percentage while something is measured,
+  then how it ended; Stop following while it runs. A package being installed or updated also
+  shows the steps of the car's own install screen, in the car's words (`InstallTimeline`,
+  `src/car/installSteps.ts`): Receive, Unpack and Check for an update, no Check for a new
+  application, Receive and Install for NBT Manager. Each is to come, under way, done (a tick)
+  or failed (a cross). Receive runs with the upload's percentage, then while the car checks
+  the package; "Confirm on the car." shows only while the car waits for the driver, with
+  Receive done; Unpack and Check have a moving bar, since the car gives no measure of them
+  (the step is read from `/v1/status`'s state and message, which is never shown). "Update
+  all" keeps the picture and one bar.
 
 ## Conventions
 
@@ -126,7 +137,8 @@ flowchart TD
   animations", nothing moves.
 - Progress is measured wherever there is something to measure: a download (the row's bar,
   the button filling), an install or a file being sent (the dialog's bar and percentage,
-  the activity bar's line), the installer's steps.
+  the activity bar's line), the installer's steps. Where the car gives no measure (it unpacks
+  or checks a package), the dialog's bar moves without one.
 - Going online: the app's own update is looked for when the app opens or comes back to the
   front, with no switch. So is the catalog when the app opens, and when the user asks
   (Apps › Check for new versions or a pull on the list). Analytics and scrubbed car crash

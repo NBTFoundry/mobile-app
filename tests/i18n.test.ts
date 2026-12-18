@@ -12,7 +12,7 @@ jest.mock('expo-file-system', () => ({
 jest.mock('../modules/car-link', () => ({ CarLink: {} }));
 jest.mock('../modules/device-key', () => ({ DeviceKey: {} }));
 
-import { describeError, describeManagerAccepted, describeOpening, describeStatus } from '../src/car/messages';
+import { describeError, describeInstall, describeManagerAccepted, describeOpening, describeStatus } from '../src/car/messages';
 import {
   LANGUAGES, catalogs, currentChoice, currentLanguage, languageFor, setChoice, setSystemLocale, t, tn,
 } from '../src/i18n';
@@ -95,6 +95,19 @@ describe('languages', () => {
       .toBe('Terminé. NBT Manager redémarre maintenant avec cette version.');
     expect(describeManagerAccepted({ state: 'installed', message: 'NBT Manager 0.5.2 starts when App Manager opens again' }))
       .toBe('Terminé. Il démarre à la prochaine ouverture d’App Manager.');
+    // An install says the step the car is at, never the car's own message.
+    expect(describeInstall({ state: 'installing', message: 'Installing update' }, { steps: ['receive', 'unpack', 'check'], done: 1, active: true }))
+      .toBe('La voiture décompresse le paquet.');
+    expect(describeInstall({ state: 'installing', message: 'Checking application health' }, { steps: ['receive', 'unpack', 'check'], done: 2, active: true }))
+      .toBe('La voiture vérifie que l’application fonctionne.');
+    expect(describeInstall({ state: 'installing', message: 'Anything' }, { steps: ['receive', 'install'], done: 1, active: true }))
+      .toBe('Installation sur la voiture.');
+    expect(describeInstall({ state: 'verified', message: 'Review and confirm on the car' }, { steps: ['receive', 'unpack'], done: 1, active: false }))
+      .toBe('Confirmez sur la voiture.');
+    expect(describeInstall({ state: 'installed', message: 'NBT Manager 0.43.0 starts in a moment' }, { steps: ['receive', 'install'], done: 1, active: true }))
+      .toBe(t('op.managerRestarting'));
+    expect(describeInstall({ state: 'installed', message: 'Update installed' }, { steps: ['receive', 'unpack', 'check'], done: 3, active: false }))
+      .toBe('Installé.');
     expect(describeOpening({ kind: 'by-hand', reason: 'moving' }))
       .toBe('Arrêtez d’abord la voiture. Ouvrez App Manager sur la voiture ; l’action continue dès son ouverture.');
     expect(describeError(new CarError(413, 'phone-size')))

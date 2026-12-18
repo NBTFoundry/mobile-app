@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { installerAvailable } from '../../modules/car-install';
 import type { AppState } from '../App';
-import { install } from '../car/operations';
+import { install } from '../car/installs';
 import type { AppItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
 import { listsNewest } from '../store/catalog';

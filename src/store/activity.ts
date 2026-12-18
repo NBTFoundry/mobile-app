@@ -7,6 +7,12 @@ export type ActivityPhase = 'running' | 'done' | 'failed' | 'refused';
  * waiting for the driver at the car's screen, or the car working. */
 export type ActivityStage = 'connect' | 'transfer' | 'confirm' | 'working';
 
+/** The steps of an install, by the names the car's own screen gives them. */
+export type InstallStep = 'receive' | 'unpack' | 'install' | 'check';
+/** Where an install is among its steps (car/installSteps.ts): `done` of them finished, and the
+ * next one under way (`active`) or not begun (joining the car, the driver's review). */
+export type InstallPlace = { steps: readonly InstallStep[]; done: number; active: boolean };
+
 export type Activity = {
   id: number;
   carName: string;
@@ -17,6 +23,8 @@ export type Activity = {
   /** `connect` when unset. */
   stage?: ActivityStage;
   progress?: number;
+  /** A package being installed or updated; no other action has it. */
+  install?: InstallPlace;
   digits?: string;
   startedAt: number;
 };

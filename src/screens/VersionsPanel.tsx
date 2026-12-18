@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { AppState } from '../App';
-import { install } from '../car/operations';
+import { install } from '../car/installs';
 import { compareU64 } from '../protocol/bytes';
 import { fileFormat } from '../protocol/packageHeader';
 import { versionsOf, waitFor, type AppItem, type VersionItem } from '../store/appList';

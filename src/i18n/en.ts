@@ -627,8 +627,15 @@ export const en = {
   'status.keyAdded': 'Developer key added.',
   'status.keyRemoved': 'Developer key removed.',
   'status.checking': 'The car is checking the package.',
+  'status.unpacking': 'The car is unpacking the package.',
+  'status.health': 'The car is checking that it runs.',
   'status.staged': "Checked; the car waits for the others.",
   'status.failedBecause': '{base} {reason}.',
+  // The car's own words for its install steps (NBT Manager, src/gui/text: step_*).
+  'step.receive': 'Receive',
+  'step.unpack': 'Unpack',
+  'step.install': 'Install',
+  'step.check': 'Check',
 
   'opening.waking': 'Asking the car to open App Manager.',
   'opening.opening': 'App Manager is opening on the car.',

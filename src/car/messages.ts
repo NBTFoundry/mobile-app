@@ -5,6 +5,7 @@ import { StoppedFollowing } from '../protocol/actions';
 import { ProtocolError } from '../protocol/bytes';
 import type { OpeningEvent } from '../protocol/opening';
 import type { Status } from '../protocol/replies';
+import type { InstallPlace, InstallStep } from '../store/activity';
 import { DeveloperKeyError } from '../protocol/developerKey';
 import { CarError, LinkError } from '../protocol/session';
 import { CatalogError } from '../store/catalog';
@@ -122,6 +123,22 @@ export function describeStatus(status: Status): string {
   // The car's own text (English) only adds something when it explains a failure.
   return status.state === 'failed' && status.message
     ? t('status.failedBecause', { base, reason: status.message }) : base;
+}
+
+/** The line for the step the car is at; NBT Manager's own step has `status.installing`. */
+const STEP_LINE: Partial<Record<InstallStep, Key>> = { unpack: 'status.unpacking', check: 'status.health' };
+
+/** An install's line: the step the car is at while it installs (its own message is only read
+ * for the step, car/installSteps.ts), else what any action says. */
+export function describeInstall(status: Status, place: InstallPlace): string {
+  const step = place.steps[place.done];
+  if (status.state === 'installing') {
+    const line = step && STEP_LINE[step];
+    if (line) return t(line);
+  }
+  // NBT Manager took its release: it restarts with it before the phone reads the car again.
+  if (status.state === 'installed' && step === 'install' && managerRestarts(status)) return t('op.managerRestarting');
+  return describeStatus(status);
 }
 
 /** An update batch after its last package (PROTOCOL.md "Update batches"): its review on the car,
