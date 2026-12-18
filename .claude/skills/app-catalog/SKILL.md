@@ -8,7 +8,7 @@ description: Maintain the online application catalog, landing page and phone app
 | Side | Files |
 | --- | --- |
 | `NBTFoundry/NBTFoundry.github.io` (checkout `../NBTFoundry.github.io`) | `apps.json` (the allowlist), `tools/build_catalog.py` (writes `catalog.json`), `tools/play_build.py` and `tools/testflight_build.py` (read `NBTFoundry/mobile-app`'s `store-builds/builds.json`), `tools/nbt_files.py` (verifies packages), `tools/catalog_icons.py` (copies repository PNGs), `site/`, `tools/render_site.py`, `.github/workflows/pages.yml` |
-| Phone (this repository) | `src/store/catalog.ts` (parse, cache, `releaseFor`, `onlineUpdate`), `src/store/appIcons.ts` (artwork validation/cache), `src/protocol/packageIcon.ts` (local package presentation), `src/car/appIcons.ts` (installed car icons), `src/store/appList.ts`, `src/ui/AppIcon.tsx`, `tests/catalog.test.ts`, `tests/appIcons.test.ts` |
+| Phone (this repository) | `src/store/catalog.ts` (parse, cache, `releaseFor`, `onlineUpdate`), `src/store/appIcons.ts` (artwork validation/cache), `src/store/appCovers.ts` (screenshots), `src/protocol/packageIcon.ts` (local package presentation), `src/car/appIcons.ts` (installed car icons), `src/store/appList.ts`, `src/ui/AppIcon.tsx`, `tests/catalog.test.ts`, `tests/appIcons.test.ts` |
 
 The workflow runs on push, when a release run starts it (the manager's
 `update-catalog` action, last job of `release.yml` and `app-release.yml`, with
@@ -50,6 +50,13 @@ An app-only icon update ships with that app and a catalog rebuild.
   read only the reserved presentation entries within the scan limit; keep game
   data out of preview decoding. Native reader changes require a store build
   (phone-build).
+
+- **Screenshots:** `cover: "screens/<name>.webp"` in the website's `apps.json` (8:3, in
+  `site/screens/`, with its `.license` file) is the landing page's capture and the phone's
+  screenshot on the application's page in Discover. The builder adds `coverSha256` from the
+  file; the phone (`src/store/appCovers.ts`, `src/ui/AppCover.tsx`) takes WebP only, at most
+  400 KB, from the catalog origin's `screens/`, checked against that digest, fetched when the
+  page opens. Tests: `tests/appCovers.test.ts`.
 
 Check missing, malformed, oversized and stale-version artwork with
 `tests/appIcons.test.ts`; repository lookup changes also run the website's

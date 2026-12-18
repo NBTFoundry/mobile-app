@@ -144,6 +144,21 @@ it('refuses another schema and leaves out a malformed application', () => {
   expect(catalog.apps.map(a => a.id)).toEqual(['gauges']);
 });
 
+it('reads an application\'s title and screenshot, and leaves out those it cannot trust', () => {
+  const digest = 'c'.repeat(64);
+  const app = (extra: object) => catalogOf({ id: 'doom', repo: 'NBTFoundry/nf-doom', name: 'Doom', summary: 'A game.', license: 'GPL',
+    category: 'game', releases: [], ...extra }).apps[0]!;
+  expect(app({ title: 'The 1993 shooter', cover: 'screens/doom.webp', coverSha256: digest })).toMatchObject({
+    title: 'The 1993 shooter', cover: { uri: 'https://nbtfoundry.github.io/screens/doom.webp', sha256: digest } });
+  // No digest, another folder, another site, a PNG: no screenshot, and the application stays.
+  for (const extra of [{ cover: 'screens/doom.webp' }, { cover: 'icons/doom.webp', coverSha256: digest },
+    { cover: 'https://evil.test/screens/doom.webp', coverSha256: digest }, { cover: 'screens/doom.png', coverSha256: digest },
+    { cover: 'screens/../doom.webp', coverSha256: digest }, { title: 'x'.repeat(41) }, { title: 7 }, { title: null, cover: null }]) {
+    expect(app(extra)).toMatchObject({ id: 'doom' });
+    expect([app(extra).cover, app(extra).title]).toEqual([undefined, undefined]);
+  }
+});
+
 it('accepts crashIntake only under HTTPS on Scaleway fr-par functions', () => {
   const base = { schema: 1, generated: '2026-11-23T09:00:00Z', apps: [] };
   expect(parseCatalog({ ...base, crashIntake: 'https://crash-intake-abc.functions.fnc.fr-par.scw.cloud' }, 1).crashIntake)

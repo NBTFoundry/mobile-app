@@ -75,8 +75,10 @@ function Settings({ car, appId }: { car: CarRecord; appId: string }) {
 }
 
 /** What the application says about itself and where it comes from. */
-function About({ item }: { item: AppItem }) {
-  const release = item.online ?? item.entry?.releases.find(r => r.version === (item.held?.info.version ?? item.installed?.version));
+export function About({ item }: { item: AppItem }) {
+  // The release in question: to take, on this phone or on the car, else the one that waits.
+  const release = item.online ?? item.entry?.releases.find(r => r.version === (item.held?.info.version ?? item.installed?.version))
+    ?? item.entry?.releases.find(r => r.version === item.wait?.version);
   const info = item.held?.info ?? release;
   const size = release?.files.reduce((sum, f) => sum + f.size, 0);
   return <>

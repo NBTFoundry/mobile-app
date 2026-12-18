@@ -3,25 +3,20 @@
  * rest behind a few rows, each a page of its own (AppSections.tsx), then Uninstall. */
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { installerAvailable } from '../../modules/car-install';
 import type { AppState } from '../App';
-import { install, uninstall } from '../car/operations';
+import { uninstall } from '../car/operations';
 import { PERM } from '../protocol/permissions';
 import type { AppSection } from '../route';
 import { appItem, takesFiles, type AppItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
-import { listsNewest } from '../store/catalog';
-import { isDownloading, startDownload, useDownloads } from '../store/downloads';
 import { useBetas } from '../store/preferences';
 import { aboutText } from '../ui/about';
 import { AppIcon } from '../ui/AppIcon';
-import { Body, Button, IconTile, Panel, ProgressButton, Row, Strong, Title, formatSize } from '../ui/kit';
-import { Lottie } from '../ui/Lottie';
+import { Body, Button, IconTile, Row, Title } from '../ui/kit';
 import { t } from '../i18n';
 import { Dialog } from '../ui/Dialog';
-import { ActivityDialog } from './ActivityDialog';
 import { AppSectionScreen } from './AppSections';
-import { WaitNote } from './WaitNote';
+import { NextStep } from './NextStep';
 
 /** What the step brings, in two lines: what is new in that release, else what the application is. */
 function leadOf(item: AppItem): string | undefined {
@@ -35,11 +30,7 @@ export function AppScreen({ state, car, appId, section }: {
   state: AppState; car?: CarRecord; appId: string; section?: AppSection;
 }) {
   const betas = useBetas();
-  const download = useDownloads()[appId];
-  /** An install or update followed in a modal. */
-  const [following, setFollowing] = useState<number>();
   const [confirming, setConfirming] = useState(false);
-  const [opened] = useState(() => Date.now());
   const item = appItem(appId, car, state.library, state.catalog, betas);
   if (section) return <AppSectionScreen state={state} car={car} item={item} section={section} />;
 
@@ -49,11 +40,6 @@ export function AppScreen({ state, car, appId, section }: {
   const hasPage = installedApp && state.library.some(e => e.info.app === appId && (e.info.permissions ?? 0) & PERM.companion);
   // Files, unless what the phone knows of the version on the car says it takes none.
   const hasFiles = installedApp && takesFiles(item, state.library) !== false;
-  const size = item.online?.files.reduce((sum, f) => sum + f.size, 0) ?? 0;
-  const lead = leadOf(item);
-  const send = () => {
-    if (car && item.held) void install(car, item.held, setFollowing).then(() => state.reloadCars());
-  };
   const open = (next: AppSection) => state.go({ app: appId, carId: car?.id, section: next });
   // Confirmed on the car; Activity follows it.
   const remove = async () => {
@@ -73,37 +59,7 @@ export function AppScreen({ state, car, appId, section }: {
           : item.installed ? t('app.onCar', { car: car.name, version: item.installed.version }) : car.name}</Body>
       </View>
     </View>
-    {item.step === 'get' && item.entry && item.online ? <Panel>
-      <View style={styles.lead}><Strong>{t('app.online', { version: item.online.version })}</Strong>
-        {lead ? <Body lines={2} muted>{lead}</Body> : null}</View>
-      {isDownloading(download)
-        ? <ProgressButton value={download.fraction} label={t('store.downloading', { percent: Math.floor(download.fraction * 100) })} />
-        : <Button label={t('store.download', { size: formatSize(size) })} onPress={() => startDownload(item.entry!, item.online!)} />}
-      {download && !isDownloading(download) ? <Body>{download.problem}</Body> : null}
-    </Panel> : item.step !== 'none' && item.held ? <Panel>
-      <View style={styles.lead}><Strong>{t('app.isReady', { version: item.held.info.version })}</Strong>
-        {lead ? <Body lines={2} muted>{lead}</Body> : null}</View>
-      <Button label={t(item.step === 'update' ? 'app.updateTo' : 'app.installVersion', { version: item.held.info.version })}
-        onPress={send} />
-    </Panel> : item.wait ? <Panel>
-      <View style={styles.lead}><Strong>{t('app.online', { version: item.wait.version })}</Strong>
-        {lead ? <Body lines={2} muted>{lead}</Body> : null}</View>
-      <WaitNote state={state} car={car} reason={item.wait.reason} name={item.name} version={item.wait.version}
-        format={item.wait.format} />
-    </Panel> : !car && manager && item.held && installerAvailable ? <Panel>
-      <Strong>{t('app.isReady', { version: item.held.info.version })}</Strong>
-      <Body muted>{t('app.managerInstallerReady')}</Body>
-      <Button label={t('car.startInstall')} onPress={() => state.go({ tab: 'car', page: 'installer' })} />
-    </Panel> : !car ? <Panel>
-      {lead ? <Body lines={3} muted>{lead}</Body> : null}
-      <Body>{t('app.pairToInstall')}</Body>
-      <Button label={t('apps.goToCar')} onPress={() => state.go({ tab: 'car' })} />
-    </Panel> : item.onCar ? (listsNewest(state.catalog, appId, opened) ? <View style={styles.done}>
-      <Lottie name="done" size={32} /><Body muted>{t('common.upToDate')}</Body>
-    </View> : null) : <Panel>
-      <Body muted>{t('app.addPackage')}</Body>
-      <Button label={t('app.openLibrary')} kind="plain" onPress={() => state.go({ tab: 'more', page: 'downloads' })} />
-    </Panel>}
+    <NextStep state={state} car={car} item={item} lead={leadOf(item)} />
     <View>
       {installedApp ? <>
         <Row icon={<IconTile name="sliders" />} title={t('app.settings')} detail={t('app.settingsDetail')} onPress={() => open('settings')} />
@@ -124,8 +80,6 @@ export function AppScreen({ state, car, appId, section }: {
       <Body>{t('app.uninstallBody', { app: item.name })}</Body>
       <Button label={t('app.requestUninstall')} kind="danger" onPress={() => void remove()} />
     </Dialog> : null}
-    {following !== undefined ? <ActivityDialog id={following} onClose={() => setFollowing(undefined)}
-      note={manager ? t('app.managerFinish') : undefined} /> : null}
   </ScrollView>;
 }
 
@@ -133,6 +87,4 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1, padding: 20, paddingBottom: 32, gap: 20 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   heroText: { flex: 1, gap: 2 },
-  done: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  lead: { gap: 4 },
 });

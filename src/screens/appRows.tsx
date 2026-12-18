@@ -44,9 +44,11 @@ export type AppRows = {
   follow: (activity: number | undefined) => void;
   askSetup: () => void;
   askBetas: () => void;
-  /** An application with its next step; greyed until a car is paired. */
+  /** An application with its next step as a button (before a car is paired, the button says to
+   * pair one); a press opens its page. */
   row: (item: AppItem) => ReactNode;
-  /** The same in the catalog: what the car already runs is marked, its next step left to Apps. */
+  /** The same in the catalog, where the page is the store's (StoreScreen); what the car already
+   * runs is greyed, marked and does nothing: it is on Apps. */
   catalogRow: (item: AppItem) => ReactNode;
   header: (title: string) => ReactNode;
   /** When the catalog was read and the button that reads it again; any problem doing so. */
@@ -104,29 +106,22 @@ export function useAppRows(state: AppState): AppRows {
   const icon = (item: AppItem) => <AppIcon id={item.id} name={item.name} artwork={item.artwork} localKey={item.iconKey} />;
   const row = (item: AppItem) => {
     const download = downloads[item.id];
-    if (!car) {
-      return (
-        <Row key={item.id} dimmed icon={icon(item)} title={item.name} detail={detailOf(item, download)} detailLines={1}
-          onPress={() => setSetupPrompt(true)}
-          right={<Pill dim label={t(item.held && !item.online ? 'app.tagInstall' : 'apps.get')}
-            onPress={() => setSetupPrompt(true)} />} />
-      );
-    }
     const busy = isDownloading(download);
     return (
       <Row key={item.id} icon={icon(item)} title={item.name} detail={detailOf(item, download)}
         detailLines={1} onPress={() => state.go({ app: item.id })}
-        right={busy ? undefined : item.wait ? <Pill dim onPress={() => setWaiting(item)}
-          label={t(item.onCar ? 'app.tagUpdate' : 'apps.get')} />
-          : item.step === 'none' ? undefined : <Pill filled={item.step !== 'get'} onPress={() => act(item)}
-            label={t(item.step === 'get' ? 'apps.get' : item.step === 'update' ? 'app.tagUpdate' : 'app.tagInstall')} />}>
+        right={busy ? undefined : !car ? <Pill dim label={t(item.held && !item.online ? 'app.tagInstall' : 'apps.get')}
+          onPress={() => setSetupPrompt(true)} />
+          : item.wait ? <Pill dim onPress={() => setWaiting(item)} label={t(item.onCar ? 'app.tagUpdate' : 'apps.get')} />
+            : item.step === 'none' ? undefined : <Pill filled={item.step !== 'get'} onPress={() => act(item)}
+              label={t(item.step === 'get' ? 'apps.get' : item.step === 'update' ? 'app.tagUpdate' : 'app.tagInstall')} />}>
         {busy ? <Progress value={download.fraction} /> : null}
       </Row>
     );
   };
   const catalogRow = (item: AppItem) => (car && item.onCar
-    ? <Row key={item.id} icon={icon(item)} title={item.name} detail={item.installed?.version} detailLines={1}
-      tag={t('app.tagInstalled')} onPress={() => state.go({ app: item.id })} />
+    ? <Row key={item.id} dimmed icon={icon(item)} title={item.name} detail={item.installed?.version} detailLines={1}
+      tag={t('app.tagInstalled')} />
     : row(item));
 
   return {

@@ -206,6 +206,8 @@ export const fr: Messages = {
   'store.details': '{size} · Publiée le {date}',
   'store.licence': 'Licence : {licence}',
   'store.source': 'Code source',
+  'store.screenshot': "Capture d’écran de {app}",
+  'store.openInstalled': "Ouvrir dans Applications",
 
   'library.title': "Téléchargements",
   'library.already': "Déjà téléchargé.",

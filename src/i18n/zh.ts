@@ -206,6 +206,8 @@ export const zh: Messages = {
   'store.details': '{size} · 发布于 {date}',
   'store.licence': '许可证：{licence}',
   'store.source': '源代码',
+  'store.screenshot': "{app} 的截图",
+  'store.openInstalled': "在“应用”中打开",
 
   'library.title': "下载",
   'library.already': "已下载。",

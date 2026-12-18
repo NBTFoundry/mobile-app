@@ -9,7 +9,8 @@ Without a paired car the app opens on Car, which pairs one.
 ```mermaid
 flowchart TD
   APPS["Apps<br/>updates · on the car"] --> APP["An application<br/>its next step: download, install, update"]
-  DISC["Discover<br/>the catalog by category · search"] --> APP
+  DISC["Discover<br/>the catalog by category · search"] --> STORE["An application in Discover<br/>next step · screenshot · description"]
+  STORE --> VER
   APP --> SET["Settings<br/>values · Start with the car"]
   APP --> FILES["Files<br/>list · add · delete<br/>(an application that takes files)"]
   APP --> PAGE["Phone page<br/>(an application that has one)"]
@@ -45,17 +46,25 @@ flowchart TD
   installs it alone (it can restart iDrive; the applications follow with Update all once it is back),
   *Applications only* runs the rest.
 - **Discover** (`DiscoverScreen`): the catalog, with the packages on this phone it does not
-  list: every application in the catalog's order, *Get* then *Install* as its button; what the
-  car already runs is marked *Installed* and its update is left to Apps. With more than six
+  list: every application in the catalog's order, *Get* then *Install* as its button; a row
+  opens the application's page in Discover. What the car already runs is greyed, marked
+  *Installed* and does nothing: it is on Apps. With more than six
   applications they fold by category (the catalog's `tool`, `game`, `emulator`, in its order;
   anything else under *Other*): one line per category with its first icons, its applications'
   names and their count; a press shows its rows; they start folded and fold again when the app
   closes (`store/folds.ts`). The search field (`searchApps`: name, id, summary or category, any
   case or accent) replaces the list with the applications found; it is kept until the app
-  closes. With betas off, a row counts the applications that have only betas. Greyed until a
-  car is paired.
-- **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
-  one panel for the next step. The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page
+  closes. With betas off, a row counts the applications that have only betas. Before a car is
+  paired the pages open all the same, and the buttons say to pair one.
+- **An application in Discover** (`StoreScreen`): as a store shows it. Its icon, name, the
+  catalog's `title` and its category; its next step (`NextStep`, the panel the application's
+  page has: download, then install); its screenshot when the catalog has one (`AppCover`,
+  `store/appCovers.ts`: the catalog's `cover`, a WebP of the site's `screens/`, fetched when
+  the page opens, checked against `coverSha256`, cached); what it says about itself, what is
+  new, its permissions, licence, size and source; then Versions. Once the car runs it, *Open in
+  Apps* leads to its page there.
+- **An application** (`AppScreen`, `AppSections`), from Apps or Car: its icon, where it stands on the car, and
+  one panel for the next step (`NextStep`). The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page
   are read when their page opens. Files shows unless the version on the car takes none
   (capability `files`, from its package on the phone or the catalog's `uses`; unknown: shown).
 - **Settings** and a phone page's choices (`ChoiceField`, `fieldKind`): each in the field its

@@ -42,6 +42,7 @@ import { LicensesScreen } from './screens/LicensesScreen';
 import { MoreScreen } from './screens/MoreScreen';
 import { PairScreen } from './screens/PairScreen';
 import { ReportScreen } from './screens/ReportScreen';
+import { StoreScreen } from './screens/StoreScreen';
 import { TabBar } from './screens/TabBar';
 import { StoreBar, UpdateBar } from './screens/UpdateBar';
 import { WhatsNewSheet } from './screens/WhatsNewSheet';
@@ -212,6 +213,8 @@ function App() {
   else if (route.page === 'activity') screen = <ActivityScreen />;
   else if (route.page === 'downloads') screen = <DownloadsScreen state={state} />;
   else if (route.page === 'report') screen = <ReportScreen state={state} />;
+  // From Discover an application opens as a store shows it; its sections are the usual ones.
+  else if (route.app && route.tab === 'discover' && !route.section) screen = <StoreScreen state={state} appId={route.app} />;
   else if (route.app && (!route.carId || appCar)) {
     screen = <AppScreen state={state} car={appCar} appId={route.app} section={route.section} />;
   }

@@ -206,6 +206,8 @@ export const ja: Messages = {
   'store.details': '{size} · {date} 公開',
   'store.licence': 'ライセンス：{licence}',
   'store.source': 'ソースコード',
+  'store.screenshot': "{app} のスクリーンショット",
+  'store.openInstalled': "「アプリ」で開く",
 
   'library.title': "ダウンロード",
   'library.already': "すでにダウンロード済みです。",

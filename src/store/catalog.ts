@@ -8,6 +8,7 @@ import { parseInstallerCores, type InstallerCore } from '../installer/core/catal
 import { File, Paths } from 'expo-file-system';
 import { compareU64, isHex, isU64 } from '../protocol/bytes';
 import { parsePropertyLine, type PackageProperty } from '../protocol/packageHeader';
+import { parseCover, type AppCover } from './appCovers';
 import { parseArtwork, type AppArtwork } from './appIcons';
 import type { CarApp } from '../protocol/replies';
 
@@ -31,7 +32,10 @@ export type CatalogRelease = { artwork?: AppArtwork; version: string; sequence: 
   /** What is new, from the release's page: "### Heading", "- item" or a sentence per line. */
   notes: string[]; files: CatalogFile[] };
 export type CatalogApp = { id: string; name: string; summary: string; repo: string; license: string;
-  category: string; artwork?: AppArtwork; releases: CatalogRelease[] };
+  category: string; artwork?: AppArtwork;
+  /** What it is in a few words, when that says more than its name; its screenshot. Both optional:
+   * the application's page in Discover shows them. */
+  title?: string; cover?: AppCover; releases: CatalogRelease[] };
 /** This app's newest build on Google Play: its version, version code and runtime (its native side). */
 export type CatalogPhone = { version: string; build: number; runtime: string };
 /** A newer Play build the catalog saw first at `seen` (ms) and holds back while it may be in review. */
@@ -163,7 +167,9 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
       if (!ID.test(id) || !REPO.test(repo) || seen.has(id)) bad();
       const releases = list(a.releases, RELEASES_MAX).map(r => parseRelease(r, repo, id));
       apps.push({ id, repo, releases, artwork: parseArtwork(a.icon, a.iconSha256), name: text(a.name, 40), summary: text(a.summary, 160),
-        license: text(a.license, 80), category: text(a.category, 20) });
+        license: text(a.license, 80), category: text(a.category, 20),
+        title: typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 40 && PRINTABLE.test(a.title) ? a.title : undefined,
+        cover: parseCover(a.cover, a.coverSha256) });
       seen.add(id);
     } catch (error) {
       if (!(error instanceof CatalogError)) throw error;

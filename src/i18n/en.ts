@@ -208,6 +208,8 @@ export const en = {
   'store.details': '{size} · Released {date}',
   'store.licence': 'Licence: {licence}',
   'store.source': 'Source code',
+  'store.screenshot': "Screenshot of {app}",
+  'store.openInstalled': "Open in Apps",
 
   'library.title': "Downloads",
   'library.already': "Already downloaded.",
