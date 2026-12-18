@@ -270,7 +270,7 @@ export const zh: Messages = {
   'installer.thirdPartyEyebrow': '其他 iDrive 插件',
   'installer.thirdPartyConnector': '连接器 {ids}',
   'installer.thirdPartyFocus': '焦点 {ids}',
-  'installer.thirdPartyIdConflict': '与 NBT Manager ID 冲突。',
+  'installer.thirdPartyIdConflict': '与 NBT Manager 使用相同的 iDrive ID，iDrive 无法同时运行两者：App Manager 菜单项可能无响应，此插件也可能停止工作。请移除它，或保留它并不要安装 NBT Manager。',
   'installer.thirdPartyAaConflict': '独立版 Android Auto：可能会在蓝牙和 USB 上与 NBT Manager 的 Android Auto 冲突。',
   'installer.thirdPartyNbtappConflict': 'NBTApps：可能会在蓝牙上发生冲突。',
   'installer.thirdPartyRemove': '移除…',

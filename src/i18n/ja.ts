@@ -270,7 +270,7 @@ export const ja: Messages = {
   'installer.thirdPartyEyebrow': '他の iDrive プラグイン',
   'installer.thirdPartyConnector': 'コネクタ {ids}',
   'installer.thirdPartyFocus': 'フォーカス {ids}',
-  'installer.thirdPartyIdConflict': 'NBT Manager の ID と競合しています。',
+  'installer.thirdPartyIdConflict': 'NBT Manager と同じ iDrive ID を使用しており、iDrive は両方を動かせません。App Manager の項目が反応しなくなったり、このプラグインが動かなくなったりすることがあります。削除するか、残す場合は NBT Manager をインストールしないでください。',
   'installer.thirdPartyAaConflict': '単体版 Android Auto：Bluetooth および USB で NBT Manager の Android Auto と競合する場合があります。',
   'installer.thirdPartyNbtappConflict': 'NBTApps：Bluetooth で競合する場合があります。',
   'installer.thirdPartyRemove': '削除…',

@@ -270,7 +270,7 @@ export const fr: Messages = {
   'installer.thirdPartyEyebrow': 'Autres plugins iDrive',
   'installer.thirdPartyConnector': 'Connecteur {ids}',
   'installer.thirdPartyFocus': 'Focus {ids}',
-  'installer.thirdPartyIdConflict': 'Entre en conflit avec les identifiants de NBT Manager.',
+  'installer.thirdPartyIdConflict': 'Utilise les mêmes identifiants iDrive que NBT Manager, et iDrive ne peut pas faire fonctionner les deux : l’entrée App Manager peut ne pas répondre et ce plugin peut cesser de fonctionner. Supprimez-le, ou gardez-le et n’installez pas NBT Manager.',
   'installer.thirdPartyAaConflict': 'Android Auto autonome : peut entrer en concurrence avec l’Android Auto de NBT Manager en Bluetooth et USB.',
   'installer.thirdPartyNbtappConflict': 'NBTApps : peut entrer en concurrence en Bluetooth.',
   'installer.thirdPartyRemove': 'Supprimer…',
