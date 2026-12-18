@@ -11,9 +11,9 @@ Writes, framed as a phone on a transparent background:
                       when the emulator reaches it)
   mobile-car.png      the Car tab (dark)
   mobile-app.png      an application's page with its update (dark)
-  mobile-more.png     More: settings, this phone, About (light)
-  mobile-pairing.png  pairing: the code to compare with the car (light)
-  mobile-install.webp an install, from the request to the car's approval
+  mobile-more.png     More: settings, this phone, About (dark)
+  mobile-pairing.png  pairing: the code to compare with the car (dark)
+  mobile-install.webp an install, from the request to the car's approval (dark)
 With --themes <folder>, also theme-bmw.png, theme-mini.png and theme-supra.png there: the
 Apps tab (dark) in each make's theme, for the website's slides.
 
@@ -314,8 +314,7 @@ def install(dev, car, app, version):
 
 
 def theme_shots(dev, shots):
-    """The Apps tab (dark) in each make's theme; leaves More open, in the light."""
-    dev.night(True)
+    """The Apps tab (dark) in each make's theme; leaves More open."""
     for theme in (*THEMES, 'Like the car'):
         dev.tab('More')
         dev.tap('Theme')
@@ -323,7 +322,6 @@ def theme_shots(dev, shots):
         if theme in THEMES:
             dev.tab('Apps')
             dev.screenshot(shots / f'theme-{theme.lower()}.png')
-    dev.night(False)
 
 
 def frame_parts(tmp):
@@ -434,7 +432,7 @@ def main():
                 files = make_packages(car, tmp)
                 dev.run('reverse', f'tcp:{args.metro_port}', f'tcp:{args.metro_port}')
                 dev.shell('pm', 'clear', PACKAGE)
-                dev.night(False)
+                dev.night(True)                      # every capture in the dark but the Apps tab's light one
                 dev.demo_mode(True)
                 for file in files:
                     dev.run('push', str(file), f'/sdcard/Download/{file.name}')
@@ -460,6 +458,7 @@ def main():
                     dev.wait_prefix('Checked ', timeout=25)
                 except SystemExit:
                     print('no catalog: the Apps tab is captured without it')
+                dev.night(False)
                 dev.screenshot(shots / 'apps-light.png')
                 dev.night(True)
                 dev.screenshot(shots / 'apps-dark.png')
@@ -470,7 +469,6 @@ def main():
                 dev.tab('Car')
                 dev.wait('Health')
                 dev.screenshot(shots / 'car.png')
-                dev.night(False)
                 dev.tab('More')
                 dev.wait('Appearance')
                 dev.screenshot(shots / 'more.png')
