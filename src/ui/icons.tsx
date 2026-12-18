@@ -7,6 +7,7 @@ type Shape = string | ['c', number, number, number] | ['r', number, number, numb
 
 const ICONS = {
   apps: [['r', 4, 4, 7, 7, 1.5], ['r', 13, 4, 7, 7, 1.5], ['r', 4, 13, 7, 7, 1.5], ['r', 13, 13, 7, 7, 1.5]],
+  compass: [['c', 12, 12, 9], 'M15.5 8.5l-2 5-5 2 2-5z'],
   car: [['r', 3, 6, 18, 10, 2], 'M9 20h6M12 16v4'],
   more: [['c', 5, 12, 1.2], ['c', 12, 12, 1.2], ['c', 19, 12, 1.2]],
   activity: ['M3 12h4l3-7 4 14 3-7h4'],

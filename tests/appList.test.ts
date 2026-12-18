@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** One list from the car, the downloads and the catalog: each application once, with its next step. */
-import { appGroups, searchApps } from '../src/store/appGroups';
+import { appGroups, catalogOrder, searchApps } from '../src/store/appGroups';
 import { appItem, appList, takesFiles, versionsOf } from '../src/store/appList';
 import type { CarRecord } from '../src/store/cars';
 import type { Catalog, CatalogApp } from '../src/store/catalog';
@@ -205,6 +205,12 @@ describe('categories', () => {
     expect(appGroups(list.more, all).map(g => [g.category, g.items.length])).toEqual([['emulator', 2]]);
     expect(appGroups(list.onCar, all).map(g => [g.category, g.items.length])).toEqual([['tool', 4]]);
     expect(appGroups([], all)).toEqual([]);
+  });
+
+  it('lists the catalog in its own order, what it does not list after', () => {
+    const all = catalog(...tools, ...emulators);
+    const list = appList(car([['f', '1.0.0', '1'], ['zz', '1', '1'], ['b', '1.0.0', '1']]), [held('local', '1', '1')], all, false);
+    expect(catalogOrder([...list.onCar, ...list.more], all).map(i => i.id)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'zz', 'local']);
   });
 
   it('searches names, ids, summaries and category names, whatever the case and the accents', () => {

@@ -12,6 +12,9 @@ it('goes back one level at a time, then to the first tab, then out of the app', 
   expect(back({ tab: 'more', page: 'report' })).toEqual({ tab: 'more' });
   expect(back({ tab: 'more' })).toEqual({ tab: 'apps' });
   expect(back({ tab: 'car' })).toEqual({ tab: 'apps' });
+  expect(back({ tab: 'discover' })).toEqual({ tab: 'apps' });
+  // An application opened from the catalog goes back to it.
+  expect(back({ tab: 'discover', app: 'doom', carId: 'c1' })).toEqual({ tab: 'discover' });
   expect(back({ tab: 'apps' })).toBeUndefined();
 });
 
@@ -26,7 +29,7 @@ it('counts a page, an application and a tool as one level below a tab', () => {
 
 it('names each screen apart', () => {
   const keys = ([
-    { tab: 'apps' }, { tab: 'car' }, { tab: 'more' }, { tab: 'more', page: 'activity' }, { tab: 'apps', page: 'activity' },
+    { tab: 'apps' }, { tab: 'discover' }, { tab: 'discover', app: 'doom', carId: 'c1' }, { tab: 'car' }, { tab: 'more' }, { tab: 'more', page: 'activity' }, { tab: 'apps', page: 'activity' },
     { tab: 'apps', app: 'doom', carId: 'c1' }, { tab: 'apps', app: 'doom', carId: 'c2' }, { tab: 'apps', app: 'doom' },
     { tab: 'apps', app: 'doom', carId: 'c1', section: 'about' }, { tab: 'car', tool: 'logs' }, { tab: 'car', tool: 'crashes' },
     { tab: 'car', page: 'pairing' }, { tab: 'car', page: 'pairing', pairCode: { ssid: 'DIRECT-car', passphrase: 'p' } },

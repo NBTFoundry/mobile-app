@@ -20,6 +20,7 @@ import { followReportUploads, sendQueued } from './bugreport/send';
 import { flushOutbox, followCrashUploads } from './crash/upload';
 import { bindLibrary } from './store/downloads';
 import { prepareIosStorage } from './store/iosStorage';
+import { appList } from './store/appList';
 import { loadLibrary, type LibraryEntry } from './store/library';
 import { loadPreferences, preferences, usePreferences } from './store/preferences';
 import { EdgeSwipeBack } from './ui/EdgeSwipeBack';
@@ -30,6 +31,7 @@ import { ActivityBar } from './screens/ActivityBar';
 import { ActivityScreen } from './screens/ActivityScreen';
 import { AppScreen } from './screens/AppScreen';
 import { AppsScreen } from './screens/AppsScreen';
+import { DiscoverScreen } from './screens/DiscoverScreen';
 import { CarScreen } from './screens/CarScreen';
 import { CarToolScreen } from './screens/CarToolScreen';
 import { CarsScreen } from './screens/CarsScreen';
@@ -71,7 +73,7 @@ function App() {
   useLanguage(); // every screen reads the language when it renders
   const colors = useColors();
   const styles = useStyles(makeStyles);
-  const { appearance } = usePreferences();
+  const { appearance, betas } = usePreferences();
   const { markInteractive } = useObserve();
   const [shown, setShown] = useState<Shown>({ route: { tab: HOME }, from: 'none' });
   const [cars, setCars] = useState<CarRecord[]>([]);
@@ -216,6 +218,7 @@ function App() {
   else if (route.tool && car) screen = <CarToolScreen state={state} car={car} tool={route.tool} />;
   else if (route.tab === 'car') screen = <CarScreen state={state} />;
   else if (route.tab === 'more') screen = <MoreScreen state={state} />;
+  else if (route.tab === 'discover') screen = <DiscoverScreen state={state} />;
   else screen = <AppsScreen state={state} />;
 
   const paged = depth(route) > 0;
@@ -232,7 +235,8 @@ function App() {
       <WhatsNewSheet ready={ready} usedBefore={cars.length > 0 || library.length > 0} />
       {route.page === 'activity' || route.page === 'pairing' ? null
         : <><UpdateBar /><StoreBar catalog={catalog} /><ActivityBar onOpen={() => state.go({ page: 'activity' })} /></>}
-      {paged ? null : <TabBar tab={route.tab} onTab={tab => show({ tab })} />}
+      {paged ? null : <TabBar tab={route.tab} onTab={tab => show({ tab })}
+        updates={!!car && appList(car, library, catalog, betas).updates.length > 0} />}
     </SafeAreaView>
     </SafeAreaProvider>
   );

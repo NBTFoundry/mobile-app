@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-/** Where the app is: one of three tabs, a page over it, and a section of an application's page.
+/** Where the app is: one of four tabs, a page over it, and a section of an application's page.
  * No router and no React here: App.tsx holds the route, tests use this. */
 import type { WifiCode } from './protocol/wifiCode';
 
-export type Tab = 'apps' | 'car' | 'more';
+export type Tab = 'apps' | 'discover' | 'car' | 'more';
 /** A page over the tabs, with a Back button. */
 export type Page = 'pairing' | 'installer' | 'cars' | 'licenses' | 'keys' | 'activity' | 'downloads' | 'report';
 /** What an application's page opens. */

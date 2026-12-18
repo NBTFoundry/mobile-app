@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
-/** What the Apps tab shows of its lists. Which category folders are open: on the car they are
- * open until folded, and the phone keeps that (preferences); what can be added is folded until
- * opened, and folds again when the app closes. And what is searched for, until the app closes:
- * it is still there when coming back from an application's page. */
+/** What the Apps and Discover tabs show of their lists. Which category folders are open: the
+ * car's (Apps) are open until folded, and the phone keeps that (preferences); the catalog's
+ * (Discover) are folded until opened, and fold again when the app closes. And what each tab
+ * searches for, until the app closes: it is still there when coming back from an application's
+ * page. */
 import { useSyncExternalStore } from 'react';
 import type { Category } from './appGroups';
 import { keepFolded, usePreferences } from './preferences';
 
-export type FoldSection = 'car' | 'more';
+export type FoldSection = 'car' | 'discover';
 
 const opened = new Set<Category>();
 const listeners = new Set<() => void>();
 let changes = 0;
-let query = '';
+const queries = { apps: '', discover: '' };
 
 const changed = () => {
   changes += 1;
@@ -41,11 +42,11 @@ export function useFolds(): { open: (section: FoldSection, category: Category) =
   };
 }
 
-/** The Apps tab's search and how to change it. */
-export function useAppQuery(): [string, (next: string) => void] {
+/** A tab's search and how to change it. */
+export function useAppQuery(tab: keyof typeof queries): [string, (next: string) => void] {
   useSyncExternalStore(subscribe, () => changes);
-  return [query, next => {
-    query = next;
+  return [queries[tab], next => {
+    queries[tab] = next;
     changed();
   }];
 }

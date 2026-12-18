@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-/** The sections of the Apps tab by category, once the tab is long: their applications fold
- * under their category's name. No React here: tests use it. */
+/** A list of applications by category, once it is long (the car's on the Apps tab, the catalog
+ * on Discover): the applications fold under their category's name. No React here: tests use it. */
 import type { AppItem } from './appList';
 import type { Catalog } from './catalog';
 
@@ -10,8 +10,7 @@ export const CATEGORIES = ['tool', 'game', 'emulator', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type AppGroup = { category: Category; items: AppItem[] };
 
-/** The Apps tab is long once it lists more applications than this: its sections then fold by
- * category and it has a search field. */
+/** A list is long once it holds more applications than this: it then folds by category. */
 export const FOLD_OVER = 6;
 
 const known = (category: string | undefined): Category =>
@@ -25,6 +24,14 @@ export function appGroups(items: AppItem[], catalog: Catalog | undefined): AppGr
   const order = [...new Set([...(catalog?.apps ?? []).map(a => known(a.category)).filter(c => c !== 'other'), 'other' as const])];
   return order.map(category => ({ category, items: items.filter(item => categoryOf(item) === category) }))
     .filter(group => group.items.length);
+}
+
+/** `items` as the catalog lists them; what it does not list keeps its order, after them. */
+export function catalogOrder(items: AppItem[], catalog: Catalog | undefined): AppItem[] {
+  const ids = (catalog?.apps ?? []).map(a => a.id);
+  const at = (item: AppItem) => (ids.includes(item.id) ? ids.indexOf(item.id) : ids.length);
+  return items.map((item, index) => ({ item, index })).sort((a, b) => at(a.item) - at(b.item) || a.index - b.index)
+    .map(x => x.item);
 }
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

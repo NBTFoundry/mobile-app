@@ -11,7 +11,7 @@ the Keystore, bounded untrusted input, the car's network held and released).
 | Where | What |
 | --- | --- |
 | `src/App.tsx`, `src/route.ts` | No router: the route is state (`Tab`, `Page`, an application and its `AppSection`, a `CarTool`); `AppState` shares state, `go` and `back`. A new tab goes in `screens/TabBar.tsx`, a new page in `Page` and `App.tsx`; `back()` and its test follow |
-| `src/screens/` | One file per screen: `AppsScreen` (the merged list), `AppScreen` and `AppSections`, `CarScreen` and `CarToolScreen`, `MoreScreen` and `AboutCard`, `DownloadsScreen`, `ActivityBar` |
+| `src/screens/` | One file per screen: `AppsScreen` (what the car runs) and `DiscoverScreen` (the catalog), both on `appRows.tsx`, `AppScreen` and `AppSections`, `CarScreen` and `CarToolScreen`, `MoreScreen` and `AboutCard`, `DownloadsScreen`, `ActivityBar` |
 | `src/ui/` | `kit.tsx` (Title, Body, Button, Row with icon/value/right, Pill, Toggle, Section, Panel, Busy, Progress), `Dialog.tsx`, `ChoiceRow.tsx`, `icons.tsx` (line icons), `AppIcon.tsx` (app-owned artwork and fallback; app-catalog skill), `motion.tsx` and `Lottie.tsx` (animations: `yarn lottie`) |
 | `src/store/` | What the phone keeps: `library.ts` (Downloads), `cars.ts` (SecureStore), `preferences.ts`, `catalog.ts`, `download.ts` and `downloads.ts` (`app-catalog` skill), `appList.ts` (each application once, with its next step), `appUpdate.ts` and `diagnostics.ts` (`docs/updates.md`) |
 | `src/protocol/` | Wire formats and parsers, including bounded package artwork reads in `packageIcon.ts`; changes shared with the car: `bridge-change` skill |

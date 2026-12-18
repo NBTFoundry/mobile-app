@@ -1,14 +1,15 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 # User interface
 
-Three tabs, each an icon over a label: **Apps**, **Car**, **More**. Everything else is a
+Four tabs, each an icon over a label: **Apps**, **Discover**, **Car**, **More**. Everything else is a
 page over a tab, with a Back button; an application's page opens further pages. Android
 Back closes a dialog first, then goes up one page, then to Apps, then leaves the app.
 Without a paired car the app opens on Car, which pairs one.
 
 ```mermaid
 flowchart TD
-  APPS["Apps<br/>updates · on the car · more to get"] --> APP["An application<br/>its next step: download, install, update"]
+  APPS["Apps<br/>updates · on the car"] --> APP["An application<br/>its next step: download, install, update"]
+  DISC["Discover<br/>the catalog by category · search"] --> APP
   APP --> SET["Settings<br/>values · Start with the car"]
   APP --> FILES["Files<br/>list · add · delete<br/>(an application that takes files)"]
   APP --> PAGE["Phone page<br/>(an application that has one)"]
@@ -27,24 +28,15 @@ flowchart TD
 
 ## The screens
 
-- **Apps** (`AppsScreen`, `store/appList.ts`): one list from the car, the downloads and the
-  catalog. Each application appears once with its next step as a button: *Get* (download the
-  newer release), *Install*, *Update*. Sections: updates (NBT Manager's too), on the car,
-  more to get (downloaded ones first; with betas off, a row counts the applications that have
-  only betas). Before a car is paired, a setup card guides to the Car tab, NBT Manager stays
-  active to download for the installer when the installer is available, and catalog applications
-  are greyed out. The row opens
-  the application's page.
-  Once the tab lists more than six applications, the car's and more to get both fold by category
-  (`AppFolders`, `store/appGroups.ts`: the catalog's `tool`, `game`, `emulator`, in its order;
-  anything else under *Other*): one line per category with its first icons, its applications'
-  names and their count; a press shows its rows. On the car the categories start open and a
-  folded one stays folded (`preferences.ts`); in more to get they start folded and fold again
-  when the app closes (`store/folds.ts`).
-  The long tab also has a search field (`AppSearch`, `searchApps`): it
-  stands over the sections: what is typed (name, id, summary or category, any case or accent)
-  replaces them with the applications found, each with its usual button; it is kept until the
-  app closes.
+- **Apps** (`AppsScreen`, `appRows.tsx`, `store/appList.ts`): what the selected car runs, each
+  application once with its next step as a button (*Get* the newer release, then *Update*).
+  Sections: updates (NBT Manager's too; the tab carries a dot while there is one), then on the
+  car. A car with no application offers *Find apps*, which opens Discover. Before a car is
+  paired, a setup card guides to the Car tab and NBT Manager can be downloaded for the installer
+  when the installer is available. The row opens the application's page.
+  With more than six applications on the car they fold by category (`AppFolders`,
+  `store/appGroups.ts`), open until folded, and a folded one stays folded (`preferences.ts`);
+  a search field (`AppSearch`) then stands over them.
   With two or more application updates, *Update all* under them downloads what is missing,
   then sends every package in one action (`installRun`): from NBT Manager 0.34.0 all of them
   first, each checked by the car, then one review on the car listing them all and one Install
@@ -52,6 +44,16 @@ flowchart TD
   with one application update or one waiting for that manager, and asks first: *Update NBT Manager*
   installs it alone (it can restart iDrive; the applications follow with Update all once it is back),
   *Applications only* runs the rest.
+- **Discover** (`DiscoverScreen`): the catalog, with the packages on this phone it does not
+  list: every application in the catalog's order, *Get* then *Install* as its button; what the
+  car already runs is marked *Installed* and its update is left to Apps. With more than six
+  applications they fold by category (the catalog's `tool`, `game`, `emulator`, in its order;
+  anything else under *Other*): one line per category with its first icons, its applications'
+  names and their count; a press shows its rows; they start folded and fold again when the app
+  closes (`store/folds.ts`). The search field (`searchApps`: name, id, summary or category, any
+  case or accent) replaces the list with the applications found; it is kept until the app
+  closes. With betas off, a row counts the applications that have only betas. Greyed until a
+  car is paired.
 - **An application** (`AppScreen`, `AppSections`): its icon, where it stands on the car, and
   one panel for the next step. The rest is behind rows; Uninstall (confirmed on the car) ends the page. Settings, files and the phone page
   are read when their page opens. Files shows unless the version on the car takes none
