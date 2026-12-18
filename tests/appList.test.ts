@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** One list from the car, the downloads and the catalog: each application once, with its next step. */
+import { appGroups } from '../src/store/appGroups';
 import { appItem, appList, takesFiles, versionsOf } from '../src/store/appList';
 import type { CarRecord } from '../src/store/cars';
 import type { Catalog, CatalogApp } from '../src/store/catalog';
@@ -183,4 +184,34 @@ it('lists every version newest first: the catalog’s, the phone’s and the car
   expect(rows(false)).toEqual([['1.0.25', true, false, false], ['1.0.24', true, false, false],
     ['1.0.23', false, true, false], ['1.0.22-beta', true, false, true]]);
   expect(rows(true)[0]).toEqual(['1.0.26-beta', true, false, false]);
+});
+
+describe('categories', () => {
+  const inCategory = (id: string, category: string): CatalogApp => ({ ...online(id, id, ['1.0.0', '1']), category });
+  const tools = ['a', 'b', 'c', 'd'].map(id => inCategory(id, 'tool'));
+  const emulators = ['e', 'f'].map(id => inCategory(id, 'emulator'));
+  const c = car([]);
+
+  it('keeps a short section as one list', () => {
+    const all = catalog(...tools, ...emulators);
+    expect(appGroups(appList(c, [], all, false).more, all)).toBeUndefined();
+  });
+
+  it('folds a long section by category, in the catalog\'s order, the unknown ones last', () => {
+    const all = catalog(inCategory('x', 'screensaver'), ...emulators, ...tools, inCategory('g', 'game'));
+    const more = appList(c, [held('local', '1', '1')], all, false).more;
+    expect(appGroups(more, all)?.map(g => [g.category, g.items.map(i => i.id)])).toEqual([
+      ['emulator', ['e', 'f']], ['tool', ['a', 'b', 'c', 'd']], ['game', ['g']], ['other', ['local', 'x']]]);
+  });
+
+  it('keeps one category as one list, however long', () => {
+    const all = catalog(...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => inCategory(id, 'tool')));
+    expect(appGroups(appList(c, [], all, false).more, all)).toBeUndefined();
+  });
+
+  it('folds what the car runs the same way', () => {
+    const all = catalog(...tools, ...emulators, inCategory('g', 'game'));
+    const onCar = appList(car(all.apps.map(a => [a.id, '1.0.0', '1'])), [], all, false).onCar;
+    expect(appGroups(onCar, all)?.map(g => [g.category, g.items.length])).toEqual([['tool', 4], ['emulator', 2], ['game', 1]]);
+  });
 });

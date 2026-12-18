@@ -35,6 +35,12 @@ flowchart TD
   active to download for the installer when the installer is available, and catalog applications
   are greyed out. The row opens
   the application's page.
+  A section with more than six applications in two categories or more folds by category
+  (`AppFolders`, `store/appGroups.ts`: the catalog's `tool`, `game`, `emulator`, in its order;
+  anything else under *Other*): one line per category with its first icons, its applications'
+  names and their count; a press shows its rows. On the car the categories start open and a
+  folded one stays folded (`preferences.ts`); in more to get they start folded and fold again
+  when the app closes (`store/folds.ts`).
   With two or more application updates, *Update all* under them downloads what is missing,
   then sends every package in one action (`installRun`): from NBT Manager 0.34.0 all of them
   first, each checked by the car, then one review on the car listing them all and one Install

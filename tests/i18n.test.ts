@@ -18,7 +18,7 @@ import {
 } from '../src/i18n';
 import { connectError, initialState, reduce } from '../src/installer/state';
 import { CarError, LinkError } from '../src/protocol/session';
-import { chooseAppearance, chooseAutoConnect, chooseBetas, chooseLanguage, chooseTheme, keepCrashReports, loadPreferences, preferences, showBetas } from '../src/store/preferences';
+import { chooseAppearance, chooseAutoConnect, chooseBetas, chooseLanguage, chooseTheme, keepCrashReports, keepFolded, loadPreferences, preferences, showBetas } from '../src/store/preferences';
 
 /** A count's singular may name {count} or not (French uses it for 0 too); tn always gives it. */
 const placeholders = (text: string, key: string) =>
@@ -130,6 +130,19 @@ describe('languages', () => {
     await loadPreferences();
     expect(showBetas()).toBe(true);
     await chooseBetas(false);
+  });
+
+  it('keeps the categories folded on the Apps tab, the known ones only', async () => {
+    await keepFolded(['emulator']);
+    expect(JSON.parse(files.get('doc/preferences.json')!)).toMatchObject({ folded: ['emulator'] });
+    files.set('doc/preferences.json', '{"folded":["game","screensaver",7,"game"]}');
+    await loadPreferences();
+    expect(preferences().folded).toEqual(['game']);
+    files.set('doc/preferences.json', '{"folded":"game"}');
+    await loadPreferences();
+    expect(preferences().folded).toEqual(['game']);
+    await keepFolded([]);
+    expect(JSON.parse(files.get('doc/preferences.json')!)).not.toHaveProperty('folded');
   });
 
   it('keeps the appearance, the theme and the start-up choices; a default is not written', async () => {

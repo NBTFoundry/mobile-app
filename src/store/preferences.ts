@@ -2,12 +2,14 @@
 /** The app's own preferences, in its storage: the language chosen (i18n), light or dark, the
  * theme, whether betas (pre-releases) are offered, what the app does when it opens, the answer
  * about diagnostics
- * (diagnostics.ts) and the last "What's new" list seen (whatsNew.ts). No React Native here:
+ * (diagnostics.ts), the last "What's new" list seen (whatsNew.ts) and the categories folded on the
+ * Apps tab (folds.ts). No React Native here:
  * tests use it. */
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { currentChoice, isChoice, setChoice, type Choice } from '../i18n';
 import { CAR_THEMES, type CarTheme } from '../protocol/replies';
+import { CATEGORIES, type Category } from './appGroups';
 
 const file = () => new File(Paths.document, 'preferences.json');
 
@@ -24,6 +26,8 @@ type Values = {
   theme: ThemeChoice;
   /** When the app opens: read the selected car's applications. */
   autoConnect: boolean;
+  /** Apps tab, on the car: the categories folded. */
+  folded: readonly Category[];
   /** Unset: never changed, which is on. */
   diagnostics?: boolean;
   /** Unset: never changed, which is on. */
@@ -34,7 +38,7 @@ type Values = {
   storeDismissed?: number;
 };
 
-const DEFAULTS: Values = { betas: false, appearance: 'auto', theme: 'car', autoConnect: false };
+const DEFAULTS: Values = { betas: false, appearance: 'auto', theme: 'car', autoConnect: false, folded: [] };
 let values: Values = DEFAULTS;
 const listeners = new Set<() => void>();
 
@@ -58,6 +62,7 @@ export async function loadPreferences(): Promise<void> {
       appearance: one(APPEARANCES, raw?.appearance) ?? values.appearance,
       theme: one(THEME_CHOICES, raw?.theme) ?? values.theme,
       autoConnect: raw?.autoConnect === true,
+      folded: Array.isArray(raw?.folded) ? CATEGORIES.filter(c => (raw.folded as unknown[]).includes(c)) : values.folded,
       diagnostics: typeof raw?.diagnostics === 'boolean' ? raw.diagnostics : values.diagnostics,
       crashReports: typeof raw?.crashReports === 'boolean' ? raw.crashReports : values.crashReports,
       crashNotice: typeof raw?.crashNotice === 'number' && Number.isSafeInteger(raw.crashNotice) ? raw.crashNotice : undefined,
@@ -72,13 +77,13 @@ export async function loadPreferences(): Promise<void> {
 
 /** A default is not written: the file says what was chosen. */
 async function save(): Promise<boolean> {
-  const { betas, appearance, theme, autoConnect, diagnostics, crashReports, whatsNew, crashNotice, storeDismissed } = values;
+  const { betas, appearance, theme, autoConnect, diagnostics, crashReports, whatsNew, crashNotice, storeDismissed, folded } = values;
   try {
     await file().write(JSON.stringify({ language: currentChoice(), betas, whatsNew, crashNotice, diagnostics, crashReports,
       storeDismissed,
       appearance: appearance === DEFAULTS.appearance ? undefined : appearance,
       theme: theme === DEFAULTS.theme ? undefined : theme,
-      autoConnect: autoConnect || undefined }));
+      autoConnect: autoConnect || undefined, folded: folded.length ? folded : undefined }));
     return true;
   } catch {
     return false;
@@ -100,6 +105,7 @@ export const chooseBetas = (betas: boolean) => keep({ betas });
 export const chooseAppearance = (appearance: Appearance) => keep({ appearance });
 export const chooseTheme = (theme: ThemeChoice) => keep({ theme });
 export const chooseAutoConnect = (autoConnect: boolean) => keep({ autoConnect });
+export const keepFolded = (folded: readonly Category[]) => keep({ folded });
 export const keepDiagnostics = (diagnostics: boolean) => keep({ diagnostics });
 export const keepCrashReports = (crashReports: boolean) => keep({ crashReports });
 export const markCrashNoticeSeen = (crashNotice: number) => keep({ crashNotice });

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Every application once, with its next step: updates first, then what the car runs, then
- * what can be added to it (store/appList.ts). The catalog is read online when the user asks:
+ * what can be added to it (store/appList.ts), the last two folded by category once they are
+ * long (store/appGroups.ts). The catalog is read online when the user asks:
  * the button, or a pull on the list. */
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -11,6 +12,7 @@ import { describeError } from '../car/messages';
 import { install, installAll, refreshApps } from '../car/operations';
 import { compareU64 } from '../protocol/bytes';
 import { newestFor, type LibraryEntry } from '../store/library';
+import { appGroups } from '../store/appGroups';
 import { appItem, appList, type AppItem } from '../store/appList';
 import { checkAppUpdate } from '../store/appUpdate';
 import { fetchCatalog } from '../store/catalog';
@@ -22,6 +24,7 @@ import { LinkDot, Skeleton, type LinkState } from '../ui/motion';
 import { formatWhen, t, tn } from '../i18n';
 import { Dialog } from '../ui/Dialog';
 import { ActivityDialog } from './ActivityDialog';
+import { AppFolders } from './AppFolders';
 import { BetaOptIn } from './BetaOptIn';
 import { WaitDialog } from './WaitNote';
 
@@ -103,6 +106,8 @@ export function AppsScreen({ state }: { state: AppState }) {
   };
 
   const list = appList(car, library, catalog, betas);
+  const onCarGroups = appGroups(list.onCar, catalog);
+  const moreGroups = appGroups(list.more, catalog);
   /** Applications the car runs with a version to take now; NBT Manager's own update goes alone. */
   const takes = (item: AppItem) => item.step === 'update' || item.step === 'get';
   const updatable = list.updates.filter(item => item.id !== 'manager' && takes(item));
@@ -152,6 +157,7 @@ export function AppsScreen({ state }: { state: AppState }) {
       </Row>
     );
   };
+  const moreRow = (item: AppItem) => (car ? row(item) : dimmedRow(item));
   return (
     <ScrollView contentContainerStyle={styles.page}
       refreshControl={<RefreshControl refreshing={reading} onRefresh={() => void check()} colors={[colors.accent]}
@@ -183,12 +189,13 @@ export function AppsScreen({ state }: { state: AppState }) {
         <Label>{t('apps.onCar')}</Label>
         {readingCar ? <Skeleton rows={2} />
           : car.apps === undefined ? <Row title={t('car.readApps')} detail={t('car.readToSee')} onPress={() => void readCar()} />
-            : list.onCar.length ? list.onCar.map(row)
-              : list.updates.some(item => item.id !== 'manager') ? null : <Body muted>{t('car.noApps')}</Body>}
+            : onCarGroups ? <AppFolders section="car" groups={onCarGroups} row={row} />
+              : list.onCar.length ? list.onCar.map(row)
+                : list.updates.some(item => item.id !== 'manager') ? null : <Body muted>{t('car.noApps')}</Body>}
       </View> : null}
       {list.more.length || list.betaOnly ? <View>
         <Label>{t('apps.more')}</Label>
-        {list.more.map(item => (car ? row(item) : dimmedRow(item)))}
+        {moreGroups ? <AppFolders section="more" groups={moreGroups} row={moreRow} /> : list.more.map(moreRow)}
         {list.betaOnly ? <Row dimmed={!car} icon={<IconTile name="flask" />} title={tn('betas.hidden', list.betaOnly)}
           detail={t('betas.hiddenDetail')} onPress={() => (car ? setAskingBetas(true) : setSetupPrompt(true))} /> : null}
       </View> : null}
