@@ -28,3 +28,21 @@ export function appGroups(items: AppItem[], catalog: Catalog | undefined): AppGr
     .filter(group => group.items.length);
   return groups.length > 1 ? groups : undefined;
 }
+
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** The applications that hold every word of `query` in their name, id, summary or category's
+ * name (`categoryName`: as shown), whatever the case and the accents: those whose name starts
+ * with it first, then those whose name holds a word of it, then the others. */
+export function searchApps(items: AppItem[], query: string, categoryName: (category: Category) => string): AppItem[] {
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return items;
+  const rank = (item: AppItem): number | undefined => {
+    const name = plain(item.name);
+    const text = [name, plain(item.id), plain(item.entry?.summary ?? ''), plain(categoryName(categoryOf(item)))].join('\n');
+    if (!words.every(word => text.includes(word))) return undefined;
+    return name.startsWith(words[0]!) ? 0 : words.some(word => name.includes(word)) ? 1 : 2;
+  };
+  return items.map(item => ({ item, rank: rank(item) })).filter((x): x is { item: AppItem; rank: number } => x.rank !== undefined)
+    .sort((a, b) => a.rank - b.rank).map(x => x.item);
+}

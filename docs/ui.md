@@ -41,6 +41,10 @@ flowchart TD
   names and their count; a press shows its rows. On the car the categories start open and a
   folded one stays folded (`preferences.ts`); in more to get they start folded and fold again
   when the app closes (`store/folds.ts`).
+  Once the tab lists more than six applications, a search field (`AppSearch`, `searchApps`)
+  stands over the sections: what is typed (name, id, summary or category, any case or accent)
+  replaces them with the applications found, each with its usual button; it is kept until the
+  app closes.
   With two or more application updates, *Update all* under them downloads what is missing,
   then sends every package in one action (`installRun`): from NBT Manager 0.34.0 all of them
   first, each checked by the car, then one review on the car listing them all and one Install

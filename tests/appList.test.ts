@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** One list from the car, the downloads and the catalog: each application once, with its next step. */
-import { appGroups } from '../src/store/appGroups';
+import { appGroups, searchApps } from '../src/store/appGroups';
 import { appItem, appList, takesFiles, versionsOf } from '../src/store/appList';
 import type { CarRecord } from '../src/store/cars';
 import type { Catalog, CatalogApp } from '../src/store/catalog';
@@ -213,5 +213,21 @@ describe('categories', () => {
     const all = catalog(...tools, ...emulators, inCategory('g', 'game'));
     const onCar = appList(car(all.apps.map(a => [a.id, '1.0.0', '1'])), [], all, false).onCar;
     expect(appGroups(onCar, all)?.map(g => [g.category, g.items.length])).toEqual([['tool', 4], ['emulator', 2], ['game', 1]]);
+  });
+
+  it('searches names, ids, summaries and category names, whatever the case and the accents', () => {
+    const all = catalog({ ...inCategory('gauges', 'tool'), name: 'Gauges', summary: 'Boost and températures' },
+      { ...inCategory('snes9x', 'emulator'), name: 'Snes9x', summary: 'Super Nintendo games' },
+      { ...inCategory('game-gauge', 'game'), name: 'Racer', summary: 'A game with a gauge' });
+    const items = appList(c, [held('local', '1', '1')], all, false).more;
+    const names = (category: string) => ({ tool: 'Outils', game: 'Jeux', emulator: 'Émulateurs', other: 'Autres' })[category]!;
+    const ids = (query: string) => searchApps(items, query, names).map(i => i.id);
+    // A name that starts with it first, then the other matches.
+    expect(ids('GAU')).toEqual(['gauges', 'game-gauge']);
+    expect(ids('temperatures boost')).toEqual(['gauges']);
+    expect(ids('emul')).toEqual(['snes9x']);
+    expect(ids('autres')).toEqual(['local']);
+    expect(ids('nintendo racer')).toEqual([]);
+    expect(ids('  ')).toHaveLength(4);
   });
 });
