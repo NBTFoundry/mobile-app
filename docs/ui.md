@@ -35,13 +35,13 @@ flowchart TD
   active to download for the installer when the installer is available, and catalog applications
   are greyed out. The row opens
   the application's page.
-  A section with more than six applications in two categories or more folds by category
+  Once the tab lists more than six applications, the car's and more to get both fold by category
   (`AppFolders`, `store/appGroups.ts`: the catalog's `tool`, `game`, `emulator`, in its order;
   anything else under *Other*): one line per category with its first icons, its applications'
   names and their count; a press shows its rows. On the car the categories start open and a
   folded one stays folded (`preferences.ts`); in more to get they start folded and fold again
   when the app closes (`store/folds.ts`).
-  Once the tab lists more than six applications, a search field (`AppSearch`, `searchApps`)
+  The long tab also has a search field (`AppSearch`, `searchApps`): it
   stands over the sections: what is typed (name, id, summary or category, any case or accent)
   replaces them with the applications found, each with its usual button; it is kept until the
   app closes.

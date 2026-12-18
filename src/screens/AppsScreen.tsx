@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Every application once, with its next step: updates first, then what the car runs, then
- * what can be added to it (store/appList.ts), the last two folded by category once they are
- * long (store/appGroups.ts); a search field over them narrows the tab to what it names. The catalog is read online when the user asks:
+ * what can be added to it (store/appList.ts). Once the tab is long (store/appGroups.ts) the
+ * last two fold by category and a search field over them narrows the tab to what it names. The catalog is read online when the user asks:
  * the button, or a pull on the list. */
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -108,13 +108,14 @@ export function AppsScreen({ state }: { state: AppState }) {
   };
 
   const list = appList(car, library, catalog, betas);
-  const onCarGroups = appGroups(list.onCar, catalog);
-  const moreGroups = appGroups(list.more, catalog);
-  /** The search shows once the tab is long; it then lists what it finds in place of the sections. */
+  /** A long tab has a search field, and its sections fold by category. */
   const [query, setQuery] = useAppQuery();
   const everything = [...list.updates, ...list.onCar, ...list.more];
-  const searchable = everything.length > FOLD_OVER;
-  const found = searchable && query.trim() ? searchApps(everything, query, category => t(`category.${category}`)) : undefined;
+  const long = everything.length > FOLD_OVER;
+  const onCarGroups = long && list.onCar.length ? appGroups(list.onCar, catalog) : undefined;
+  const moreGroups = long && list.more.length ? appGroups(list.more, catalog) : undefined;
+  /** What the search finds shows in place of the sections. */
+  const found = long && query.trim() ? searchApps(everything, query, category => t(`category.${category}`)) : undefined;
   /** Applications the car runs with a version to take now; NBT Manager's own update goes alone. */
   const takes = (item: AppItem) => item.step === 'update' || item.step === 'get';
   const updatable = list.updates.filter(item => item.id !== 'manager' && takes(item));
@@ -176,7 +177,7 @@ export function AppsScreen({ state }: { state: AppState }) {
           <Text style={styles.chipText}>{t(link === 'on' ? 'car.connected' : link === 'busy' ? 'common.connecting' : 'car.notConnected')}</Text>
         </Pressable> : null}
       </View>
-      {searchable ? <AppSearch value={query} onChange={setQuery} /> : null}
+      {long ? <AppSearch value={query} onChange={setQuery} /> : null}
       {found ? <View>
         {found.length ? found.map(moreRow) : <Body muted>{t('apps.searchNone')}</Body>}
       </View> : <>

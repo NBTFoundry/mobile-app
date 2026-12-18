@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-/** A section of the Apps tab by category, once it is long: its applications fold under their
- * category's name. No React here: tests use it. */
+/** The sections of the Apps tab by category, once the tab is long: their applications fold
+ * under their category's name. No React here: tests use it. */
 import type { AppItem } from './appList';
 import type { Catalog } from './catalog';
 
@@ -10,7 +10,8 @@ export const CATEGORIES = ['tool', 'game', 'emulator', 'other'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type AppGroup = { category: Category; items: AppItem[] };
 
-/** A section folds once it holds more applications than this, in two categories or more. */
+/** The Apps tab is long once it lists more applications than this: its sections then fold by
+ * category and it has a search field. */
 export const FOLD_OVER = 6;
 
 const known = (category: string | undefined): Category =>
@@ -19,14 +20,11 @@ const known = (category: string | undefined): Category =>
 export const categoryOf = (item: AppItem): Category => known(item.entry?.category);
 
 /** `items` by category: the categories as the catalog first names them, `other` last, each
- * with its applications in the order given. Undefined for a section short enough to stay one
- * list. */
-export function appGroups(items: AppItem[], catalog: Catalog | undefined): AppGroup[] | undefined {
-  if (items.length <= FOLD_OVER) return undefined;
+ * with its applications in the order given. */
+export function appGroups(items: AppItem[], catalog: Catalog | undefined): AppGroup[] {
   const order = [...new Set([...(catalog?.apps ?? []).map(a => known(a.category)).filter(c => c !== 'other'), 'other' as const])];
-  const groups = order.map(category => ({ category, items: items.filter(item => categoryOf(item) === category) }))
+  return order.map(category => ({ category, items: items.filter(item => categoryOf(item) === category) }))
     .filter(group => group.items.length);
-  return groups.length > 1 ? groups : undefined;
 }
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

@@ -192,27 +192,19 @@ describe('categories', () => {
   const emulators = ['e', 'f'].map(id => inCategory(id, 'emulator'));
   const c = car([]);
 
-  it('keeps a short section as one list', () => {
-    const all = catalog(...tools, ...emulators);
-    expect(appGroups(appList(c, [], all, false).more, all)).toBeUndefined();
-  });
-
-  it('folds a long section by category, in the catalog\'s order, the unknown ones last', () => {
+  it('folds a section by category, in the catalog\'s order, the unknown ones last', () => {
     const all = catalog(inCategory('x', 'screensaver'), ...emulators, ...tools, inCategory('g', 'game'));
     const more = appList(c, [held('local', '1', '1')], all, false).more;
-    expect(appGroups(more, all)?.map(g => [g.category, g.items.map(i => i.id)])).toEqual([
+    expect(appGroups(more, all).map(g => [g.category, g.items.map(i => i.id)])).toEqual([
       ['emulator', ['e', 'f']], ['tool', ['a', 'b', 'c', 'd']], ['game', ['g']], ['other', ['local', 'x']]]);
   });
 
-  it('keeps one category as one list, however long', () => {
-    const all = catalog(...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(id => inCategory(id, 'tool')));
-    expect(appGroups(appList(c, [], all, false).more, all)).toBeUndefined();
-  });
-
-  it('folds what the car runs the same way', () => {
-    const all = catalog(...tools, ...emulators, inCategory('g', 'game'));
-    const onCar = appList(car(all.apps.map(a => [a.id, '1.0.0', '1'])), [], all, false).onCar;
-    expect(appGroups(onCar, all)?.map(g => [g.category, g.items.length])).toEqual([['tool', 4], ['emulator', 2], ['game', 1]]);
+  it('folds a short section and a single category too', () => {
+    const all = catalog(...tools, ...emulators);
+    const list = appList(car(tools.map(a => [a.id, '1.0.0', '1'])), [], all, false);
+    expect(appGroups(list.more, all).map(g => [g.category, g.items.length])).toEqual([['emulator', 2]]);
+    expect(appGroups(list.onCar, all).map(g => [g.category, g.items.length])).toEqual([['tool', 4]]);
+    expect(appGroups([], all)).toEqual([]);
   });
 
   it('searches names, ids, summaries and category names, whatever the case and the accents', () => {
