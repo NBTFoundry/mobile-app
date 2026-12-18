@@ -47,8 +47,8 @@ flowchart TD
   *Applications only* runs the rest.
 - **Discover** (`DiscoverScreen`): the catalog, with the packages on this phone it does not
   list: every application in the catalog's order, *Get* then *Install* as its button; a row
-  opens the application's page in Discover. What the car already runs is greyed, marked
-  *Installed* and does nothing: it is on Apps. With more than six
+  opens the application's page in Discover. What the car already runs is marked *Installed*
+  in place of a button. With more than six
   applications they fold by category (the catalog's `tool`, `game`, `emulator`, in its order;
   anything else under *Other*): one line per category with its first icons, its applications'
   names and their count; a press shows its rows; they start folded and fold again when the app

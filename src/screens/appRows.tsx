@@ -48,7 +48,7 @@ export type AppRows = {
    * pair one); a press opens its page. */
   row: (item: AppItem) => ReactNode;
   /** The same in the catalog, where the page is the store's (StoreScreen); what the car already
-   * runs is greyed, marked and does nothing: it is on Apps. */
+   * runs is marked, its next step left to that page and to Apps. */
   catalogRow: (item: AppItem) => ReactNode;
   header: (title: string) => ReactNode;
   /** When the catalog was read and the button that reads it again; any problem doing so. */
@@ -120,8 +120,8 @@ export function useAppRows(state: AppState): AppRows {
     );
   };
   const catalogRow = (item: AppItem) => (car && item.onCar
-    ? <Row key={item.id} dimmed icon={icon(item)} title={item.name} detail={item.installed?.version} detailLines={1}
-      tag={t('app.tagInstalled')} />
+    ? <Row key={item.id} icon={icon(item)} title={item.name} detail={item.installed?.version} detailLines={1}
+      tag={t('app.tagInstalled')} onPress={() => state.go({ app: item.id })} />
     : row(item));
 
   return {
