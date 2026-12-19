@@ -72,8 +72,10 @@ beforeEach(() => {
   deviceKeyMock.removeAll = jest.fn(async () => undefined);
 });
 
-it('wipes leftover Keychain cars and keys on a fresh iOS install and writes the marker', async () => {
+it('wipes leftover Keychain cars, keys and Home Assistant token on a fresh iOS install and writes the marker', async () => {
   await saveCar(car, true);
+  storage.set('ha.settings', '{"url":"https://ha.example.com","on":true}');
+  storage.set('ha.token', 'x'.repeat(40));
   setCalls.length = 0;
 
   await prepareIosStorage();

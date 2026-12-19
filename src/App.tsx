@@ -11,6 +11,7 @@ import { parsePairLink } from './protocol/pairLink';
 import { installerAvailable } from '../modules/car-install';
 import { HOME, back, depth, guardRoute, screenKey, type Route, type Tab } from './route';
 import { useCableFollow } from './car/cableFollow';
+import { followHomeAssistant, setHaCars } from './car/homeAssistant';
 import { refreshApps } from './car/operations';
 import { loadCars, selectCar, type CarRecord } from './store/cars';
 import { followAppUpdates } from './store/appUpdate';
@@ -36,6 +37,7 @@ import { CarScreen } from './screens/CarScreen';
 import { CarToolScreen } from './screens/CarToolScreen';
 import { CarsScreen } from './screens/CarsScreen';
 import { DownloadsScreen } from './screens/DownloadsScreen';
+import { HomeAssistantScreen } from './screens/HomeAssistantScreen';
 import { InstallerScreen } from './screens/InstallerScreen';
 import { KeysScreen } from './screens/KeysScreen';
 import { LicensesScreen } from './screens/LicensesScreen';
@@ -191,6 +193,10 @@ function App() {
   useEffect(() => (ready ? followCrashUploads(currentCatalog) : undefined), [ready]);
   // A bug report written without a connection: sent once there is one.
   useEffect(() => (ready ? followReportUploads(currentCatalog) : undefined), [ready]);
+  // HA Bridge's values to the user's Home Assistant, when set up in More: only over a link to
+  // the car an action made, while the app is in front.
+  useEffect(() => setHaCars(cars), [cars]);
+  useEffect(() => (ready ? followHomeAssistant() : undefined), [ready]);
 
   const state: AppState = {
     cars, car, library, libraryReady, setLibrary, catalog, setCatalog,
@@ -213,6 +219,7 @@ function App() {
   else if (route.page === 'activity') screen = <ActivityScreen />;
   else if (route.page === 'downloads') screen = <DownloadsScreen state={state} />;
   else if (route.page === 'report') screen = <ReportScreen state={state} />;
+  else if (route.page === 'homeAssistant') screen = <HomeAssistantScreen state={state} />;
   // From Discover an application opens as a store shows it; its sections are the usual ones.
   else if (route.app && route.tab === 'discover' && !route.section) screen = <StoreScreen state={state} appId={route.app} />;
   else if (route.app && (!route.carId || appCar)) {

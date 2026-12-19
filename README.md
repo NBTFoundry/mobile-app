@@ -45,7 +45,9 @@ Expo SDK 58, React Native 0.88, Android 10 and later, iOS 16.4 and later ([docs/
 Japanese, following the phone's language (English for any other); More › Language
 chooses one ([docs/ui.md](docs/ui.md)). Small updates reach the app between store builds:
 it downloads them by itself and starts them the next time it opens; analytics (start-up times, crashes) and scrubbed car crash reports can be turned off in More
-([docs/updates.md](docs/updates.md), [docs/crash-upload.md](docs/crash-upload.md)).
+([docs/updates.md](docs/updates.md), [docs/crash-upload.md](docs/crash-upload.md)). With HA Bridge on the car, More › Home Assistant
+sends the car's values to your own Home Assistant while the app is open and linked to the car, off until set up
+([docs/home-assistant.md](docs/home-assistant.md)).
 
 **Supported head units:** BMW NBT Evo (iDrive 6). Support for the earlier NBT
 may come later.
@@ -337,12 +339,12 @@ iOS details and entitlements: [docs/ios.md](docs/ios.md).
 
 | Path | Contents |
 | --- | --- |
-| `src/protocol/` | Signing text, pairing code, reply and package parsers, session, action flows |
-| `src/car/` | Native link and signer, the action runner, user-facing messages |
+| `src/protocol/` | Signing text, pairing code, reply and package parsers, session, action flows, HA Bridge's page and Home Assistant's REST API |
+| `src/car/` | Native link and signer, the action runner, user-facing messages, the Home Assistant forward ([docs/home-assistant.md](docs/home-assistant.md)) |
 | `src/crash/` | Shared diagnostic rules, revocable crash-upload policy, recoverable outbox and persistent request budget ([docs/crash-upload.md](docs/crash-upload.md)) |
 | `src/bugreport/` | Bug reports a person sends: the report's text, masking, logs from the car, the queue and sending ([docs/bug-reports.md](docs/bug-reports.md)) |
 | `src/route.ts` | Where the app is: tab, page, application, section |
-| `src/store/` | Cars (SecureStore), downloaded packages (app storage), online catalog, the merged application list and its categories, who makes each application (ours or a community developer's), preferences, activity, the app's own update and its newer store build, diagnostics |
+| `src/store/` | Cars and the Home Assistant setting (SecureStore), downloaded packages (app storage), online catalog, the merged application list and its categories, who makes each application (ours or a community developer's), preferences, activity, the app's own update and its newer store build, diagnostics |
 | `src/screens/`, `src/ui/` | Screens and shared components, icons, animations ([docs/ui.md](docs/ui.md)) |
 | `src/i18n/` | The texts in each language, the language shown and its detection |
 | `src/installer/` | Manager installer session, state, the release it sends, tools and log panels |

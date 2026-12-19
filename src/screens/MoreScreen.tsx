@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import type { AppState } from '../App';
 import { useActivities } from '../store/activity';
+import { useHomeAssistant } from '../store/homeAssistant';
 import { chooseCrashReports } from '../crash/upload';
 import { chooseDiagnostics } from '../store/diagnostics';
 import { APPEARANCES, THEME_CHOICES, chooseAppearance, chooseAutoConnect, chooseBetas, chooseTheme, usePreferences,
@@ -32,6 +33,7 @@ export function MoreScreen({ state }: { state: AppState }) {
   const chooseSending = (on: boolean) => {
     void chooseCrashReports(on).then(() => setSaveFailed(false), () => setSaveFailed(true));
   };
+  const forward = useHomeAssistant();
   const latest = useActivities()[0];
   const stored = state.library.reduce((sum, entry) => sum + entry.size, 0);
   return (
@@ -53,6 +55,8 @@ export function MoreScreen({ state }: { state: AppState }) {
         <Row compact icon={<IconTile small name="alert" />} title={t('crashUpload.title')} detail={t('crashUpload.detail')}
           onPress={() => chooseSending(!sendingCrashes)}
           right={<Toggle on={sendingCrashes} label={t('crashUpload.title')} onChange={on => chooseSending(on)} />} />
+        <Row compact icon={<IconTile small name="home" />} title={t('more.ha')} detail={t('more.haDetail')}
+          value={forward.on ? t('more.haOn') : undefined} onPress={() => state.go({ page: 'homeAssistant' })} />
         {saveFailed && <Body>{t('error.storage')}</Body>}
       </Section>
       <Section title={t('start.title')}>

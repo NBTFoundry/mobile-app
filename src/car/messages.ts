@@ -7,6 +7,7 @@ import type { OpeningEvent } from '../protocol/opening';
 import type { Status } from '../protocol/replies';
 import type { InstallPlace, InstallStep } from '../store/activity';
 import { DeveloperKeyError } from '../protocol/developerKey';
+import { HaError, type HaErrorCode } from '../protocol/homeAssistant';
 import { CarError, LinkError } from '../protocol/session';
 import { CatalogError } from '../store/catalog';
 import { appLabel, LibraryError } from '../store/library';
@@ -62,6 +63,24 @@ const FILES: Record<string, Key> = {
   'archive': 'error.fileArchive',
 };
 
+/** Home Assistant (car/homeAssistant.ts): its address, its token, its answers. */
+const HOME_ASSISTANT: Record<HaErrorCode, Key> = {
+  'bad-url': 'ha.error.badUrl',
+  'not-https': 'ha.error.notHttps',
+  'credentials': 'ha.error.credentials',
+  'local': 'ha.error.local',
+  'bad-token': 'ha.error.badToken',
+  'unauthorized': 'ha.error.unauthorized',
+  'not-found': 'ha.error.notFound',
+  'network': 'ha.error.network',
+  'timeout': 'ha.error.timeout',
+  'status': 'ha.error.status',
+  'reply': 'ha.error.reply',
+};
+
+export const describeHaError = (code: HaErrorCode, status?: number): string =>
+  t(HOME_ASSISTANT[code], { status: status ?? '' });
+
 const KEY: Record<string, Key> = {
   ERR_KEY_LOCKED: 'error.keyLocked',
   ERR_KEY_MISSING: 'error.keyMissing',
@@ -80,6 +99,7 @@ export function describeError(error: unknown): string {
     return known ? t(known) : t('error.carOther', { status: error.status });
   }
   if (error instanceof KeyError) return t(KEY[error.code] ?? 'error.keyStore');
+  if (error instanceof HaError) return describeHaError(error.code, error.status);
   if (error instanceof DeveloperKeyError) {
     return t(error.code === 'private-key' ? 'keys.privateKey'
       : error.code === 'not-rsa-3072' ? 'keys.notRsa3072' : 'keys.notPublicKey');

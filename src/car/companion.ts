@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { describeError } from './messages';
 import { act, anyListener, onCarNetwork } from './operations';
 import { serialized } from './queue';
+import { onHeldLink } from './transport';
 
 export const COMPANION_POLL_MS = 2000;
 
@@ -62,6 +63,15 @@ export function openCompanion(car: CarRecord, app: string): Promise<CompanionRes
 /** Reads the page again (no activity entry). */
 export function refreshCompanion(car: CarRecord, app: string): Promise<CompanionResult> {
   return serialized(() => onCarNetwork(car, car => read(car, app)))
+    .catch(error => ({ problem: describeError(error) }));
+}
+
+/** Reads the page over the link the app holds now, behind the screens (the Home Assistant
+ * forward): never joins the car's network nor keeps it (transport.ts `onHeldLink`); `unheld`
+ * without such a link, or when a pairing waits. */
+export function readHeldCompanion(car: CarRecord, app: string): Promise<CompanionResult | { unheld: true }> {
+  return serialized(async turn => (turn.stillWanted() ? await onHeldLink(car, car => read(car, app)) : undefined)
+    ?? { unheld: true as const })
     .catch(error => ({ problem: describeError(error) }));
 }
 

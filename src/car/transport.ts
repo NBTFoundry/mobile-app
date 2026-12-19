@@ -9,7 +9,7 @@ import { CarSession, LinkError } from '../protocol/session';
 import { updateActivity } from '../store/activity';
 import { loadCars, type CarRecord } from '../store/cars';
 import { t } from '../i18n';
-import { setActiveRequestCar, setConnection } from './connection';
+import { currentConnection, setActiveRequestCar, setConnection } from './connection';
 import { describeError } from './messages';
 import { deviceSigner, nativeLink, linkCode } from './nativeLink';
 import { serialized } from './queue';
@@ -266,6 +266,22 @@ export async function onCarNetwork<T, N extends Network>(car: N, run: (car: N) =
     // In the background: what is left of BACKGROUND_RELEASE_MS; otherwise the idle delay.
     releaseLater(releaseRequested ? 0 : releaseDelay(backgroundSince, Date.now()));
   }
+}
+
+/**
+ * Runs `run` over the link this app holds now for `car`, for a read behind the screens (the Home
+ * Assistant forward): it never joins the car's Wi-Fi or opens its cable, and it is no action:
+ * it neither holds the link nor moves its release (networkHold.ts), which may cut it short.
+ * Undefined when the app is in the background or holds no link to `car` now. Call it in the
+ * actions' queue.
+ */
+export async function onHeldLink<T>(car: CarRecord, run: (car: CarRecord) => Promise<T>): Promise<T | undefined> {
+  const link = currentConnection();
+  const held = link.state === 'connected' && link.carId === car.id && !car.desk && (car.connection === 'usb'
+    ? link.method === 'usb' && cableCar === car.usbId : link.method !== 'usb' && link.ssid === car.ssid);
+  if (!held || backgroundSince) return undefined;
+  if (car.connection !== 'usb') CarLink.setDeskIp(null);
+  return run(car);
 }
 
 /** A new session on the cable's stream, after the car's side of it changed hands. */

@@ -35,6 +35,7 @@ const ICONS = {
   cable: [['r', 3, 9, 5, 6, 1], ['r', 16, 9, 5, 6, 1], 'M8 12h8', 'M5.5 9V7', 'M18.5 15v2'],
   search: [['c', 11, 11, 6.5], 'M16 16l4.5 4.5'],
   close: ['M6 6l12 12M18 6L6 18'],
+  home: ['M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5'],
   qr: [['r', 4, 4, 6, 6, 1], ['r', 14, 4, 6, 6, 1], ['r', 4, 14, 6, 6, 1], 'M14 14h2v2h-2z', 'M18 18h2v2h-2z', 'M18 14h2', 'M14 18h2'],
 } as const satisfies Record<string, readonly Shape[]>;
 

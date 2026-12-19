@@ -30,8 +30,9 @@ native module. Test fixtures do not establish compatibility with a car.
 - Debug builds may reach a desk car through the workstation (`setDeskIp`); keep
   that path unavailable in release builds.
 - Nothing goes to the car by itself, and the app goes online by itself for five
-  things only: its own update (expo-updates: looked for when it opens
-  or comes back to the front, downloaded, started the next time; no switch),
+  things only (a sixth once the user sets up Home Assistant, below): its own
+  update (expo-updates: looked for when it opens or comes back to the front,
+  downloaded, started the next time; no switch),
   a cold-launch usage ping (expo-insights: `app_version`, `platform`,
   `os_version`, and the installation id, sent once per cold start; no switch),
   the catalog when it opens (no switch either), analytics (Expo Observe;
@@ -41,6 +42,10 @@ native module. Test fixtures do not establish compatibility with a car.
   until chosen. On Android it also asks the Play Store app on the phone
   whether Play has a newer build (In-App Updates, `modules/play-update`).
   The app's texts say "updates" and "analytics", never Expo.
+  Home Assistant (More › Home Assistant, `docs/home-assistant.md`) is off until the
+  user saves an address and a token and turns it on: then HA Bridge's values go
+  to that server, only while the app is in front and already linked to the
+  car; its page is read over that link, never joined, opened or kept for it.
   A bug report (More › Report a problem, `docs/bug-reports.md`) goes only when its sender taps
   Send: logs masked on the phone first, pictures and contact as given.
   The privacy page (NBTFoundry.github.io `site/privacy.html`),

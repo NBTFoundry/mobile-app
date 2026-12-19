@@ -36,6 +36,10 @@ Tracking: no. Data collected, none linked to the user's identity:
   iOS version; always sent once on cold start). Purpose: Analytics.
 - **Identifiers › Device ID:** a random number for this installation, sent with update checks,
   cold-launch usage pings, and analytics. Purposes: App functionality, Analytics.
+- **Home Assistant** (More › Home Assistant, added after 0.11.0): off until the user enters their
+  own server's address and token and turns it on; then the car's values and GPS position go over
+  HTTPS from the phone to that server only. Neither NBTFoundry nor its partners can access them:
+  not collected under Apple's definition, nothing to declare.
 - **Bug reports** (More › Report a problem), only when the user sends one, purpose App
   functionality: Contact Info › Email Address (the contact, if given), User Content › Photos or
   Videos (pictures the user picks), User Content › Customer Support (the description),
@@ -58,15 +62,16 @@ NBT Manager puts new apps on the iDrive 6 screen of a BMW, a MINI or a Toyota GR
 • Change an application's settings while it runs, send it files such as games you own, read logs and crash reports.
 • Your car's look: the app takes the BMW, MINI or Supra theme of the car you select, in light or dark, or the one you choose.
 • First install: put NBT Manager on a car over a Wi-Fi ENET adapter, or an ENET cable with a USB Ethernet adapter.
+• With the HA Bridge app on the car: your car's values in your own Home Assistant, sent from the phone while this app is open and linked to the car.
 • English, French, German, Italian, Spanish, Chinese and Japanese.
 
-Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Install NBT Manager on it from this app or with the free desktop installer (Windows, macOS, Linux) and an ENET cable. Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Basic app launch counts are sent on start. Start-up times, crashes and scrubbed car crash reports are shared to fix problems and can be turned off in More › Settings. PCSX crash diagnostics can include emulation settings, disc slot, save-state status, and emulated memory access addresses.
+Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Install NBT Manager on it from this app or with the free desktop installer (Windows, macOS, Linux) and an ENET cable. Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Basic app launch counts are sent on start. Start-up times, crashes and scrubbed car crash reports are shared to fix problems and can be turned off in More › Settings. Home Assistant is off until you enter your own server: the car's values, its position included, then go only there. PCSX crash diagnostics can include emulation settings, disc slot, save-state status, and emulated memory access addresses.
 
 Warning: installing or modifying head-unit software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided as is; use at your own risk. Use applications only while parked.
 
 Open source (MPL-2.0): https://github.com/NBTFoundry
 
-NBTFoundry is not affiliated with or endorsed by BMW AG or Toyota Motor Corporation. BMW, MINI, iDrive and NBT are trademarks of BMW AG; Toyota and Supra of Toyota Motor Corporation.
+NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporation or the Open Home Foundation. BMW, MINI, iDrive and NBT are trademarks of BMW AG; Toyota and Supra of Toyota Motor Corporation; Home Assistant of the Open Home Foundation.
 
 **Keywords** (100): BMW,MINI,Supra,iDrive,NBT Evo,head unit,car apps,gauges,diagnostics,OBD,emulator,retro games,Doom
 

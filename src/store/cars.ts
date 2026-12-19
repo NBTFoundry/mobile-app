@@ -128,7 +128,8 @@ async function readIndex(): Promise<Index> {
   }
 }
 
-const storeOptions = (): SecureStore.SecureStoreOptions | undefined =>
+/** This device only, unlocked: no backup or other phone gets it (also store/homeAssistant.ts). */
+export const storeOptions = (): SecureStore.SecureStoreOptions | undefined =>
   SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY !== undefined
     ? { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }
     : undefined;

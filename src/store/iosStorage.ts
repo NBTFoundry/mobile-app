@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { DeviceKey } from '../../modules/device-key';
 import { clearAllCars, tightenCarStorage } from './cars';
+import { clearHomeAssistant } from './homeAssistant';
 
 const markerFile = () => new File(Paths.document, 'install.marker');
 
@@ -49,6 +50,7 @@ export async function prepareIosStorage(): Promise<void> {
       await tightenCarStorage();
     } else {
       const ids = await clearAllCars();
+      await clearHomeAssistant().catch(() => undefined);
       for (const id of ids) {
         await DeviceKey.remove(`car-${id}`).catch(() => undefined);
       }
