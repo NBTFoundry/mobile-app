@@ -10,11 +10,13 @@ import { describeError } from '../car/messages';
 import { install } from '../car/installs';
 import { refreshApps } from '../car/operations';
 import { appList, type AppItem, type AppList } from '../store/appList';
+import { makerOf } from '../store/appMaker';
 import { checkAppUpdate } from '../store/appUpdate';
 import { fetchCatalog } from '../store/catalog';
 import { isDownloading, startDownload, useDownloads, type DownloadState } from '../store/downloads';
 import { useBetas } from '../store/preferences';
 import { AppIcon } from '../ui/AppIcon';
+import { MakerLine } from '../ui/AppMaker';
 import { Body, Button, Heading, Label, Panel, Pill, Progress, Row, Title, useColors, useStyles } from '../ui/kit';
 import { LinkDot, Skeleton, type LinkState } from '../ui/motion';
 import { formatWhen, t } from '../i18n';
@@ -105,11 +107,13 @@ export function useAppRows(state: AppState): AppRows {
   };
 
   const icon = (item: AppItem) => <AppIcon id={item.id} name={item.name} artwork={item.artwork} localKey={item.iconKey} />;
+  // Another developer's application says so under its name.
+  const maker = (item: AppItem) => <MakerLine maker={makerOf(item.entry)} />;
   const row = (item: AppItem) => {
     const download = downloads[item.id];
     const busy = isDownloading(download);
     return (
-      <Row key={item.id} icon={icon(item)} title={item.name} detail={detailOf(item, download)}
+      <Row key={item.id} icon={icon(item)} title={item.name} badge={maker(item)} detail={detailOf(item, download)}
         detailLines={1} onPress={() => state.go({ app: item.id })}
         right={busy ? undefined : !car ? <Pill dim label={t(item.held && !item.online ? 'app.tagInstall' : 'apps.get')}
           onPress={() => setSetupPrompt(true)} />
@@ -121,7 +125,7 @@ export function useAppRows(state: AppState): AppRows {
     );
   };
   const catalogRow = (item: AppItem) => (car && item.onCar
-    ? <Row key={item.id} icon={icon(item)} title={item.name} detail={item.installed?.version} detailLines={1}
+    ? <Row key={item.id} icon={icon(item)} title={item.name} badge={maker(item)} detail={item.installed?.version} detailLines={1}
       tag={t('app.tagInstalled')} onPress={() => state.go({ app: item.id })} />
     : row(item));
 

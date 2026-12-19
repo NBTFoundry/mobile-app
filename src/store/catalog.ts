@@ -35,7 +35,10 @@ export type CatalogApp = { id: string; name: string; summary: string; repo: stri
   category: string; artwork?: AppArtwork;
   /** What it is in a few words, when that says more than its name; its screenshot. Both optional:
    * the application's page in Discover shows them. */
-  title?: string; cover?: AppCover; releases: CatalogRelease[] };
+  title?: string; cover?: AppCover;
+  /** A community application's source repository (`owner/name`): its owner is its developer
+   * (store/appMaker.ts). Absent from the others and from catalogs before it. */
+  source?: string; releases: CatalogRelease[] };
 /** This app's newest build on Google Play: its version, version code and runtime (its native side). */
 export type CatalogPhone = { version: string; build: number; runtime: string };
 /** A newer Play build the catalog saw first at `seen` (ms) and holds back while it may be in review. */
@@ -169,7 +172,8 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
       apps.push({ id, repo, releases, artwork: parseArtwork(a.icon, a.iconSha256), name: text(a.name, 40), summary: text(a.summary, 160),
         license: text(a.license, 80), category: text(a.category, 20),
         title: typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 40 && PRINTABLE.test(a.title) ? a.title : undefined,
-        cover: parseCover(a.cover, a.coverSha256) });
+        cover: parseCover(a.cover, a.coverSha256),
+        ...(typeof a.source === 'string' && REPO.test(a.source) ? { source: a.source } : {}) });
       seen.add(id);
     } catch (error) {
       if (!(error instanceof CatalogError)) throw error;

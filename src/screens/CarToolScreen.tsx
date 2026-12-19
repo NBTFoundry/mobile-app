@@ -44,7 +44,7 @@ export function CarToolScreen({ state, car: current, tool }: { state: AppState; 
     <ScrollView contentContainerStyle={styles.page}>
       {tool === 'logs' ? <Logs car={car} />
         : tool === 'selfTest' ? <SelfTestPanel car={car} onClose={state.back} onRead={selfTest => keep({ selfTest })} />
-          : <CrashesPanel car={car} onClose={state.back} onRead={count => keep({ crashes: { count, seenAt: Date.now() } })} />}
+          : <CrashesPanel car={car} catalog={state.catalog} onClose={state.back} onRead={count => keep({ crashes: { count, seenAt: Date.now() } })} />}
     </ScrollView>
   );
 }

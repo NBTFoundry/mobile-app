@@ -208,6 +208,10 @@ export const ja: Messages = {
   'store.source': 'ソースコード',
   'store.screenshot': "{app} のスクリーンショット",
   'store.openInstalled': "「アプリ」で開く",
+  'maker.community': "コミュニティ",
+  'maker.by': "開発者：{developer}",
+  'maker.note': "NBTFoundry ではなく、別の開発者が作ったアプリです。不具合はその開発者に直接報告してください。",
+  'maker.report': "{developer} に報告",
 
   'library.title': "ダウンロード",
   'library.already': "すでにダウンロード済みです。",

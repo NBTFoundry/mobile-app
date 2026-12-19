@@ -71,11 +71,12 @@ export function Panel({ children, style }: { children: ReactNode; style?: ViewSt
   return <View style={[styles.panel, style]}>{children}</View>;
 }
 
-/** A line of a list. `icon`: what stands before it; `value`: a short muted text at its end;
- * `right`: what replaces the chevron (a pill, a switch); `children`: under the detail. */
-export function Row({ title, detail, detailLines, tag, tagColor, onPress, expanded, icon, value, right, compact, dimmed, children }: {
+/** A line of a list. `icon`: what stands before it; `badge`: under the title (who makes an
+ * application); `value`: a short muted text at its end; `right`: what replaces the chevron (a
+ * pill, a switch); `children`: under the detail. */
+export function Row({ title, detail, detailLines, tag, tagColor, onPress, expanded, icon, badge, value, right, compact, dimmed, children }: {
   title: string; detail?: string; detailLines?: number; tag?: string; tagColor?: string; onPress?: () => void; expanded?: boolean;
-  icon?: ReactNode; value?: string; right?: ReactNode; compact?: boolean; dimmed?: boolean; children?: ReactNode;
+  icon?: ReactNode; badge?: ReactNode; value?: string; right?: ReactNode; compact?: boolean; dimmed?: boolean; children?: ReactNode;
 }) {
   const colors = useColors();
   const styles = useStyles(makeStyles);
@@ -86,6 +87,7 @@ export function Row({ title, detail, detailLines, tag, tagColor, onPress, expand
       {icon ? (dimmed ? <View style={styles.dim}>{icon}</View> : icon) : null}
       <View style={[styles.rowText, dimmed && styles.dim]}>
         <Text style={styles.rowTitle}>{title}</Text>
+        {badge}
         {detail ? <Text numberOfLines={detailLines} style={styles.rowDetail}>{detail}</Text> : null}
         {children}
       </View>

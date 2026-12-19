@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
-/** An application's page in Discover, as a store shows it: what it is, its next step (download,
- * then install), its screenshot when the catalog has one, and what it says about itself. Its
+/** An application's page in Discover, as a store shows it: what it is and who makes it, its next
+ * step (download, then install), its screenshot when the catalog has one, and what it says about
+ * itself (with another developer's, that its problems go to them). Its
  * settings, files and the rest are on its page under Apps, once the car runs it. */
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
 import { categoryOf } from '../store/appGroups';
 import { appItem } from '../store/appList';
+import { makerOf } from '../store/appMaker';
 import { useBetas } from '../store/preferences';
 import { AppCover } from '../ui/AppCover';
 import { AppIcon } from '../ui/AppIcon';
+import { MakerLine } from '../ui/AppMaker';
 import { Body, Button, IconTile, Row, Title } from '../ui/kit';
 import { t } from '../i18n';
 import { About } from './AppSections';
@@ -24,6 +27,7 @@ export function StoreScreen({ state, appId }: { state: AppState; appId: string }
       <AppIcon id={appId} name={item.name} artwork={item.artwork} localKey={item.iconKey} size={72} />
       <View style={styles.heroText}>
         <Title>{item.name}</Title>
+        <MakerLine maker={makerOf(entry)} ours />
         {entry?.title && entry.title !== item.name ? <Body>{entry.title}</Body> : null}
         <Body muted>{t(`category.${categoryOf(item)}`)}</Body>
       </View>

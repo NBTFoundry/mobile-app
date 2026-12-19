@@ -208,6 +208,10 @@ export const fr: Messages = {
   'store.source': 'Code source',
   'store.screenshot': "Capture d’écran de {app}",
   'store.openInstalled': "Ouvrir dans Applications",
+  'maker.community': "Communauté",
+  'maker.by': "Par {developer}",
+  'maker.note': "Créée par un autre développeur, pas par NBTFoundry. Signalez ses problèmes directement à son développeur.",
+  'maker.report': "Signaler à {developer}",
 
   'library.title': "Téléchargements",
   'library.already': "Déjà téléchargé.",

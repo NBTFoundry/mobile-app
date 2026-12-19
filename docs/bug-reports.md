@@ -3,6 +3,8 @@
 
 More › Help › **Report a problem** (`ReportScreen`) sends what a person writes, with what they attach, to the developers' intake: the crash reports' own (`crashIntake` in the catalog, private repository `NBTFoundry/crash-intake`, routes `POST /v1/bug/…`). Nothing is read or sent before Add or Send is tapped.
 
+A report about a community application (another developer's, `store/appMaker.ts`) shows a note under About: its developer fixes its problems, with *Report to* that developer (its repository's issues on GitHub). Sending here stays possible.
+
 ## What a report holds
 
 | Part | From | Limit |

@@ -208,6 +208,10 @@ export const zh: Messages = {
   'store.source': '源代码',
   'store.screenshot': "{app} 的截图",
   'store.openInstalled': "在“应用”中打开",
+  'maker.community': "社区",
+  'maker.by': "开发者：{developer}",
+  'maker.note': "由其他开发者制作，并非 NBTFoundry 出品。请直接向其开发者反馈问题。",
+  'maker.report': "反馈给 {developer}",
 
   'library.title': "下载",
   'library.already': "已下载。",

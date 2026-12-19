@@ -8,10 +8,12 @@ import { uninstall } from '../car/operations';
 import { PERM } from '../protocol/permissions';
 import type { AppSection } from '../route';
 import { appItem, takesFiles, type AppItem } from '../store/appList';
+import { makerOf } from '../store/appMaker';
 import type { CarRecord } from '../store/cars';
 import { useBetas } from '../store/preferences';
 import { aboutText } from '../ui/about';
 import { AppIcon } from '../ui/AppIcon';
+import { MakerLine } from '../ui/AppMaker';
 import { Body, Button, IconTile, Row, Title } from '../ui/kit';
 import { t } from '../i18n';
 import { Dialog } from '../ui/Dialog';
@@ -55,6 +57,7 @@ export function AppScreen({ state, car, appId, section }: {
       <AppIcon id={appId} name={item.name} artwork={item.artwork} localKey={item.iconKey} size={60} />
       <View style={styles.heroText}>
         <Title>{item.name}</Title>
+        <MakerLine maker={makerOf(item.entry)} ours />
         <Body muted>{!car ? t('app.noCar') : !item.onCar ? t('app.notOnCar', { car: car.name })
           : item.installed ? t('app.onCar', { car: car.name, version: item.installed.version }) : car.name}</Body>
       </View>

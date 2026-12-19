@@ -210,6 +210,11 @@ export const en = {
   'store.source': 'Source code',
   'store.screenshot': "Screenshot of {app}",
   'store.openInstalled': "Open in Apps",
+  /** Who makes an application: a community one is another developer's (store/appMaker.ts). */
+  'maker.community': "Community",
+  'maker.by': "By {developer}",
+  'maker.note': "Made by another developer, not by NBTFoundry. Please report its problems to its developer.",
+  'maker.report': "Report to {developer}",
 
   'library.title': "Downloads",
   'library.already': "Already downloaded.",

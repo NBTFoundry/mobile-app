@@ -208,6 +208,10 @@ export const it: Messages = {
   'store.source': 'Codice sorgente',
   'store.screenshot': "Schermata di {app}",
   'store.openInstalled': "Apri in Applicazioni",
+  'maker.community': "Community",
+  'maker.by': "Di {developer}",
+  'maker.note': "Creata da un altro sviluppatore, non da NBTFoundry. Segnala i problemi direttamente al suo sviluppatore.",
+  'maker.report': "Segnala a {developer}",
 
   'library.title': "Download",
   'library.already': "Già scaricato.",

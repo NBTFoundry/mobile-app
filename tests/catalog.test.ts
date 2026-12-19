@@ -159,6 +159,18 @@ it('reads an application\'s title and screenshot, and leaves out those it cannot
   }
 });
 
+it('reads a community application\'s source repository, and leaves out one it cannot trust', () => {
+  const app = (extra: object) => catalogOf({ id: 'mdeck-shift', repo: 'NBTFoundry/community-apps', name: 'MDeck Shift',
+    summary: 'Shift lights.', license: 'MPL-2.0', category: 'tool', releases: [], ...extra }).apps[0]!;
+  expect(app({ source: 'mohamaddude1/mdeck-shift' }).source).toBe('mohamaddude1/mdeck-shift');
+  // A catalog before the field, or a value that is no GitHub repository: listed without it.
+  for (const extra of [{}, { source: null }, { source: 7 }, { source: 'https://evil.test/x' }, { source: 'owner' },
+    { source: 'a/b/c' }, { source: `${'o'.repeat(40)}/name` }, { source: 'owner/name\n' }]) {
+    expect(app(extra)).toMatchObject({ id: 'mdeck-shift' });
+    expect(app(extra).source).toBeUndefined();
+  }
+});
+
 it('accepts crashIntake only under HTTPS on Scaleway fr-par functions', () => {
   const base = { schema: 1, generated: '2026-11-23T09:00:00Z', apps: [] };
   expect(parseCatalog({ ...base, crashIntake: 'https://crash-intake-abc.functions.fnc.fr-par.scw.cloud' }, 1).crashIntake)

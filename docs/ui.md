@@ -45,6 +45,15 @@ flowchart TD
   with one application update or one waiting for that manager, and asks first: *Update NBT Manager*
   installs it alone (it can restart iDrive; the applications follow with Update all once it is back),
   *Applications only* runs the rest.
+- **Who makes an application** (`store/appMaker.ts`, `ui/AppMaker.tsx`): a community application
+  (the catalog's `repo` NBTFoundry/community-apps, or a repository of another owner) is another
+  developer's, the owner of its source repository (the catalog's `source`). Wherever it shows
+  (Apps, Discover, search, crash reports, the choice in Report a problem) a *Community* mark in the
+  status colour `warn` and *By* its developer stand under its name; NBTFoundry's own are unmarked
+  in lists and say *By NBTFoundry* on their pages. Its About and Troubleshoot pages and Report a
+  problem about it add a note: made by another developer, report its problems to them, with
+  *Report to* its developer (its repository's issues). Source code opens its developer's
+  repository. Applications the catalog does not list are not marked.
 - **Discover** (`DiscoverScreen`): the catalog, with the packages on this phone it does not
   list: every application in the catalog's order, *Get* then *Install* as its button; a row
   opens the application's page in Discover. What the car already runs is marked *Installed*

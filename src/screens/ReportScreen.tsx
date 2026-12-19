@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Report a problem: what it is about, the sender's words, what goes with them, an optional
- * contact. Sent to the developers' intake (docs/bug-reports.md); kept here until it went. */
+ * contact. Sent to the developers' intake (docs/bug-reports.md); kept here until it went. About
+ * another developer's application, a note leads to that developer too. */
 import { useState } from 'react';
 import { Linking, ScrollView, Share, StyleSheet, TextInput } from 'react-native';
 import type { AppState } from '../App';
@@ -11,7 +12,9 @@ import { phoneLog } from '../bugreport/phoneLog';
 import { queueReport, type NewPart } from '../bugreport/queue';
 import { CONTACT_MAX, DESCRIPTION_MAX, reportCode } from '../bugreport/rules';
 import { sendReport, type SendResult } from '../bugreport/send';
+import { makerOf } from '../store/appMaker';
 import { fetchCatalog } from '../store/catalog';
+import { CommunityNote, MakerLine } from '../ui/AppMaker';
 import { Dialog } from '../ui/Dialog';
 import { Body, Busy, Button, IconTile, Label, Panel, Progress, Row, Strong, Title, useColors, useStyles } from '../ui/kit';
 import { t, type Key } from '../i18n';
@@ -42,6 +45,8 @@ export function ReportScreen({ state }: { state: AppState }) {
   const [round, setRound] = useState(0);
 
   const appName = (id: string) => catalog?.apps.find(app => app.id === id)?.name ?? id;
+  /** Who makes what a report is about: another developer's application is theirs to fix. */
+  const makerFor = (value: About) => (value.kind === 'app' ? makerOf(catalog?.apps.find(app => app.id === value.app)) : undefined);
   const aboutName = (value: About) => (value.kind === 'app' ? appName(value.app) : t(ABOUT_KEYS[value.kind]));
   const choices: About[] = [{ kind: 'phone' }, { kind: 'manager' }, { kind: 'install' },
     ...(car?.apps ?? []).map(app => ({ kind: 'app' as const, app: app.id }))];
@@ -102,6 +107,7 @@ export function ReportScreen({ state }: { state: AppState }) {
         <Body muted>{t('report.intro')}</Body>
         <Row compact icon={<IconTile small name="help" />} title={t('report.about')} value={aboutName(about)}
           onPress={sending ? undefined : () => setChoosing(true)} />
+        <CommunityNote maker={makerFor(about)} />
         <Label plain>{t('report.description')}</Label>
         <TextInput value={description} onChangeText={setDescription} maxLength={DESCRIPTION_MAX} multiline editable={!sending}
           textAlignVertical="top" placeholder={t('report.descriptionHint')} placeholderTextColor={colors.muted}
@@ -122,7 +128,7 @@ export function ReportScreen({ state }: { state: AppState }) {
       <ReportQueue catalog={catalog} round={round} />
       {choosing ? <Dialog title={t('report.about')} onClose={() => setChoosing(false)}>
         {choices.map(choice => <Row key={choice.kind === 'app' ? `app ${choice.app}` : choice.kind} title={aboutName(choice)}
-          tag={aboutName(choice) === aboutName(about) ? t('common.selected') : undefined} onPress={() => choose(choice)} />)}
+          badge={<MakerLine maker={makerFor(choice)} />} tag={aboutName(choice) === aboutName(about) ? t('common.selected') : undefined} onPress={() => choose(choice)} />)}
       </Dialog> : null}
     </ScrollView>
   );

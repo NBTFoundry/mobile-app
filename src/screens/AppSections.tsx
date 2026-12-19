@@ -9,8 +9,10 @@ import { applyAutostart, applySetting, loadSettings, type AppSettings } from '..
 import type { Setting } from '../protocol/replies';
 import type { AppSection } from '../route';
 import type { AppItem } from '../store/appList';
+import { makerOf, sourceUrl } from '../store/appMaker';
 import type { CarRecord } from '../store/cars';
 import { Body, Busy, Button, Label, Row, Title, Toggle, formatSize } from '../ui/kit';
+import { CommunityNote } from '../ui/AppMaker';
 import { ChoiceField } from '../ui/ChoiceField';
 import { Skeleton } from '../ui/motion';
 import { PackageAbout } from '../ui/PackageAbout';
@@ -74,7 +76,8 @@ function Settings({ car, appId }: { car: CarRecord; appId: string }) {
   </>;
 }
 
-/** What the application says about itself and where it comes from. */
+/** What the application says about itself and where it comes from: another developer's says
+ * whose it is and that its problems go to them, and its source code is theirs. */
 export function About({ item }: { item: AppItem }) {
   // The release in question: to take, on this phone or on the car, else the one that waits.
   const release = item.online ?? item.entry?.releases.find(r => r.version === (item.held?.info.version ?? item.installed?.version))
@@ -83,17 +86,19 @@ export function About({ item }: { item: AppItem }) {
   const size = release?.files.reduce((sum, f) => sum + f.size, 0);
   return <>
     {info ? <PackageAbout info={info} summary={item.entry?.summary} notes={release?.notes} expanded /> : null}
+    <CommunityNote maker={makerOf(item.entry)} />
     {item.entry ? <View style={styles.block}>
       <Body muted>{t('store.licence', { licence: item.entry.license })}</Body>
       {release && size ? <Body muted>{t('store.details', { size: formatSize(size),
         date: release.date ? formatDate(release.date) : '–' })}</Body> : null}
       <Button label={t('store.source')} kind="plain"
-        onPress={() => void Linking.openURL(`https://github.com/${item.entry!.repo}`)} />
+        onPress={() => void Linking.openURL(sourceUrl(item.entry!)).catch(() => undefined)} />
     </View> : null}
   </>;
 }
 
-/** The application's log and its crash reports. */
+/** The application's log and its crash reports; another developer's first says to report its
+ * problems to them. */
 function Help({ car, item }: { car: CarRecord; item: AppItem }) {
   const [log, setLog] = useState<CarLog>();
   const [crashes, setCrashes] = useState(false);
@@ -113,6 +118,7 @@ function Help({ car, item }: { car: CarRecord; item: AppItem }) {
     setBusy(undefined);
   };
   return <>
+    <CommunityNote maker={makerOf(item.entry)} />
     {log ? <LogView log={log} onClose={() => setLog(undefined)} onClear={!busy ? () => void emptyLog() : undefined} />
       : crashes ? <CrashesPanel car={car} app={item.id} onClose={() => setCrashes(false)} /> : <View>
         <Row title={t('app.showLog')} onPress={!busy ? () => void readLog() : undefined} />

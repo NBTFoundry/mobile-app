@@ -6,15 +6,19 @@ import { StyleSheet, View } from 'react-native';
 import { clearCrashReports, crashTitle, fetchAllCrashes, fetchCrash, fetchCrashes, type CrashList } from '../car/crashes';
 import type { CarLog } from '../car/logs';
 import type { CarCrash } from '../protocol/replies';
+import { makerOf } from '../store/appMaker';
+import type { Catalog } from '../store/catalog';
 import type { CarRecord } from '../store/cars';
 import { usePreferences } from '../store/preferences';
+import { MakerLine } from '../ui/AppMaker';
 import { Body, Busy, Button, Label, Panel, Row } from '../ui/kit';
 import { t } from '../i18n';
 import { LogView, share } from './LogView';
 
-/** `onRead`: the reports were listed, or cleared; how many the car holds. */
-export function CrashesPanel({ car, app, onClose, onRead }: {
-  car: CarRecord; app?: string; onClose: () => void; onRead?: (count: number) => void;
+/** `onRead`: the reports were listed, or cleared; how many the car holds. `catalog`: marks the
+ * reports of another developer's application (all applications' list). */
+export function CrashesPanel({ car, app, catalog, onClose, onRead }: {
+  car: CarRecord; app?: string; catalog?: Catalog; onClose: () => void; onRead?: (count: number) => void;
 }) {
   const [list, setList] = useState<CrashList>();
   const [report, setReport] = useState<CarLog>();
@@ -72,6 +76,7 @@ export function CrashesPanel({ car, app, onClose, onRead }: {
       {crashes && !crashes.length ? <Body muted>{t('crash.none')}</Body> : null}
       {crashes?.length ? <View>{crashes.map(crash => (
         <Row key={`${crash.app}/${crash.slot}`} title={crashTitle(crash)} detail={crash.ended || undefined}
+          badge={app ? undefined : <MakerLine maker={makerOf(catalog?.apps.find(a => a.id === crash.app))} />}
           onPress={!busy ? () => void open(crash) : undefined} />
       ))}</View> : null}
       {!list ? <Busy text={t('crash.reading')} /> : busy ? <Busy text={busy} /> : null}
