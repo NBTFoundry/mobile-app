@@ -542,7 +542,7 @@ export const es: Messages = {
 
   'error.permission': 'Permite «Dispositivos cercanos» para NBT Manager y vuelve a intentarlo.',
   'error.joinFailed': 'No se pudo conectar al Wi-Fi del coche. Comprueba que el coche esté encendido y cerca. Si se restableció, vincúlalo de nuevo.',
-  'error.cancelled': 'Detenido para vincular un coche.',
+  'error.cancelled': 'Se detuvo antes de terminar. Mantén la app abierta e inténtalo de nuevo.',
   'error.noNetwork': 'Se perdió el Wi-Fi del coche.',
   'error.refused': 'El coche no respondió. Abre App Manager en el coche.',
   'error.noRoute': 'El coche no es accesible en su Wi-Fi.',

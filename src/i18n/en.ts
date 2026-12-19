@@ -545,7 +545,7 @@ export const en = {
 
   'error.permission': 'Allow Nearby devices for NBT Manager, then try again.',
   'error.joinFailed': 'Could not join the car’s Wi-Fi. Check that the car is on and nearby. If the car was reset, pair it again.',
-  'error.cancelled': 'Stopped to pair a car.',
+  'error.cancelled': 'Stopped before it finished. Keep this app open and try again.',
   'error.noNetwork': 'The car’s Wi-Fi was lost.',
   'error.refused': 'The car did not answer. Open App Manager on the car.',
   'error.noRoute': 'The car is not reachable on its Wi-Fi.',

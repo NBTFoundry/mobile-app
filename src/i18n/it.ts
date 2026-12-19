@@ -542,7 +542,7 @@ export const it: Messages = {
 
   'error.permission': 'Consenti «Dispositivi nelle vicinanze» per NBT Manager, poi riprova.',
   'error.joinFailed': 'Impossibile connettersi al Wi-Fi dell’auto. Controlla che l’auto sia accesa e vicina. Se l’auto è stata ripristinata, associala di nuovo.',
-  'error.cancelled': 'Interrotta per associare un’auto.',
+  'error.cancelled': 'Interrotto prima della fine. Tieni l’app aperta e riprova.',
   'error.noNetwork': 'Il Wi-Fi dell’auto è stato perso.',
   'error.refused': 'L’auto non ha risposto. Apri App Manager sull’auto.',
   'error.noRoute': 'L’auto non è raggiungibile sul suo Wi-Fi.',

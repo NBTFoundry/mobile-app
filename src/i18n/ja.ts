@@ -542,7 +542,7 @@ export const ja: Messages = {
 
   'error.permission': 'NBT Manager に「付近のデバイス」を許可してから、もう一度お試しください。',
   'error.joinFailed': '車両の Wi-Fi に接続できませんでした。車両の電源が入っていて近くにあることを確認してください。車両がリセットされた場合は、再度ペアリングしてください。',
-  'error.cancelled': '車両のペアリングのため停止しました。',
+  'error.cancelled': '完了する前に停止しました。アプリを開いたまま、もう一度お試しください。',
   'error.noNetwork': '車両の Wi-Fi が切断されました。',
   'error.refused': '車両が応答しませんでした。車両で App Manager を開いてください。',
   'error.noRoute': '車両の Wi-Fi で車両に到達できません。',

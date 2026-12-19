@@ -542,7 +542,7 @@ export const fr: Messages = {
 
   'error.permission': 'Autorisez « Appareils à proximité » pour NBT Manager, puis réessayez.',
   'error.joinFailed': 'Impossible de rejoindre le Wi-Fi de la voiture. Vérifiez que la voiture est allumée et à proximité. Si elle a été réinitialisée, associez-la à nouveau.',
-  'error.cancelled': 'Arrêté pour associer une voiture.',
+  'error.cancelled': 'Arrêté avant la fin. Gardez l’app ouverte et réessayez.',
   'error.noNetwork': 'Le Wi-Fi de la voiture a été perdu.',
   'error.refused': 'La voiture n’a pas répondu. Ouvrez App Manager sur la voiture.',
   'error.noRoute': 'La voiture n’est pas joignable sur son Wi-Fi.',

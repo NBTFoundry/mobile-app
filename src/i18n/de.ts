@@ -542,7 +542,7 @@ export const de: Messages = {
 
   'error.permission': 'Erlauben Sie „Geräte in der Nähe“ für NBT Manager und versuchen Sie es erneut.',
   'error.joinFailed': 'Verbindung mit dem WLAN des Fahrzeugs nicht möglich. Prüfen Sie, ob das Fahrzeug eingeschaltet und in der Nähe ist. Wurde es zurückgesetzt, koppeln Sie es erneut.',
-  'error.cancelled': 'Angehalten, um ein Fahrzeug zu koppeln.',
+  'error.cancelled': 'Vor dem Ende abgebrochen. Lassen Sie die App geöffnet und versuchen Sie es erneut.',
   'error.noNetwork': 'Das WLAN des Fahrzeugs ging verloren.',
   'error.refused': 'Das Fahrzeug hat nicht geantwortet. Öffnen Sie App Manager im Fahrzeug.',
   'error.noRoute': 'Das Fahrzeug ist in seinem WLAN nicht erreichbar.',

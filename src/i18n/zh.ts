@@ -542,7 +542,7 @@ export const zh: Messages = {
 
   'error.permission': '请为 NBT Manager 允许“附近的设备”，然后重试。',
   'error.joinFailed': '无法连接车辆的 Wi-Fi。请确认车辆已开启且在附近。如果车辆已重置，请重新配对。',
-  'error.cancelled': '已停止以配对车辆。',
+  'error.cancelled': '尚未完成就已停止。请保持应用打开，然后重试。',
   'error.noNetwork': '车辆的 Wi-Fi 已断开。',
   'error.refused': '车辆没有响应。请在车辆上打开 App Manager。',
   'error.noRoute': '无法通过车辆的 Wi-Fi 访问车辆。',
