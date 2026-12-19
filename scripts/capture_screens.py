@@ -15,9 +15,11 @@ Writes, framed as a phone on a transparent background:
   mobile-pairing.png  pairing: the code to compare with the car (dark)
   mobile-install.webp an install, from the request to the car's approval (dark)
 With --themes <folder>, also theme-bmw.png, theme-mini.png and theme-supra.png there: the
-Apps tab (dark) in each make's theme, for the website's slides.
+Apps tab (dark) in each make's theme, for the website's slides, and install.webp: the
+install at 30 pictures a second, for its clip.
 
-Starts Metro (`yarn start`'s port) when nothing listens on it. Clears the app's
+Starts Metro (`yarn start`'s port) when nothing listens on it: stop a Metro of yours
+first, its development warnings would show over the screens. Clears the app's
 data on the emulator first. Needs adb, ffmpeg (with libwebp), ImageMagick
 (`magick`) and managerd-test from the manager's host build (NBT_MANAGER_DIR,
 default ../manager); pngquant is used when present. The packages are synthetic:
@@ -193,7 +195,7 @@ def start_metro(port, log):
     if listening(port):
         return None
     metro = subprocess.Popen(['yarn', 'expo', 'start', '--dev-client', '--port', str(port)], cwd=APP_ROOT,
-                             env=dict(os.environ, CI='1'), stdout=log, stderr=subprocess.STDOUT)
+                             env=dict(os.environ, CI='1', EXPO_PUBLIC_NBT_CAPTURE='1'), stdout=log, stderr=subprocess.STDOUT)
     deadline = time.monotonic() + 120
     while not listening(port):
         if metro.poll() is not None or time.monotonic() > deadline:
@@ -203,7 +205,8 @@ def start_metro(port, log):
 
 
 def make_packages(car, folder):
-    """Signed packages the desk car accepts: synthetic executables of realistic size."""
+    """Signed packages the desk car accepts: synthetic executables of realistic size, with the
+    application's own icon when its repository (../nf-<app>) is checked out."""
     paths = []
     for name, app, version, sequence, size, settings in PACKAGES:
         executable = folder / f'{app}-{sequence}.elf'
@@ -213,22 +216,41 @@ def make_packages(car, folder):
                 '--output', str(folder / name)]
         for setting in settings:
             args += ['--setting', setting]
+        icon = APP_ROOT.parent / f'nf-{app}' / 'release' / 'icon.png'
+        if icon.exists():
+            args += ['--icon', str(icon)]
         subprocess.run(args + [str(executable)], check=True, capture_output=True)
         paths.append(folder / name)
     return paths
 
 
 def result(dev, title, timeout=60.0):
-    """Waits until the action `title` finishes in its dialog; returns what it says, and closes it."""
+    """Waits until the action `title` finishes in its dialog; whether it says Installed, and
+    closes it."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         texts = [n.get('text') for n in dev.nodes() if n.get('text')]
         if title in texts and 'Close' in texts:
-            detail = texts[texts.index(title) + 1]
             dev.tap('Close')
-            return detail
+            return 'Installed.' in texts
         time.sleep(0.4)
     raise SystemExit(f'"{title}" did not finish')
+
+
+def discover(dev, section, app, after=0.6):
+    """Opens the downloaded `app`'s page from the Discover tab, unfolding its section first
+    when it is folded."""
+    def row():
+        return next((n for n in dev.nodes() if f'{app}, downloaded' in (n.get('content-desc') or '').lower()),
+                    None)
+    dev.tab('Discover')
+    node = row()
+    if node is None:
+        dev.tap(section)
+        node = row()
+    if node is None:
+        raise SystemExit(f'Discover does not list {app}')
+    dev.tap_node(node, after)
 
 
 def approve(car, timeout=30.0):
@@ -241,17 +263,34 @@ def approve(car, timeout=30.0):
     raise SystemExit('nothing to approve on the desk car')
 
 
+def seen_news(dev):
+    """Closes What's new when it shows; whether it did."""
+    button = dev.find('OK') if any(n.get('text', '').startswith('What') for n in dev.nodes()) else None
+    if button is not None:
+        dev.tap_node(button, 1.0)
+    return button is not None
+
+
 def open_app(dev, metro_port):
     url = f'http://127.0.0.1:{metro_port}'.replace(':', '%3A').replace('/', '%2F')
     dev.shell('am', 'start', '-a', 'android.intent.action.VIEW', '-d',
               f'exp+manager://expo-development-client/?url={url}', PACKAGE)
     # The development build's menu introduces itself on first launch; its
-    # floating tools button is turned off so that no capture shows it.
-    dev.tap('Continue', timeout=180)
+    # floating tools button is turned off so that no capture shows it. A fresh
+    # install also shows What's new, over that menu or after it.
+    deadline = time.monotonic() + 180
+    while not seen_news(dev) and dev.find('Continue') is None:
+        if time.monotonic() > deadline:
+            raise SystemExit('the app did not open')
+        time.sleep(0.5)
+    time.sleep(2.0)
+    seen_news(dev)
+    dev.tap('Continue', timeout=60)
     dev.shell('input', 'swipe', '540', '2200', '540', '900', '400')
     time.sleep(1)
     dev.tap('Tools button')
     dev.tap('Close', after=1.5)
+    seen_news(dev)
     dev.wait('Pair a car')
 
 
@@ -274,8 +313,8 @@ def rename(dev, name):
     dev.tab('Car')
     dev.reach('Rename or forget')
     time.sleep(1.0)
-    dev.shell('input', 'keycombination', '113', '29')   # Ctrl+A
-    dev.key(67)                                         # Delete
+    dev.key(123)                                        # the end of the name
+    dev.key(*[67] * 24)                                 # Delete, past its start
     time.sleep(0.5)
     dev.text(name)
     time.sleep(0.5)
@@ -301,14 +340,14 @@ def import_packages(dev, files, first=True):
     dev.tap('‹ Back')
 
 
-def install(dev, car, app, version):
-    """Installs `app` from its page, the package in Downloads, and returns to the tabs."""
-    dev.tab('Apps')
-    dev.tap(app)
+def install(dev, car, section, app, version):
+    """Installs `app` from its page in Discover, the package in Downloads, and returns to the
+    tabs."""
+    discover(dev, section, app)
     dev.tap(f'Install {version}')
     dev.wait_prefix('Confirm on the car', timeout=60)
     approve(car)
-    if result(dev, f'Install {app} {version}') != 'Installed.':
+    if not result(dev, f'Install {app} {version}'):
         raise SystemExit(f'installing {app} {version} failed on the desk car')
     dev.tap('‹ Back')
 
@@ -359,12 +398,11 @@ def optimise(path):
         subprocess.run(['pngquant', '--force', '--skip-if-larger', '--output', str(path), '--', str(path)])
 
 
-def record_install(dev, car, tmp, body, dst):
-    """Records installing media-player from its page, to the car's approval and the
-    Apps tab that lists it."""
+def record_install(dev, car, tmp, body, dst, smooth=None):
+    """Records installing media-player from its page in Discover, to the car's approval and
+    the Apps tab that lists it; `smooth` is the same clip at 30 pictures a second."""
     remote = '/sdcard/nbt-capture.mp4'
-    dev.tab('Apps')
-    dev.tap('media-player', after=1.0)
+    discover(dev, 'Other', 'media-player', after=1.0)
     dev.sync_clock()
     recorder = subprocess.Popen(dev.adb + ['shell', 'screenrecord', '--time-limit', '40',
                                            '--size', '1080x2400', '--bit-rate', '8000000', remote])
@@ -374,10 +412,11 @@ def record_install(dev, car, tmp, body, dst):
     time.sleep(2.5)                                  # the driver looks at the car
     approve(car)
     time.sleep(2.5)                                  # the result, read
-    if result(dev, 'Install media-player 0.4.2') != 'Installed.':
+    if not result(dev, 'Install media-player 0.4.2'):
         raise SystemExit('installing media-player failed on the desk car')
     time.sleep(1.2)
-    dev.tap('‹ Back', after=2.5)
+    dev.tap('‹ Back', after=1.0)
+    dev.tab('Apps', after=2.5)
     dev.shell('pkill', '-INT', 'screenrecord')
     recorder.wait(timeout=20)
     time.sleep(1)
@@ -385,13 +424,15 @@ def record_install(dev, car, tmp, body, dst):
     dev.run('pull', remote, str(video))
     dev.shell('rm', '-f', remote)
     w, h = SCREEN_W + 2 * BEZEL, SCREEN_H + 2 * BEZEL
-    subprocess.run([
-        'ffmpeg', '-loglevel', 'error', '-y', '-i', str(video), '-i', str(body), '-filter_complex',
-        f'[0:v]fps=12,scale={SCREEN_W}:{SCREEN_H}:flags=lanczos,format=rgba,'
-        f'pad={w}:{h}:{BEZEL}:{BEZEL}:color=0x00000000[s];[s][1:v]overlay=0:0,'
-        f'scale={w * 3 // 4}:-1:flags=lanczos,format=yuva420p',
-        '-c:v', 'libwebp', '-quality', '72', '-compression_level', '6', '-loop', '0', '-an',
-        str(dst)], check=True)
+    for fps, target in ((12, dst), (30, smooth)):
+        if target:
+            subprocess.run([
+                'ffmpeg', '-loglevel', 'error', '-y', '-i', str(video), '-i', str(body), '-filter_complex',
+                f'[0:v]fps={fps},scale={SCREEN_W}:{SCREEN_H}:flags=lanczos,format=rgba,'
+                f'pad={w}:{h}:{BEZEL}:{BEZEL}:color=0x00000000[s];[s][1:v]overlay=0:0,'
+                f'scale={w * 3 // 4}:-1:flags=lanczos,format=yuva420p',
+                '-c:v', 'libwebp', '-quality', '72', '-compression_level', '6', '-loop', '0', '-an',
+                str(target)], check=True)
 
 
 def main():
@@ -445,9 +486,12 @@ def main():
                 # doom 1.0.19 comes last: it replaces 1.0.18 in the library, as an update to install.
                 newer = [file for file in files if file.name == 'doom-1.0.19.nbt']
                 import_packages(dev, [file for file in files if file not in newer])
-                install(dev, car, 'doom', '1.0.18')
-                install(dev, car, 'test', 'v1')
-                record_install(dev, car, tmp, frame_parts(tmp), args.out / 'mobile-install.webp')
+                install(dev, car, 'Games', 'doom', '1.0.18')
+                install(dev, car, 'Other', 'test', 'v1')
+                if args.themes:
+                    args.themes.mkdir(parents=True, exist_ok=True)
+                record_install(dev, car, tmp, frame_parts(tmp), args.out / 'mobile-install.webp',
+                               args.themes / 'install.webp' if args.themes else None)
                 import_packages(dev, newer, first=False)
 
                 dev.tab('Apps')
