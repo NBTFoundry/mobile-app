@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 /** More › Home Assistant: the address, the token and the switch that send HA Bridge's values to
- * the user's own Home Assistant, a test, and what the forward does now (car/homeAssistant.ts).
- * A token typed is never shown again: the page says that one is saved. */
+ * the user's own Home Assistant, a test, what the forward does now (car/homeAssistant.ts), how
+ * often, and Send now. A token typed is never shown again: the page says that one is saved. */
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { AppState } from '../App';
-import type { HaForwardStatus } from '../car/haForward';
-import { testHomeAssistant, useHaForwardStatus } from '../car/homeAssistant';
+import { haInterval, haStatusLines } from '../car/haStatus';
+import { sendHaNow, testHomeAssistant, useHaForwardStatus } from '../car/homeAssistant';
 import { describeHaError } from '../car/messages';
 import { HA_BRIDGE_APP } from '../protocol/haBridge';
 import { HA_TOKEN_MAX, HA_URL_MAX, HaError } from '../protocol/homeAssistant';
@@ -14,22 +14,7 @@ import { homeAssistant, loadHomeAssistant, removeHomeAssistantToken, saveHomeAss
   useHomeAssistant } from '../store/homeAssistant';
 import { Body, Busy, Button, IconTile, Label, Panel, Row, Section, Title, Toggle, useColors, useStyles } from '../ui/kit';
 import type { Palette } from '../ui/theme';
-import { formatWhen, t, tn, type Key } from '../i18n';
-
-const WAITING: Record<NonNullable<HaForwardStatus['waiting']>, Key> = {
-  off: 'ha.statusOff', link: 'ha.statusLink', app: 'ha.statusApp',
-};
-const CAR: Record<NonNullable<HaForwardStatus['car']>, Key> = {
-  off: 'ha.statusCarOff', unsupported: 'ha.statusCarNone', problem: 'ha.statusCarProblem',
-};
-
-/** What the forward does now, what went last and what failed last. */
-function statusLines(status: HaForwardStatus): string[] {
-  const lines = [t(status.waiting ? WAITING[status.waiting] : status.car ? CAR[status.car] : 'ha.statusReading')];
-  if (status.lastSentAt) lines.push(tn('ha.sent', status.sent, { time: formatWhen(status.lastSentAt) }));
-  if (status.error) lines.push(t('ha.paused', { reason: describeHaError(status.error, status.errorStatus) }));
-  return lines;
-}
+import { t } from '../i18n';
 
 const problem = (error: unknown) => (error instanceof HaError ? describeHaError(error.code, error.status) : t('error.storage'));
 
@@ -54,9 +39,23 @@ export function HomeAssistantScreen({ state }: { state: AppState }) {
   );
 }
 
+/** The forward's status, how often it reads and sends, and Send now while it may read the car. */
 function StatusLines() {
   const status = useHaForwardStatus();
-  return <View style={styles.lines}>{statusLines(status).map(line => <Body key={line} muted>{line}</Body>)}</View>;
+  const [sending, setSending] = useState(false);
+  const send = () => {
+    setSending(true);
+    const done = () => setSending(false);
+    void sendHaNow().then(done, done);
+  };
+  return <View style={styles.lines}>
+    {haStatusLines(status).map(line => <Body key={line} muted>{line}</Body>)}
+    <Body muted>{haInterval()}</Body>
+    <View style={styles.sendNow}>
+      <Button label={t('ha.sendNow')} kind="secondary" disabled={sending || !!status.waiting} onPress={send} />
+    </View>
+    {sending ? <Busy text={t('ha.sending')} /> : null}
+  </View>;
 }
 
 /** Started once the setting is read, with the address saved. */
@@ -122,6 +121,7 @@ function Form() {
 const styles = StyleSheet.create({
   page: { flexGrow: 1, padding: 20, paddingBottom: 32, gap: 20 },
   lines: { gap: 4, paddingTop: 4 },
+  sendNow: { paddingTop: 8 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   button: { flexGrow: 1, minWidth: 120 },
 });

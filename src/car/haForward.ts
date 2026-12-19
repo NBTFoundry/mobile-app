@@ -5,7 +5,8 @@
  * linked to a car with HA Bridge, the car's page is read every 5 s; a value goes to Home
  * Assistant when it changed, and again every 5 minutes, one request at a time per entity. The
  * car gives no values (HA Bridge not running, no page): read again after 30 s. Home Assistant
- * fails: nothing is read or sent for a minute. Off: nothing is read or sent.
+ * fails: nothing is read or sent for a minute. Off: nothing is read or sent. Send now reads the
+ * car at once and sends every value, the minute's wait cut short.
  */
 import type { Widget } from '../protocol/companion';
 import { readHaRows, type HaRow } from '../protocol/haBridge';
@@ -37,6 +38,9 @@ export type HaForwardStatus = {
   /** The last failure, until a value goes through; sending waits HA_PAUSE_MS after it. */
   error?: HaErrorCode;
   errorStatus?: number;
+  /** The last failure and when, kept once values go through again (not for another address or
+   * token). */
+  lastError?: { code: HaErrorCode; status?: number; at: number };
 };
 
 export type HaForwardDeps = {
@@ -90,35 +94,40 @@ export function createForwarder(deps: HaForwardDeps) {
     if (mine !== run || !reading()) return;
     if ('widgets' in result) {
       publish({ car: undefined });
-      forward(car.name, readHaRows(result.widgets));
+      const answers = forward(car.name, readHaRows(result.widgets));
       later(HA_POLL_MS, mine);
+      await answers;
       return;
     }
     if ('car' in result) publish({ car: result.car });
     later(HA_IDLE_MS, mine);
   }
 
-  function forward(carName: string, rows: readonly HaRow[]): void {
+  /** Sends what changed; settles when Home Assistant answered them all. */
+  function forward(carName: string, rows: readonly HaRow[]): Promise<unknown> {
     const { url, token } = inputs;
-    if (!url || !token) return;
+    if (!url || !token) return Promise.resolve();
     const mine = server;
+    const answers: Promise<unknown>[] = [];
     for (const state of haStates(carName, rows)) {
       const id = state.entityId;
       const key = JSON.stringify([state.state, state.attributes]);
       const before = last.get(id);
       if (sending.has(id) || (before?.key === key && deps.now() - before.at < HA_REFRESH_MS)) continue;
       sending.add(id);
-      void deps.send(stateRequest(url, token, state)).then(() => {
+      answers.push(deps.send(stateRequest(url, token, state)).then(() => {
         if (mine !== server) return;
         last.set(id, { key, at: deps.now() });
         publish({ sent: status.sent + 1, lastSentAt: deps.now(), error: undefined, errorStatus: undefined });
       }, (error: unknown) => {
         if (mine !== server) return;
         pausedUntil = deps.now() + HA_PAUSE_MS;
-        publish({ error: error instanceof HaError ? error.code : 'network',
-          errorStatus: error instanceof HaError ? error.status : undefined });
-      }).finally(() => sending.delete(id));
+        const code = error instanceof HaError ? error.code : 'network';
+        const errorStatus = error instanceof HaError ? error.status : undefined;
+        publish({ error: code, errorStatus, lastError: { code, status: errorStatus, at: deps.now() } });
+      }).finally(() => sending.delete(id)));
     }
+    return Promise.all(answers);
   }
 
   /** Takes the phone's state now: starts reading, stops, or goes on. */
@@ -130,7 +139,7 @@ export function createForwarder(deps: HaForwardDeps) {
       server++;
       last.clear();
       pausedUntil = 0;
-      publish({ error: undefined, errorStatus: undefined });
+      publish({ error: undefined, errorStatus: undefined, lastError: undefined });
     }
     // Turned on again: every value goes again.
     if (!next.on) last.clear();
@@ -145,5 +154,16 @@ export function createForwarder(deps: HaForwardDeps) {
     }
   }
 
-  return { update, status: () => status };
+  /** Reads the car now and sends every value, even unchanged, without the wait after a failure;
+   * settles when Home Assistant answered (at once when nothing may be read). */
+  async function sendNow(): Promise<void> {
+    if (!reading()) return;
+    last.clear();
+    pausedUntil = 0;
+    publish({ error: undefined, errorStatus: undefined });
+    stop();
+    await tick(run);
+  }
+
+  return { update, sendNow, status: () => status };
 }

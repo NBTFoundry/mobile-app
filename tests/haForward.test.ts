@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** When the forward reads the car and what it sends to Home Assistant: changes, the 5-minute
- * refresh, the waits after the car or Home Assistant fail, and nothing when it may not. */
+ * refresh, the waits after the car or Home Assistant fail, the last failure kept, Send now, and
+ * nothing when it may not. */
 import {
   HA_IDLE_MS, HA_PAUSE_MS, HA_POLL_MS, HA_REFRESH_MS, createForwarder, type HaForwardStatus, type HaInputs, type HaPoll,
 } from '../src/car/haForward';
@@ -123,13 +124,71 @@ it('waits a minute after Home Assistant fails, then sends again', async () => {
   await jest.advanceTimersByTimeAsync(1);
   expect(f.polls).toHaveLength(2);
   expect(f.sent).toHaveLength(2);
-  expect(f.forwarder.status()).toMatchObject({ sent: 1 });
+  expect(f.forwarder.status()).toMatchObject({ sent: 1, lastSentAt: Date.now() });
   expect(f.forwarder.status().error).toBeUndefined();
+  // The failure and when stay shown once values go through again.
+  expect(f.forwarder.status().lastError).toEqual({ code: 'unauthorized', status: 401, at: Date.now() - HA_PAUSE_MS });
   // Anything else thrown is a network failure.
   f.failWith(new Error('raw'));
   f.show(page('speed=2'));
   await jest.advanceTimersByTimeAsync(HA_POLL_MS);
   expect(f.forwarder.status().error).toBe('network');
+  expect(f.forwarder.status().lastError).toEqual({ code: 'network', status: undefined, at: Date.now() });
+});
+
+it('sends every value at once on Send now, even unchanged, and settles when answered', async () => {
+  const f = setup();
+  f.show(page('speed=50', 'fuel_level=40'));
+  f.forwarder.update(ON);
+  await flush();
+  expect(f.sent).toHaveLength(2);
+  await jest.advanceTimersByTimeAsync(HA_POLL_MS - 1000);
+  f.holdAnswers(true);
+  let settled = false;
+  const now = f.forwarder.sendNow().then(() => { settled = true; });
+  await flush();
+  expect(f.polls).toHaveLength(2);
+  expect(f.entities().slice(2)).toEqual(['sensor.my_bmw_speed', 'sensor.my_bmw_fuel_level']);
+  expect(settled).toBe(false);
+  f.pending.splice(0).forEach(p => p.resolve());
+  await now;
+  expect(f.forwarder.status()).toMatchObject({ sent: 4, lastSentAt: Date.now() });
+  // Reading goes on 5 s after Send now, not after the earlier read.
+  f.holdAnswers(false);
+  await jest.advanceTimersByTimeAsync(HA_POLL_MS - 1);
+  expect(f.polls).toHaveLength(2);
+  await jest.advanceTimersByTimeAsync(1);
+  expect(f.polls).toHaveLength(3);
+  expect(f.sent).toHaveLength(4); // unchanged again
+});
+
+it('cuts the wait after a failure short on Send now', async () => {
+  const f = setup();
+  f.failWith(new HaError('timeout'));
+  f.forwarder.update(ON);
+  await flush();
+  expect(f.forwarder.status().error).toBe('timeout');
+  f.failWith(undefined);
+  await jest.advanceTimersByTimeAsync(1000);
+  await f.forwarder.sendNow();
+  expect(f.polls).toHaveLength(2);
+  expect(f.sent).toHaveLength(2);
+  expect(f.forwarder.status()).toMatchObject({ sent: 1, error: undefined });
+  expect(f.forwarder.status().lastError).toMatchObject({ code: 'timeout' });
+  // Another address: the old failure goes.
+  f.forwarder.update({ ...ON, url: 'https://ha2.example.com' });
+  expect(f.forwarder.status().lastError).toBeUndefined();
+});
+
+it('reads and sends nothing on Send now when it may not read', async () => {
+  const f = setup();
+  for (const inputs of [{ ...ON, on: false }, { ...ON, linked: false, car: undefined }, { ...ON, active: false }]) {
+    f.forwarder.update(inputs);
+    await f.forwarder.sendNow();
+    await flush();
+  }
+  expect(f.polls).toEqual([]);
+  expect(f.sent).toEqual([]);
 });
 
 it('reads and sends nothing while off, without a token, a link, HA Bridge or the app in front', async () => {

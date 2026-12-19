@@ -24,7 +24,7 @@ flowchart TD
   CAR --> INST["Install NBT Manager on a car<br/>5-step wizard: Wi-Fi ENET or Ethernet tethering"]
   MORE["More<br/>settings · this phone · About"] --> ACT["Activity<br/>every action and its result"]
   MORE --> DL["Downloads<br/>packages on this phone"]
-  MORE --> HA["Home Assistant<br/>address · token · test · send the car's values"]
+  MORE --> HA["Home Assistant<br/>address · token · test · send the car's values · status · send now"]
   MORE --> INST
 ```
 
@@ -103,8 +103,9 @@ flowchart TD
   does, the address (HTTPS, reachable on mobile data), the long-lived access token (typed hidden,
   then only "a token is saved", Remove the token), Save, Test (`GET /api/`), Send the car's values
   (on only with both saved), and a status: what it waits for (the switch, a link to the car, HA
-  Bridge on it), what the car said, how many values went and when, the last failure. A selected
-  car whose applications lack HA Bridge shows Get HA Bridge (Discover).
+  Bridge on it), what the car said, when a value last went (with the seconds) and how many, the
+  last failure and when, how often it reads and sends, and Send now (every value at once). A
+  selected car whose applications lack HA Bridge shows Get HA Bridge (Discover).
 - **Report a problem** (`ReportScreen`, `ReportAttachments`, `ReportQueue`;
   [bug-reports.md](bug-reports.md)): what it is about (this app, NBT Manager, installing it, an
   application on the car), the description, attachments (the car's logs read with Add and

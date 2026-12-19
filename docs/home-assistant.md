@@ -52,6 +52,12 @@ token and turns it on. Nothing goes to NBTFoundry.
 - The car gives no values (HA Bridge not running, no page, no answer): read
   again after 30 s. Home Assistant fails: nothing read or sent for a minute;
   the page shows the failure as a fixed text (`car/messages.ts`).
+- The page shows when a value last went, the last failure and when (kept once
+  values go again, cleared with another address or token) and these
+  intervals (`car/haStatus.ts`). Send now reads the car at once and sends
+  every value, unchanged too, the minute after a failure cut short; it is
+  off while the forward waits (switch, link, HA Bridge). It is still no
+  action: it never makes a link.
 
 Home Assistant is a trademark of the Open Home Foundation; NBTFoundry is not
 affiliated with or endorsed by it.

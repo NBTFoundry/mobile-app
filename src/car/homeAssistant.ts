@@ -71,6 +71,9 @@ export function followHomeAssistant(): () => void {
   };
 }
 
+/** Reads the linked car now and sends every value (Send now); settles when Home Assistant answered. */
+export const sendHaNow = (): Promise<void> => forwarder.sendNow();
+
 export const haForwardStatus = (): HaForwardStatus => shown;
 
 export function useHaForwardStatus(): HaForwardStatus {
