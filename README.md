@@ -21,7 +21,8 @@
 <p align="center">
   <a href="https://play.google.com/store/apps/details?id=org.nbtfoundry.manager"><img src="https://img.shields.io/badge/Google_Play-Beta-1d5fa8?style=for-the-badge&logo=googleplay&logoColor=white" alt="Google Play (beta)" height="28"></a>
   <a href="https://testflight.apple.com/join/qFBAC9W4"><img src="https://img.shields.io/badge/TestFlight-Beta-1d5fa8?style=for-the-badge&logo=apple&logoColor=white" alt="TestFlight (beta)" height="28"></a><br>
-  <sub>In testing, open to anyone: <a href="https://nbtfoundry.github.io/beta.html">how to join</a></sub>
+  <sub>In testing, open to anyone: <a href="https://nbtfoundry.github.io/beta.html">how to join</a></sub><br>
+  <sub>No Google Play: <a href="https://github.com/NBTFoundry/mobile-app/releases/latest/download/nbt-manager.apk">nbt-manager.apk</a>, Google Play's own build and signature (checksum on the <a href="https://github.com/NBTFoundry/mobile-app/releases/latest">release</a>)</sub>
 </p>
 
 <p align="center">
@@ -292,9 +293,11 @@ environment:
 
 - **Android** (`build-android` → `sign-submit-android`) signs the `.aab` with the Google Play
   upload key (verified against `android-play-upload-cert.sha256`), uploads `.aab` + R8
-  `mapping.txt` to Google Play closed testing (`alpha`, `scripts/submit-play.py`), and registers
+  `mapping.txt` to Google Play closed testing (`alpha`, `scripts/submit-play.py`), registers
   the embedded bundle with Expo (`scripts/upload-embedded-ota.sh` → `eas update:embedded:upload`)
-  for bsdiff OTA patches.
+  for bsdiff OTA patches, then fetches the universal APK Play generates from that bundle, signed
+  with Play's app-signing key, and checks its signer against `android-play-signing-cert.sha256`
+  (`scripts/play-apk.py`).
 - **iOS** (`sign-submit-ios`) runs `.github/actions/build-ios-archive` (`skip-archive: "true"`)
   to compile Rust + prebuild + check plists/entitlements, then imports the distribution `.p12`
   and App Store provisioning profile into a temporary keychain, configures manual Release signing
@@ -302,12 +305,26 @@ environment:
   (`scripts/ios-export-upload.sh`), verifies `Info.plist`, `Expo.plist`, and the
   `HotspotConfiguration` + `multicast` entitlements, uploads to TestFlight via `xcrun altool`,
   and registers the embedded bundle for bsdiff OTA patches on a single `xcode-27` runner.
-- **Publish** creates GitHub release `vX.Y.Z` (`build-metadata.json` only, never public `.aab`/`.ipa`
-  binaries), appends both entries to the rolling `store-builds/builds.json` ledger, and triggers
-  `NBTFoundry.github.io`'s catalog rebuild when configured.
+- **Publish** creates GitHub release `vX.Y.Z` (`build-metadata.json`, never public `.aab`/`.ipa`
+  binaries), appends both entries to the rolling `store-builds/builds.json` ledger, attaches
+  Play's APK as `nbt-manager-X.Y.Z.apk` and `nbt-manager.apk`, each with a `.sha256`, plus a line
+  in the notes (`scripts/attach-apk.sh`), and triggers `NBTFoundry.github.io`'s catalog rebuild
+  when configured. `/releases/latest/download/nbt-manager.apk` follows the release marked Latest.
+
+The APK is for phones without Google Play. It is Play's own build and signature, so it and the
+Play app install over each other, cars kept, and it gets the same updates between store builds.
+Its step does not stop the release; when the run warns that it is missing, attach it from a
+machine with the Play service account key:
+
+```sh
+ANDROID_HOME=… python3 scripts/play-apk.py --version-code <X*1000000+Y*1000+Z> --version-name X.Y.Z \
+  --cert android-play-signing-cert.sha256 --service-account <key.json> --output <dir>/nbt-manager-X.Y.Z.apk
+scripts/attach-apk.sh vX.Y.Z <dir>/nbt-manager-X.Y.Z.apk
+```
 
 Kit APKs keep their own signing key (`android-release-cert.sha256`) and kit sequence, so a phone
-moves between a store build and a kit APK only by uninstalling (and pairing again).
+moves between a store build (Play or the release APK) and a kit APK only by uninstalling (and
+pairing again).
 
 Between store builds, `yarn ota "What changed"` reads `store-builds/builds.json` and publishes the
 committed JavaScript as an update for the two newest store builds, each with its own native side;

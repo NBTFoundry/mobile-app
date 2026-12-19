@@ -3,7 +3,8 @@
  * while something runs with the car, which a restart would cut; Later hides it until the app
  * opens again, when the update starts anyway); or a newer build is in the store, which only the
  * store brings: Update opens Google Play's update screen, or the app's store page when Play would
- * not install it from there; on iOS, TestFlight (Dismiss hides it until a newer one). */
+ * not install it from there, or, on a phone without Google Play, the build's GitHub release with its
+ * APK; on iOS, TestFlight (Dismiss hides it until a newer one). */
 import { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { CarLink } from '../../modules/car-link';
@@ -15,7 +16,7 @@ import { dismissStoreBuild, usePreferences } from '../store/preferences';
 import { startPlayUpdate } from '../../modules/play-update';
 import { usePlayAnswer } from '../store/playUpdate';
 import {
-  catalogStoreBuild, STORE_URL, STORE_WEB_URL, storeBuildToOffer, storeOffer, TESTFLIGHT_URL,
+  apkReleaseUrl, catalogStoreBuild, STORE_URL, storeBuildToOffer, storeOffer, TESTFLIGHT_URL,
 } from '../store/storeBuild';
 import { Button, useColors, useStyles } from '../ui/kit';
 
@@ -51,12 +52,15 @@ export function StoreBar({ catalog }: { catalog?: Catalog }) {
     ? CarLink.appVersion().code : undefined);
   const dismissed = usePreferences().storeDismissed;
   const newest = catalogStoreBuild(catalog, Platform.OS, Math.max(shown, catalog?.fetchedAt ?? 0));
-  const offer = storeOffer(play, storeBuildToOffer(newest, runningRuntime(), dismissed, androidBuild), dismissed);
+  const fromCatalog = storeBuildToOffer(newest, runningRuntime(), dismissed, androidBuild);
+  const offer = storeOffer(play, fromCatalog, dismissed);
   if (offer === undefined) return null;
   const ios = Platform.OS === 'ios';
   const update = () => void (ios ? Linking.openURL(TESTFLIGHT_URL) : startPlayUpdate().then(started => {
     if (started === 'unavailable' || started === 'failed') {
-      return Linking.openURL(STORE_URL).catch(() => Linking.openURL(STORE_WEB_URL));
+      // No Play Store app: the build's GitHub release, with Google Play's own APK.
+      return Linking.openURL(STORE_URL)
+        .catch(() => Linking.openURL(apkReleaseUrl(fromCatalog?.build === offer ? fromCatalog.version : undefined)));
     }
   })).catch(() => undefined);
   return (

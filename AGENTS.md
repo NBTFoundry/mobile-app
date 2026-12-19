@@ -54,5 +54,7 @@ native module. Test fixtures do not establish compatibility with a car.
 - Kit release builds (`scripts/build-release.sh`) use the dedicated external
   keystore matching `android-release-cert.sha256`; Google Play store releases
   (`.github/workflows/release.yml` on `v*` tags with `release/notes/X.Y.Z.md`)
-  use the Play upload keystore matching `android-play-upload-cert.sha256`.
+  use the Play upload keystore matching `android-play-upload-cert.sha256`. The
+  GitHub release's APK is Play's own, signed by Play's app-signing key
+  (`android-play-signing-cert.sha256`); never build or sign it ourselves.
   Preserve commit signing.

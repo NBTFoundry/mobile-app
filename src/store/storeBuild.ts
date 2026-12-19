@@ -11,7 +11,9 @@ import type { PlayAnswer } from '../../modules/play-update';
 import type { Catalog, CatalogPhone, CatalogPhoneNext } from './catalog';
 
 export const STORE_URL = 'market://details?id=org.nbtfoundry.manager';
-export const STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=org.nbtfoundry.manager';
+/** The app's GitHub releases: each store build's carries Google Play's own APK (same signature as
+ * the Play app), for phones without Google Play. */
+export const RELEASES_URL = 'https://github.com/NBTFoundry/mobile-app/releases';
 /** TestFlight's public link: opens the app's page in TestFlight, with its Update button. */
 export const TESTFLIGHT_URL = 'https://testflight.apple.com/join/qFBAC9W4';
 
@@ -21,6 +23,12 @@ function compareVersions(a: string, b: string): number {
   const x = a.split('.').map(Number), y = b.split('.').map(Number);
   for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
   return 0;
+}
+
+/** Where a phone without Google Play gets the store build `version`: its GitHub release, or the
+ * latest one when the version is not known. */
+export function apkReleaseUrl(version: string | undefined): string {
+  return version && VERSION.test(version) ? `${RELEASES_URL}/tag/v${version}` : `${RELEASES_URL}/latest`;
 }
 
 /** How long after the catalog first saw a build it is offered (the catalog's PHONE_HOLD). */

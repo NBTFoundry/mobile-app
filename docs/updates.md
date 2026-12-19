@@ -51,9 +51,11 @@ yarn ota "What changed" --dry-run  # what it would do, nothing published
 
 An update cannot reach a build on another runtime: such phones need the store. A phone from
 the store shows a bar over the tabs when there is a newer build for it: Update (Google Play's
-own update screen, or the app's store page when Play would not install it from there) or
+own update screen, or the app's store page when Play would not install it from there, or on a
+phone without the Play Store app the build's GitHub release with Google Play's own APK) or
 Dismiss (hidden until a newer build, `storeDismissed` in the preferences). Debug and kit
-builds never show it. Two sources, the newer build wins (`storeOffer`):
+builds never show it; that APK does, as it is the store build. Two sources, the newer build
+wins (`storeOffer`):
 
 - Google Play itself (`modules/play-update`, Play's In-App Updates, store builds from 0.7.0):
   asked on the phone when the app opens and comes back to the front, at most once per minute.

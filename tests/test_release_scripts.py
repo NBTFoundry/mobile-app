@@ -33,6 +33,7 @@ def load_module(name, path):
 
 record_build = load_module("record_build", ROOT / "scripts" / "record-build.py")
 submit_play = load_module("submit_play", ROOT / "scripts" / "submit-play.py")
+play_apk = load_module("play_apk", ROOT / "scripts" / "play-apk.py")
 store_release = load_module("store_release", ROOT / "scripts" / "store-release.py")
 ci_platforms = load_module("ci_platforms", ROOT / "scripts" / "ci-platforms.py")
 
@@ -270,6 +271,185 @@ class SubmitPlayTests(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+
+PLAY_CERT = "2b" * 32
+OTHER_CERT = "e8" * 32
+APKSIGNER_36 = f"""Signer #1 certificate DN: CN=Android, OU=Android, O=Google Inc.
+Signer #1 certificate SHA-256 digest: {PLAY_CERT}
+Source Stamp Signer certificate SHA-256 digest: {"32" * 32}
+"""
+APKSIGNER_37 = f"""V3.2 Hybrid Classical Signer: (minSdkVersion=37, maxSdkVersion=2147483647) certificate SHA-256 digest: {"e1" * 32}
+V3.2 Hybrid PQC Signer: (minSdkVersion=37, maxSdkVersion=2147483647) certificate SHA-256 digest: {"28" * 32}
+V3.0 Signer: certificate SHA-256 digest: {PLAY_CERT}
+Source Stamp Signer: certificate SHA-256 digest: {"32" * 32}
+"""
+BADGING = "package: name='org.nbtfoundry.manager' versionCode='9001' versionName='0.9.1' platformBuildVersionName='17'\n"
+
+
+class PlayApkTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        tools = self.dir / "sdk" / "build-tools" / "36.0.0"
+        tools.mkdir(parents=True)
+        for tool in ("apksigner", "aapt2"):
+            (tools / tool).write_text("", encoding="utf-8")
+        self.old_home = os.environ.get("ANDROID_HOME")
+        os.environ["ANDROID_HOME"] = str(self.dir / "sdk")
+
+    def tearDown(self):
+        if self.old_home is None:
+            os.environ.pop("ANDROID_HOME", None)
+        else:
+            os.environ["ANDROID_HOME"] = self.old_home
+        self.tmp.cleanup()
+
+    def test_signers_listing_and_verify(self):
+        self.assertEqual(play_apk.signer_digests(APKSIGNER_36), [PLAY_CERT])
+        # build-tools 37 also lists v3.2 signers for newer Android versions: only the base one counts.
+        self.assertEqual(play_apk.signer_digests(APKSIGNER_37), [PLAY_CERT])
+        self.assertEqual(play_apk.signer_digests("Signer #1 certificate SHA-256 digest: aa\nSigner #2 certificate SHA-256 digest: bb\n"),
+                         ["aa", "bb"])
+
+        listing = {"generatedApks": [
+            {"certificateSha256Hash": ":".join(OTHER_CERT[i:i + 2].upper() for i in range(0, 64, 2)),
+             "generatedUniversalApk": {"downloadId": "other"}},
+            {"certificateSha256Hash": PLAY_CERT.upper(), "generatedUniversalApk": {"downloadId": "id=="}},
+        ]}
+        self.assertEqual(play_apk.universal_download_id(listing, PLAY_CERT), "id==")
+        self.assertIsNone(play_apk.universal_download_id({}, PLAY_CERT))
+        self.assertIsNone(play_apk.universal_download_id(
+            {"generatedApks": [{"certificateSha256Hash": PLAY_CERT, "generatedSplitApks": []}]}, PLAY_CERT))
+        with self.assertRaises(RuntimeError):
+            play_apk.universal_download_id({"generatedApks": [listing["generatedApks"][0]]}, PLAY_CERT)
+
+        def fake_run(signed, badging=BADGING):
+            def run(cmd, **_kwargs):
+                out = signed if cmd[0].endswith("apksigner") else badging
+                return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+            return run
+
+        apk = self.dir / "a.apk"
+        apk.write_bytes(b"apk")
+        self.assertEqual(play_apk.verify_apk(apk, PLAY_CERT, 9001, "0.9.1", run=fake_run(APKSIGNER_37)),
+                         ("org.nbtfoundry.manager", 9001, "0.9.1"))
+        for run, code in ((fake_run(APKSIGNER_36.replace(PLAY_CERT, OTHER_CERT)), 9001),
+                          (fake_run(APKSIGNER_36 + f"Signer #2 certificate SHA-256 digest: {OTHER_CERT}\n"), 9001),
+                          (fake_run(APKSIGNER_36), 9002),
+                          (fake_run(APKSIGNER_36, BADGING.replace("org.nbtfoundry.manager", "org.example")), 9001)):
+            with self.assertRaises(RuntimeError):
+                play_apk.verify_apk(apk, PLAY_CERT, code, run=run)
+
+    def test_download_waits_for_play_then_saves(self):
+        state = {"lists": 0, "downloads": []}
+        key = self.dir / "sa.pem"
+        subprocess.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048",
+                        "-out", str(key)], check=True, capture_output=True)
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                self._send(200, json.dumps({"access_token": "tok"}).encode())
+
+            def do_GET(self):
+                if self.headers.get("Authorization") != "Bearer tok":
+                    return self._send(401, b"{}")
+                if self.path == "/apps/org.nbtfoundry.manager/generatedApks/9001":
+                    state["lists"] += 1
+                    if state["lists"] == 1:
+                        return self._send(404, b"{}")
+                    if state["lists"] == 2:
+                        return self._send(200, json.dumps({"generatedApks": [
+                            {"certificateSha256Hash": PLAY_CERT, "generatedSplitApks": []}]}).encode())
+                    return self._send(200, json.dumps({"generatedApks": [
+                        {"certificateSha256Hash": PLAY_CERT, "generatedUniversalApk": {"downloadId": "a/b=="}}]}).encode())
+                state["downloads"].append(self.path)
+                self._send(200, b"APKBYTES")
+
+            def _send(self, code, raw):
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        base = f"http://127.0.0.1:{server.server_port}"
+        account = {"client_email": "play@example.test", "token_uri": f"{base}/token",
+                   "private_key": key.read_text(encoding="utf-8")}
+        old_api = play_apk.submit_play.API_BASE
+        play_apk.submit_play.API_BASE = f"{base}/apps"
+        now = [0.0]
+        try:
+            out = play_apk.download_universal(9001, account, self.dir / "out" / "x.apk", PLAY_CERT, wait=100, poll=30,
+                                              sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0])
+            self.assertEqual(out.read_bytes(), b"APKBYTES")
+            self.assertEqual(state["lists"], 3)
+            self.assertEqual(state["downloads"],
+                             ["/apps/org.nbtfoundry.manager/generatedApks/9001/downloads/a%2Fb%3D%3D:download?alt=media"])
+            self.assertFalse((self.dir / "out" / "x.apk.part").exists())
+
+            state["lists"] = 1  # never more than the split APKs: gives up once the wait runs out
+            now[0] = 0.0
+            with self.assertRaises(RuntimeError):
+                play_apk.download_universal(9001, account, self.dir / "y.apk", PLAY_CERT, wait=50, poll=30,
+                                            sleep=lambda s: (now.__setitem__(0, now[0] + s), state.__setitem__("lists", 1)),
+                                            clock=lambda: now[0])
+            self.assertFalse((self.dir / "y.apk").exists())
+        finally:
+            play_apk.submit_play.API_BASE = old_api
+            server.shutdown()
+            server.server_close()
+
+
+class AttachApkTests(unittest.TestCase):
+    def test_uploads_both_names_and_one_notes_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            bin_dir = tmp_dir / "bin"
+            bin_dir.mkdir()
+            body = tmp_dir / "body.md"
+            body.write_text("### Fixed\n\n- A fix.\n\n---\n\nNBT Manager 0.9.1 (store build `9001`):\n\n"
+                            "- **Android** (Google Play `alpha`): runtime `x`\n- **iOS** (TestFlight): runtime `y`\n",
+                            encoding="utf-8")
+            log = tmp_dir / "gh.log"
+            gh = bin_dir / "gh"
+            gh.write_text(f"""#!/usr/bin/env bash
+echo "$*" >>{log}
+case "$1 $2" in
+  "release view") cat {body} ;;
+  "release upload") shift 2; for f in "$@"; do [[ -f "$f" ]] && cp "$f" {tmp_dir}/; done ;;
+  "release edit") while [[ $# -gt 0 ]]; do [[ "$1" == --notes-file ]] && cp "$2" {body}; shift; done ;;
+esac
+""", encoding="utf-8")
+            gh.chmod(0o755)
+            apk = tmp_dir / "in.apk"
+            apk.write_bytes(b"APK")
+            env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "GH_REPO": "NBTFoundry/mobile-app",
+                   "TMPDIR": str(tmp_dir)}
+            script = ROOT / "scripts" / "attach-apk.sh"
+            for _ in range(2):
+                res = subprocess.run(["bash", str(script), "v0.9.1", str(apk)], env=env, capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            digest = __import__("hashlib").sha256(b"APK").hexdigest()
+            self.assertEqual((tmp_dir / "nbt-manager-0.9.1.apk").read_bytes(), b"APK")
+            self.assertEqual((tmp_dir / "nbt-manager.apk").read_bytes(), b"APK")
+            self.assertEqual((tmp_dir / "nbt-manager-0.9.1.apk.sha256").read_text(), f"{digest}  nbt-manager-0.9.1.apk\n")
+            self.assertEqual((tmp_dir / "nbt-manager.apk.sha256").read_text(), f"{digest}  nbt-manager.apk\n")
+            lines = body.read_text(encoding="utf-8").splitlines()
+            apk_lines = [i for i, l in enumerate(lines) if l.startswith("- **Android without Google Play**")]
+            self.assertEqual(len(apk_lines), 1)
+            self.assertTrue(lines[apk_lines[0] - 1].startswith("- **Android** "))
+            self.assertIn("https://github.com/NBTFoundry/mobile-app/releases/download/v0.9.1/nbt-manager-0.9.1.apk",
+                          lines[apk_lines[0]])
+            self.assertIn(digest, lines[apk_lines[0]])
+            self.assertIn("--clobber", log.read_text(encoding="utf-8"))
+            bad = subprocess.run(["bash", str(script), "0.9.1", str(apk)], env=env, capture_output=True, text=True)
+            self.assertNotEqual(bad.returncode, 0)
 
 
 class EmbeddedOtaExtractTests(unittest.TestCase):
@@ -537,6 +717,8 @@ class StoreReleaseTests(unittest.TestCase):
             )
         self.assertEqual(rc_ok, 0, ok_out.getvalue())
         self.assertIn("[PASS] No [skip ci] in HEAD", ok_out.getvalue())
+        # No Play signing certificate: the release still goes, without an APK.
+        self.assertIn("[WARN] Play signing cert", ok_out.getvalue())
         self.assertIn("git tag -s v0.9.1", ok_out.getvalue())
 
     def _populate_artifacts(self, dl_dir):

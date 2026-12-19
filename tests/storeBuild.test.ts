@@ -2,7 +2,9 @@
 /** The Google Play bar: offered on another build than the catalog's newest, until dismissed. */
 import { checkPlayUpdate, parsePlayAnswer, startPlayUpdate } from '../modules/play-update';
 import { parsePhone, parsePhoneNext } from '../src/store/catalog';
-import { catalogStoreBuild, newestStoreBuild, STORE_HOLD_MS, storeBuildToOffer, storeOffer } from '../src/store/storeBuild';
+import {
+  apkReleaseUrl, catalogStoreBuild, newestStoreBuild, STORE_HOLD_MS, storeBuildToOffer, storeOffer,
+} from '../src/store/storeBuild';
 
 jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
 jest.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
@@ -100,4 +102,12 @@ it('offers what Google Play would install at once, beside the catalog, until it 
   // Dismissed (the catalog's offer comes already filtered).
   expect(storeOffer(play, undefined, 1019)).toBeUndefined();
   expect(storeOffer(play, undefined, 1018)).toBe(1019);
+});
+
+it('sends a phone without Google Play to the build\'s GitHub release, with its APK', () => {
+  expect(apkReleaseUrl('0.12.0')).toBe('https://github.com/NBTFoundry/mobile-app/releases/tag/v0.12.0');
+  // Google Play's answer has no version, nor a malformed one: the latest release.
+  for (const version of [undefined, '', '0.12', '0.12.0/../x']) {
+    expect(apkReleaseUrl(version)).toBe('https://github.com/NBTFoundry/mobile-app/releases/latest');
+  }
 });

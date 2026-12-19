@@ -270,6 +270,15 @@ def cmd_preflight(args, *, root=None, run=_run, ledger_loader=load_ledger):
         else:
             record("Play upload cert", "PASS", f"{fp[:12]}...{fp[-8:]} (+ .license)")
 
+    # Google Play's app-signing certificate: the GitHub release's APK is checked against it
+    # (scripts/play-apk.py). Without it the release goes on, with no APK.
+    signing_path = root / "android-play-signing-cert.sha256"
+    signing = re.sub(r"[\s:]", "", signing_path.read_text(encoding="utf-8")).lower() if signing_path.is_file() else ""
+    if HEX64_RE.fullmatch(signing):
+        record("Play signing cert", "PASS", f"{signing[:12]}...{signing[-8:]} (GitHub release APK)")
+    else:
+        record("Play signing cert", "WARN", f"missing or invalid {signing_path}: the GitHub release gets no APK")
+
     if not getattr(args, "allow_dirty", False):
         st = run(["git", "status", "--porcelain"], cwd=root, check=False)
         if st.returncode != 0:
