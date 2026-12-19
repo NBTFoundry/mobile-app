@@ -20,7 +20,7 @@ export const PERM = {
 } as const;
 
 const CAPS = /^[a-z][a-z0-9-]{0,23}(,[a-z][a-z0-9-]{0,23})*$/;
-const DIAG_CLASSES = ['read', 'codes', 'clear', 'control', 'drive'];
+const DIAG_CLASSES = ['read', 'codes', 'mhd-monitor', 'clear', 'control', 'drive'];
 
 function caps(line: string | undefined): string[] {
   return line && line.length <= 255 && CAPS.test(line) ? line.split(',') : [];
@@ -30,7 +30,7 @@ function diagPermissions(policy: string): number {
   let out = 0;
   for (const rule of policy.split(',').slice(0, 12)) {
     const classes = rule.slice(3).split('+').filter(c => DIAG_CLASSES.includes(c));
-    if (classes.includes('read') || classes.includes('codes')) out |= PERM.engine;
+    if (classes.some(c => c === 'read' || c === 'codes' || c === 'mhd-monitor')) out |= PERM.engine;
     if (classes.includes('clear')) out |= PERM.clear;
     if (classes.includes('control')) out |= PERM.control;
     if (classes.includes('drive')) out |= PERM.drive;

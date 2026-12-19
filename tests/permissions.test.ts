@@ -13,6 +13,10 @@ describe('permissions', () => {
     expect(permissionsOf(['bridge=1.16', 'bridge-optional=hold,mic'])).toBe(PERM.microphone);
     expect(permissionLabels(PERM.phoneNet | PERM.companion | PERM.microphone | PERM.mostRead).uses)
       .toEqual(['perm.phoneNet', 'perm.companion', 'perm.microphone', 'perm.mostRead']);
+    // MHD's monitor block (bridge 1.24): engine data, as read.
+    expect(permissionsOf(['bridge=1.24', 'bridge-optional=diag', 'bridge-diag=12:mhd-monitor'])).toBe(PERM.engine);
+    expect(permissionsOf(['bridge=1.24', 'bridge-optional=diag', 'bridge-diag=12:read+mhd-monitor+clear']))
+      .toBe(PERM.engine | PERM.clear);
     expect(permissionsOf(['bridge=1.5', 'bridge-uses=show,status'])).toBe(0);
     expect(permissionsOf([])).toBe(0);
   });
