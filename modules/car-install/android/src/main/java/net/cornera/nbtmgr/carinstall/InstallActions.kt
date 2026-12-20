@@ -20,7 +20,8 @@ class InstallActions(private val current: () -> Session?, private val ownFile: (
     val info = next.info()
     mapOf("handle" to handle, "version" to info.version, "sequence" to info.sequence.toDouble(),
       "compatibility" to info.compatibility, "sha256" to info.sha256,
-      "size" to info.size.toDouble(), "launcherSize" to info.launcherSize.toDouble(), "keySize" to info.keySize.toDouble())
+      "size" to info.size.toDouble(), "launcherSize" to info.launcherSize.toDouble(), "keySize" to info.keySize.toDouble(),
+      "platform" to info.platform)
   }
 
   fun clear(expected: Int) = locked {

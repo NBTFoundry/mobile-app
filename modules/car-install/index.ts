@@ -69,10 +69,11 @@ export type CarInstallNative = {
    * core has the manager's key, so `release` can accept a downloaded one, and the release formats
    * it reads (`NBTRLS<n>`; absent from builds before NBTRLS4: up to NBTRLS3). */
   bundled(): { available: boolean; version: string; sequence: number; message: string; testApp: boolean;
-    controllerExample: string; files: boolean; formats?: string[]; installerVersion?: string };
+    controllerExample: string; files: boolean; formats?: string[]; installerVersion?: string; platform?: string };
   /** A manager release in a file of the app's storage: `available` when the core's key verifies
-   * it and it is not older than a built-in one. */
-  release(uri: string): { available: boolean; version: string; sequence: number };
+   * it and it is not older than a built-in one; `platform`: the head unit it is for (cores from
+   * the original NBT's on; empty without a release). */
+  release(uri: string): { available: boolean; version: string; sequence: number; platform?: string };
   defaults(): Omit<ConnectSettings, 'gateway'>;
   /** Holds the car's network (a USB Ethernet adapter's cable when one is up, the phone's Ethernet
    * sharing on that cable, else the Wi-Fi the phone is on) and mobile data, then connects in the

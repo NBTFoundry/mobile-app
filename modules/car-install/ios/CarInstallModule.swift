@@ -155,6 +155,7 @@ public class CarInstallModule: Module {
         "files": takesReleaseFiles(),
         "formats": releaseFormats(),
         "installerVersion": coreVersion(),
+        "platform": release.platform,
       ]
     }
 
@@ -166,6 +167,7 @@ public class CarInstallModule: Module {
           "available": release.available,
           "version": release.version,
           "sequence": Double(release.sequence),
+          "platform": release.platform,
         ]
       } catch let error as InstallError {
         throw Self.fail(error)
@@ -236,8 +238,9 @@ public class CarInstallModule: Module {
       return ["type": "phase", "index": Int(index), "count": Int(count), "label": label, "bytes": Double(bytes)]
     case .connected:
       return ["type": "connected"]
-    case .target(let ok):
-      return ["type": "target", "ok": ok]
+    case .target(let ok, let platform):
+      let platformValue: Any = platform ?? NSNull()
+      return ["type": "target", "ok": ok, "platform": platformValue]
     case .progress(let sent, let total):
       return ["type": "progress", "sent": Double(sent), "total": Double(total)]
     case .installFinished(let ok):

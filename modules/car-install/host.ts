@@ -6,8 +6,10 @@ export type CorePackage = { source: string; version: string; sequence: number; h
 export type ActionHost = Omit<CarInstallNative, 'install' | 'update' | 'tool'> & {
   actionHostVersion?(): number;
   execute(command: string, stdin: string, source: string, limit: number, seconds: number): Promise<CommandResult>;
+  /** `platform`: the head unit the release is for (cores from the original NBT's on); `execute`
+   * refuses its components on another unit with the error `platform`. */
   prepareRelease(uri: string | null): Promise<{ handle: number; version: string; sequence: number; compatibility: string; sha256: string;
-    size: number; launcherSize: number; keySize: number }>;
+    size: number; launcherSize: number; keySize: number; platform?: string }>;
   releasePrepared(handle: number): void;
   nonce(): string;
   parseCoding(output: string, fields: string[]): CodingValue[];

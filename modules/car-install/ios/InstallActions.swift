@@ -33,6 +33,7 @@ final class InstallActions {
         "size": Double(info.size),
         "launcherSize": Double(info.launcherSize),
         "keySize": Double(info.keySize),
+        "platform": info.platform,
       ]
     }
   }

@@ -117,6 +117,7 @@ class CarInstallModule : Module() {
         "files" to takesReleaseFiles(),
         "formats" to releaseFormats(),
         "installerVersion" to coreVersion(),
+        "platform" to release.platform,
       )
     }
 
@@ -126,6 +127,7 @@ class CarInstallModule : Module() {
         "available" to release.available,
         "version" to release.version,
         "sequence" to release.sequence.toDouble(),
+        "platform" to release.platform,
       )
     }
 
@@ -196,7 +198,7 @@ class CarInstallModule : Module() {
       "label" to event.label, "bytes" to event.bytes.toDouble(),
     )
     is InstallerEvent.Connected -> mapOf("type" to "connected")
-    is InstallerEvent.Target -> mapOf("type" to "target", "ok" to event.ok)
+    is InstallerEvent.Target -> mapOf("type" to "target", "ok" to event.ok, "platform" to event.platform)
     is InstallerEvent.Progress ->
       mapOf("type" to "progress", "sent" to event.sent.toDouble(), "total" to event.total.toDouble())
     is InstallerEvent.InstallFinished -> mapOf("type" to "installFinished", "ok" to event.ok)
