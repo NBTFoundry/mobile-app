@@ -35,6 +35,23 @@ describe('installer state', () => {
     expect(started(ready({ type: 'target', ok: true, platform: 'qnx6.5-x86' })).platform).toBeUndefined();
   });
 
+  it('asks about the display test picture, and forgets the question on the next run or connection', () => {
+    const unit = run(started(initialState()), [{ type: 'connected' }, { type: 'target', ok: true, platform: 'qnx6.5-x86' }]);
+    const offered = run(working(unit), [
+      { type: 'display', next: 'picture' }, { type: 'toolFinished', ok: true, text: 'Completed.' },
+    ]);
+    expect(offered.display).toBe('picture');
+    expect(offered.busy).toBe(false);
+    // Show the test picture: the question goes while it runs, then the core asks what was seen.
+    const shown = working(offered);
+    expect(shown.display).toBeUndefined();
+    expect(run(shown, [{ type: 'display', next: 'seen' }, { type: 'toolFinished', ok: true, text: 'Completed.' }]).display)
+      .toBe('seen');
+    expect(started(offered).display).toBeUndefined();
+    // Anything else from a newer core asks nothing.
+    expect(run(unit, [{ type: 'display', next: 'later' } as unknown as InstallerEvent]).display).toBeUndefined();
+  });
+
   it('shows step and byte progress, and frees the buttons when an install ends', () => {
     let state = working(run(started(initialState()), [{ type: 'connected' }, { type: 'target', ok: true }]));
     expect(state.busy).toBe(true);

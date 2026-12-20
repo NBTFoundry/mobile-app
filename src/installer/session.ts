@@ -185,6 +185,11 @@ export function dismissRestart(): void {
   set({ ...current(), restart: false });
 }
 
+/** "Not now" on the display test's picture. */
+export function dismissDisplay(): void {
+  set({ ...current(), display: undefined });
+}
+
 /** Shows the restart question; the head unit restarts only from there. */
 export function askRestart(): void {
   set({ ...current(), restart: true });

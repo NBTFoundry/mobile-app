@@ -55,6 +55,38 @@ describe('installer session when the native module is absent', () => {
     const { CODING_CHECKED } = await import('../src/installer/coding');
     isolatedRunTool(CODING_CHECKED);
     expect(toolMock).toHaveBeenCalledWith('codingChecked', null);
+    // The display test's picture and answer (DisplayPanel).
+    isolatedRunTool('displayPicture');
+    expect(toolMock).toHaveBeenCalledWith('displayPicture', null);
+    isolatedRunTool('displaySeen', 'red');
+    expect(toolMock).toHaveBeenCalledWith('displaySeen', 'red');
+    jest.dontMock('../modules/car-install');
+  });
+
+  it('drops the display test picture question on Not now', async () => {
+    jest.resetModules();
+    let onEvent: (e: unknown) => void = () => {};
+    jest.doMock('react', () => ({ useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get() }));
+    jest.doMock('../modules/car-install', () => ({
+      installerAvailable: true,
+      CarInstall: {
+        addListener: jest.fn((_ev: string, cb: (e: unknown) => void) => { onEvent = cb; return { remove: jest.fn() }; }),
+        defaults: jest.fn(() => ({ host: '169.254.199.119', port: 22, user: 'root', password: '' })),
+        connect: jest.fn(async () => ({ addresses: [], mobileData: false, cable: false })),
+        tool: jest.fn(() => true),
+        disconnect: jest.fn(),
+      },
+    }));
+    const session = await import('../src/installer/session');
+    await session.connect({ host: '169.254.199.119', port: 22, user: 'root', password: '', gateway: null });
+    onEvent({ type: 'connected' });
+    onEvent({ type: 'target', ok: true, platform: 'qnx6.5-x86' });
+    onEvent({ type: 'display', next: 'picture' });
+    expect(session.useInstaller().display).toBe('picture');
+    session.dismissDisplay();
+    expect(session.useInstaller().display).toBeUndefined();
+    expect(session.useInstaller().platform).toBe('qnx6.5-x86');
+    jest.dontMock('react');
     jest.dontMock('../modules/car-install');
   });
 

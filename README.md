@@ -154,7 +154,9 @@ release built in (NBT Evo's). Once connected, a core that reads the head unit na
 on its `target` event; an original NBT is then sent its own release, downloaded on the
 install step when the phone holds none, and only by an installer program that lists it
 (`platforms`; older ones take NBT Evo only). There the tools leave out the shim, the test
-app and third-party cleanup, and add the display test.
+app and third-party cleanup, and add the display test: when it finds a usable window, the
+program offers a test picture on the car screen (`display` event), asked first, then asks
+what was seen (`displayPicture`, `displaySeen`; `src/installer/DisplayPanel.tsx`).
 
 ### Pairing from another app
 

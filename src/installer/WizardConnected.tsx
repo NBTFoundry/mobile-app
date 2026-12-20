@@ -12,6 +12,7 @@ import { Body, Button, Label, Panel, Progress, ProgressButton, Strong, Title, fo
 import { Lottie } from '../ui/Lottie';
 import { LinkDot } from '../ui/motion';
 import { CodingPanel } from './CodingPanel';
+import { DisplayPanel } from './DisplayPanel';
 import { codingView } from './coding';
 import { ThirdPartyPanel } from './ThirdPartyPanel';
 import { FetchedLogs } from './LogPanel';
@@ -153,6 +154,7 @@ export function InstallStep({
         </Panel>
       ) : null}
 
+      <DisplayPanel display={state.display} ready={ready} />
       {state.coding?.known ? (
         <Panel>
           <Label>{t('installer.codingEyebrow')}</Label>

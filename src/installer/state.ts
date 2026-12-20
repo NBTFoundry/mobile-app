@@ -52,6 +52,8 @@ export type InstallerState = {
   progress: { sent: number; total: number };
   log: LogLine[];
   fetched: FetchedLog[];
+  /** The display test's next question (original NBT): show the test picture, or what was seen. */
+  display?: 'picture' | 'seen';
   /** Outcome of the most recent install, update, or tool run in this session. */
   lastOutcome?: InstallerOutcome;
   /** True while the restartIdrive tool is running. */
@@ -101,12 +103,13 @@ export const outcome = (state: InstallerState, text: string, at: number): Instal
 export const started = (state: InstallerState): InstallerState =>
   ({ ...state, running: true, connected: false, target: false, platform: undefined, busy: false, cableNeedsTethering: false,
     carWifi: undefined, sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false,
-    coding: undefined, thirdParty: undefined, lastOutcome: undefined, restarting: false, restarted: false, installedOk: false });
+    coding: undefined, thirdParty: undefined, lastOutcome: undefined, restarting: false, restarted: false, installedOk: false,
+    display: undefined });
 
 /** An install, update or tool was sent. */
 export const working = (state: InstallerState, restarting = false): InstallerState =>
   ({ ...state, busy: true, phase: undefined, progress: { sent: 0, total: 0 }, result: undefined, restart: false,
-    lastOutcome: undefined, restarting });
+    lastOutcome: undefined, restarting, display: undefined });
 
 export function reduce(state: InstallerState, event: InstallerEvent, at: number, ios = false): InstallerState {
   const line = (text: string, detail = false) => addLine(state, text, at, detail);
@@ -137,6 +140,8 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
         platform: event.ok && typeof event.platform === 'string' && PLATFORM_ID.test(event.platform) ? event.platform : undefined };
     case 'progress':
       return { ...state, progress: { sent: event.sent, total: event.total } };
+    case 'display':
+      return { ...state, display: event.next === 'picture' || event.next === 'seen' ? event.next : undefined };
     case 'installFinished':
       return { ...said(t(event.ok ? 'installer.installed' : 'installer.installFailed')),
         busy: false, phase: undefined, lastOutcome: { kind: 'install', ok: event.ok },

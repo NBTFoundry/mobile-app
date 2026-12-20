@@ -18,6 +18,9 @@ export type InstallerEvent =
   | { type: 'restartNeeded' }
   | { type: 'coding' } & Coding
   | { type: 'thirdParty' } & ThirdPartyStatus
+  /** The original NBT's display test, from installer programs (src/installer/DisplayPanel.tsx):
+   * `picture`: offer the test picture; `seen`: ask what the car screen showed. */
+  | { type: 'display'; next: 'picture' | 'seen' }
   | { type: 'toolFinished'; ok: boolean; text: string }
   | { type: 'log'; kind: LogKind; uri: string | null; size: number }
   | { type: 'finished'; text: string };
@@ -56,8 +59,9 @@ export type InstallTool =
   | 'logOn' | 'logOff' | 'fetchLog' | 'fetchSystemLog' | 'collectAll' | 'provisionTestApp'
   | 'writeConfig' | 'removeConfig' | 'removeAll' | 'restartIdrive' | 'shimOn' | 'shimOff'
   | 'codeForApps' | 'restoreCoding' | 'codingChecked' | 'removeThirdParty' | 'cleanThirdParty'
-  /** The original NBT only: whether NBT Manager can draw on its screen (lines in the log). */
-  | 'displayTest';
+  /** The original NBT only: whether NBT Manager can draw on its screen (lines in the log), the
+   * test picture after it, and what the driver saw of it (text `yes`, `red` or `no`). */
+  | 'displayTest' | 'displayPicture' | 'displaySeen';
 
 export type ConnectSettings = { host: string; port: number; user: string; password: string; gateway: string | null };
 
