@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Maintenance tools for a connected head unit, folded away by default. An original NBT has no
- * shim, test app or third-party cleanup, and has its display test. */
+ * shim, test app or third-party cleanup, and has its display test and car screen switch. */
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
+import { CarScreen } from './CarScreen';
 import { runTool } from './session';
-import { CONFIG_MAX } from './state';
+import { CONFIG_MAX, type CarScreen as Screen } from './state';
 import { Body, Button, Label, Panel, useColors, useStyles } from '../ui/kit';
 import { t } from '../i18n';
 import { ORIGINAL_NBT } from '../protocol/platform';
 
-export function ToolsPanel({ ready, testApp, example, platform }: { ready: boolean; testApp: boolean; example: string;
-  platform?: string }) {
+export function ToolsPanel({ ready, testApp, example, platform, screen }: { ready: boolean; testApp: boolean; example: string;
+  platform?: string; screen?: Screen }) {
   const styles = useStyles(makeStyles);
   const original = platform === ORIGINAL_NBT;
   const [open, setOpen] = useState(false);
@@ -37,6 +38,7 @@ export function ToolsPanel({ ready, testApp, example, platform }: { ready: boole
         <Label>{t('tools.displayTest')}</Label>
         <Button label={t('tools.displayTestRun')} kind="plain" disabled={!ready} onPress={() => runTool('displayTest')} />
         <Body>{t('tools.displayTestBody')}</Body>
+        <CarScreen screen={screen} ready={ready} />
       </> : <>
         <Label>{t('tools.shim')}</Label>
         <View style={styles.buttons}>

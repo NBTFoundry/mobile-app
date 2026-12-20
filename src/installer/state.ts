@@ -52,6 +52,8 @@ export type InstallerState = {
   progress: { sent: number; total: number };
   log: LogLine[];
   fetched: FetchedLog[];
+  /** The original NBT's car screen setting, once read; `version` is the manager that tries or failed. */
+  carScreen?: CarScreen;
   /** The display test's next question (original NBT): show the test picture, or what was seen. */
   display?: 'picture' | 'seen';
   /** Outcome of the most recent install, update, or tool run in this session. */
@@ -104,12 +106,26 @@ export const started = (state: InstallerState): InstallerState =>
   ({ ...state, running: true, connected: false, target: false, platform: undefined, busy: false, cableNeedsTethering: false,
     carWifi: undefined, sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false,
     coding: undefined, thirdParty: undefined, lastOutcome: undefined, restarting: false, restarted: false, installedOk: false,
-    display: undefined });
+    display: undefined, carScreen: undefined });
 
 /** An install, update or tool was sent. */
 export const working = (state: InstallerState, restarting = false): InstallerState =>
   ({ ...state, busy: true, phase: undefined, progress: { sent: 0, total: 0 }, result: undefined, restart: false,
     lastOutcome: undefined, restarting, display: undefined });
+
+export type CarScreen = { state: 'on' | 'off' | 'trying' | 'failed'; version?: string };
+
+const SCREEN_STATES = ['on', 'off', 'trying', 'failed'];
+
+/** The car screen setting from a `carScreen` event, or undefined when a newer core sends more. */
+export function carScreenOf(event: { state: unknown; version?: unknown }): CarScreen | undefined {
+  if (typeof event.state !== 'string' || !SCREEN_STATES.includes(event.state)) return undefined;
+  const state = event.state as CarScreen['state'];
+  if (state === 'on' || state === 'off') return { state };
+  const version = typeof event.version === 'string'
+    ? [...event.version].filter(ch => !/[\u0000-\u001f\u007f-\u009f]/.test(ch)).slice(0, 48).join('').trim() : '';
+  return version ? { state, version } : { state };
+}
 
 export function reduce(state: InstallerState, event: InstallerEvent, at: number, ios = false): InstallerState {
   const line = (text: string, detail = false) => addLine(state, text, at, detail);
@@ -142,6 +158,8 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
       return { ...state, progress: { sent: event.sent, total: event.total } };
     case 'display':
       return { ...state, display: event.next === 'picture' || event.next === 'seen' ? event.next : undefined };
+    case 'carScreen':
+      return { ...state, carScreen: carScreenOf(event) };
     case 'installFinished':
       return { ...said(t(event.ok ? 'installer.installed' : 'installer.installFailed')),
         busy: false, phase: undefined, lastOutcome: { kind: 'install', ok: event.ok },
@@ -177,7 +195,7 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
             : t(ios ? 'installer.couldNotConnectIos' : 'installer.couldNotConnect');
       return { ...outcome(line(event.text), message, at),
         running: false, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
-        restart: false, coding: undefined, thirdParty: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };
+        restart: false, coding: undefined, thirdParty: undefined, carScreen: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };
     }
   }
 }

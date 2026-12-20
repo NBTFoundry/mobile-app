@@ -156,7 +156,9 @@ install step when the phone holds none, and only by an installer program that li
 (`platforms`; older ones take NBT Evo only). There the tools leave out the shim, the test
 app and third-party cleanup, and add the display test: when it finds a usable window, the
 program offers a test picture on the car screen (`display` event), asked first, then asks
-what was seen (`displayPicture`, `displaySeen`; `src/installer/DisplayPanel.tsx`).
+what was seen (`displayPicture`, `displaySeen`; `src/installer/DisplayPanel.tsx`). The tools
+also show whether NBT Manager uses the car screen (`carScreen` event after Connect) and switch
+it (`screenOn`, `screenOff`, `screenRetry`, from the manager's next start; `CarScreen.tsx`).
 
 ### Pairing from another app
 

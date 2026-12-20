@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
-  LOG_LINES, addLine, cleanupCandidates, connectError, initialState, logText, overall, reduce, started, working,
+  LOG_LINES, addLine, carScreenOf, cleanupCandidates, connectError, initialState, logText, overall, reduce, started, working,
   type InstallerState,
 } from '../src/installer/state';
 import type { InstallerEvent, ThirdPartyItem } from '../modules/car-install';
@@ -50,6 +50,34 @@ describe('installer state', () => {
     expect(started(offered).display).toBeUndefined();
     // Anything else from a newer core asks nothing.
     expect(run(unit, [{ type: 'display', next: 'later' } as unknown as InstallerEvent]).display).toBeUndefined();
+  });
+
+  it('keeps the car screen setting through tools, and forgets it on a new connection or disconnect', () => {
+    const unit = run(started(initialState()), [
+      { type: 'connected' }, { type: 'target', ok: true, platform: 'qnx6.5-x86' },
+      { type: 'carScreen', state: 'failed', version: '0.49.0', reason: 'no layer', text: 'Car screen: failed.' },
+    ]);
+    expect(unit.carScreen).toEqual({ state: 'failed', version: '0.49.0' });
+    // Try again: the setting after it, and the restart it needs.
+    const retried = run(working(unit), [
+      { type: 'carScreen', state: 'trying', version: '0.49.0', text: 'Car screen: being opened.' },
+      { type: 'restartNeeded' }, { type: 'toolFinished', ok: true, text: 'Completed.' },
+    ]);
+    expect(retried.carScreen).toEqual({ state: 'trying', version: '0.49.0' });
+    expect(retried.restart).toBe(true);
+    expect(run(working(retried), [{ type: 'toolFinished', ok: true, text: 'Completed.' }]).carScreen?.state).toBe('trying');
+    expect(started(retried).carScreen).toBeUndefined();
+    expect(run(retried, [{ type: 'finished', text: 'Disconnected.' }]).carScreen).toBeUndefined();
+  });
+
+  it('reads only the car screen states it knows, without control characters', () => {
+    expect(carScreenOf({ state: 'on', version: '0.49.0' })).toEqual({ state: 'on' });
+    expect(carScreenOf({ state: 'off' })).toEqual({ state: 'off' });
+    expect(carScreenOf({ state: 'trying', version: ' 0.49.0\u001b[2J ' })).toEqual({ state: 'trying', version: '0.49.0[2J' });
+    expect(carScreenOf({ state: 'failed', version: 'v'.repeat(80) })?.version).toHaveLength(48);
+    expect(carScreenOf({ state: 'failed', version: '' })).toEqual({ state: 'failed' });
+    expect(carScreenOf({ state: 'broken' })).toBeUndefined();
+    expect(carScreenOf({ state: 3 })).toBeUndefined();
   });
 
   it('shows step and byte progress, and frees the buttons when an install ends', () => {

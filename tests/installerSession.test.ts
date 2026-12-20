@@ -60,6 +60,9 @@ describe('installer session when the native module is absent', () => {
     expect(toolMock).toHaveBeenCalledWith('displayPicture', null);
     isolatedRunTool('displaySeen', 'red');
     expect(toolMock).toHaveBeenCalledWith('displaySeen', 'red');
+    // The car screen switch (CarScreen).
+    isolatedRunTool('screenRetry');
+    expect(toolMock).toHaveBeenCalledWith('screenRetry', null);
     jest.dontMock('../modules/car-install');
   });
 

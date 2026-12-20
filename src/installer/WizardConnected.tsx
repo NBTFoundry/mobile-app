@@ -170,7 +170,7 @@ export function InstallStep({
 
       <View style={styles.actions}>
         {!state.restart ? <Button label={t('installer.restartAsk')} kind="plain" disabled={!ready} onPress={askRestart} /> : null}
-        <ToolsPanel ready={ready} testApp={built.testApp} example={built.controllerExample} platform={state.platform} />
+        <ToolsPanel ready={ready} testApp={built.testApp} example={built.controllerExample} platform={state.platform} screen={state.carScreen} />
       </View>
     </View>
   );
