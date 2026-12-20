@@ -45,9 +45,9 @@ const carLinkMock = CarLink as { excludeFromBackup?: jest.Mock };
 jest.mock('../src/protocol/packageHeader', () => ({
   HEAD_READ: 64,
   parsePackageHead: (head: Uint8Array) => {
-    const [app, version, sequence, format] = Buffer.from(head).toString().split(' ');
+    const [app, version, sequence, format, platform] = Buffer.from(head).toString().split(' ');
     return { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [],
-      ...(format ? { format: Number(format) } : {}) };
+      ...(format ? { format: Number(format) } : {}), ...(platform ? { platform } : {}) };
   },
 }));
 
@@ -113,6 +113,22 @@ it('keeps one manager release, the newest', async () => {
   expect(next.outcome).toBe('replaced');
   expect(next.entries.map(e => e.info.version)).toEqual(['dev126']);
   expect(stored()).toHaveLength(1);
+});
+
+it('keeps one version per application and head unit', async () => {
+  const evo = await add([], 'manager v50 50 4');
+  const nbt = await add(evo.entries, 'manager v50 50 4 qnx6.5-x86');
+  expect(nbt.outcome).toBe('added');
+  expect(nbt.entries.map(e => e.info.platform)).toEqual([undefined, 'qnx6.5-x86']);
+  const next = await add(nbt.entries, 'manager v51 51 4 qnx6.5-x86');
+  expect(next.outcome).toBe('replaced');
+  expect(next.other?.info.version).toBe('v50');
+  expect(next.entries.map(e => [e.info.version, e.info.platform])).toEqual([['v50', undefined], ['v51', 'qnx6.5-x86']]);
+  expect(stored()).toHaveLength(2);
+  // Each car is offered its own unit's release.
+  expect(managerChoice(next.entries, { version: 'v49', sequence: '49', formats: [4], packages: [2] })?.info.version).toBe('v50');
+  expect(managerChoice(next.entries, { version: 'v49', sequence: '49', formats: [4], packages: [2], platform: 'qnx6.5-x86' })
+    ?.info.version).toBe('v51');
 });
 
 describe('managerChoice', () => {

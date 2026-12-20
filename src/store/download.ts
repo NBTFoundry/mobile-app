@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Downloads a catalog release into the library: each file checked against the catalog (size,
- * SHA-256, application and sequence) before the library takes it. The car verifies the signature. */
+ * SHA-256, application, sequence and head unit) before the library takes it. The car verifies the signature. */
 import { File, Paths } from 'expo-file-system';
+import { platformOf } from '../protocol/platform';
 import { CatalogError, type CatalogApp, type CatalogRelease } from './catalog';
 import { addPackage, inspectPackage, type AddOutcome, type LibraryEntry } from './library';
 
@@ -40,7 +41,8 @@ export async function downloadRelease(entries: LibraryEntry[], app: CatalogApp, 
       await fetchFile(file.url, target, file.size, n => onProgress({ done: before + n, total }));
       const checked = await inspectPackage(target.uri);
       if (checked.size !== file.size || checked.sha256 !== file.sha256 || checked.info.app !== app.id
-        || checked.info.sequence !== file.sequence || checked.info.version !== file.version) {
+        || checked.info.sequence !== file.sequence || checked.info.version !== file.version
+        || platformOf(checked.info) !== platformOf(app)) {
         throw new CatalogError('mismatch');
       }
       const added = await addPackage(current, target.uri, file.name, checked);

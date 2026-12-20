@@ -73,15 +73,24 @@ function makePackage(manifest: string, payload = 64, signature = 384, magic = 'N
 
 describe('package header', () => {
   const sha = createHash('sha256').update('x').digest('hex');
-  const manifest = (extra = '', app = 'test', size = 64) => `app=${app}\npackage=${'ab'.repeat(16)}\nversion=v2\n`
-    + `sequence=2\nplatform=qnx6.5-armv7le\ncompat=demo-1\nsize=${size}\nsha256=${sha}\n${extra}`;
+  const manifest = (extra = '', app = 'test', size = 64, platform = 'qnx6.5-armv7le') => `app=${app}\npackage=${'ab'.repeat(16)}\nversion=v2\n`
+    + `sequence=2\nplatform=${platform}\ncompat=demo-1\nsize=${size}\nsha256=${sha}\n${extra}`;
   it('reads the manifest', () => {
     const file = makePackage(manifest('bridge=1.0\nbridge-uses=\nbridge-optional=show\nsetting=bg|Background|red|red,blue\n'));
     const info = parsePackageHead(file.subarray(0, 2072), file.length);
-    expect(info).toMatchObject({ app: 'test', version: 'v2', sequence: '2', compat: 'demo-1', payloadSize: 64 });
+    expect(info).toMatchObject({ app: 'test', version: 'v2', sequence: '2', compat: 'demo-1', payloadSize: 64,
+      platform: 'qnx6.5-armv7le' });
     expect(info.settings).toHaveLength(1);
     expect(info.properties).toEqual([]);
     expect(info.text).toEqual([]);
+  });
+  it('reads the head unit it runs on: NBT Evo or the original NBT, no other', () => {
+    const x86 = makePackage(manifest('', 'test', 64, 'qnx6.5-x86'));
+    expect(parsePackageHead(x86, x86.length).platform).toBe('qnx6.5-x86');
+    for (const platform of ['qnx6.6-armv7le', 'qnx6.5-X86', '']) {
+      const other = makePackage(manifest('', 'test', 64, platform));
+      expect(() => parsePackageHead(other, other.length)).toThrow();
+    }
   });
   it('reads the information for people, leaving malformed lines out', () => {
     const file = makePackage(manifest('setting=bg|Background|red|red,blue\nproperty=Upstream|1.9.117 (+2)\n'
@@ -127,10 +136,10 @@ const COMPONENTS_V2 = [...COMPONENTS_V1, 'capture_lib'];
 
 /** A manager release as tools/package_release.py writes it. */
 function makeRelease(sizes: number[], extra = '', signature = 384, magic = 'NBTRLS1\n',
-  named: string[] = [], stored?: number[]): Uint8Array {
+  named: string[] = [], stored?: number[], platform = 'qnx6.5-armv7le'): Uint8Array {
   const sha = createHash('sha256').update('y').digest('hex');
   const components = [...(magic === 'NBTRLS2\n' ? COMPONENTS_V2 : COMPONENTS_V1), ...named];
-  let text = `version=dev47\nsequence=47\nplatform=qnx6.5-armv7le\ncompat=nbt-evo-dev\n${extra}`;
+  let text = `version=dev47\nsequence=47\nplatform=${platform}\ncompat=nbt-evo-dev\n${extra}`;
   if (stored) text += `stored_sha256=${sha}\n`;
   components.forEach((name, i) => {
     text += `${name}_size=${sizes[i]}\n${name}_sha256=${sha}\n`;
@@ -151,7 +160,13 @@ describe('manager release header', () => {
     const file = makeRelease(sizes, 'bridge=1.2|show,status\n');
     const info = parsePackageHead(file.subarray(0, 4096), file.length);
     expect(info).toMatchObject({ app: 'manager', version: 'dev47', sequence: '47', compat: 'nbt-evo-dev',
-      payloadSize: 666, settings: [] });
+      payloadSize: 666, settings: [], platform: 'qnx6.5-armv7le' });
+  });
+  it('reads the original NBT\'s release and refuses another unit\'s', () => {
+    const x86 = makeRelease(sizes, '', 384, 'NBTRLS4\n', [], [10, 20, 30, 4, 5, 6, 7, 8], 'qnx6.5-x86');
+    expect(parsePackageHead(x86, x86.length)).toMatchObject({ app: 'manager', platform: 'qnx6.5-x86', format: 4 });
+    const other = makeRelease(sizes, '', 384, 'NBTRLS1\n', [], undefined, 'qnx7-aarch64le');
+    expect(() => parsePackageHead(other, other.length)).toThrow();
   });
   it('reads an NBTRLS2 manager release with capture_lib and rejects mismatches', () => {
     const file = makeRelease([...sizes, 64], 'bridge=1.3|show,status\n', 384, 'NBTRLS2\n');
@@ -217,9 +232,18 @@ describe('parseManager', () => {
   it.each([
     '', 'MANAGER\tv2\t2\tNBTRLS1', 'MANAGER\tv2\t2\n', 'MANAGER\tv 2\t2\tNBTRLS1\n',
     'MANAGER\tv2\t-1\tNBTRLS1\n', 'MANAGER\tv2\t2\tNBTRLS1,NBTRLS1\n', 'MANAGER\tv2\t2\tNBTMGR1\n',
-    'MANAGER\tv2\t2\t\n', 'MANAGER\tv2\t2\tNBTRLS1\textra\n', 'MANAGER\tv2\t2\tNBTRLS1,nbtmgr2\n',
+    'MANAGER\tv2\t2\t\n', 'MANAGER\tv2\t2\tNBTRLS1\tqnx6.5-x86\textra\n', 'MANAGER\tv2\t2\tNBTRLS1,nbtmgr2\n',
+    'MANAGER\tv2\t2\tNBTRLS1\tQNX x86\n', 'MANAGER\tv2\t2\tNBTRLS1\t\n', 'MANAGER\tv2\t2\tNBTRLS1\nPLATFORM\tqnx6.5-x86\n',
     'MANAGER\tv2\t2\tNBTRLS1,NBTMGR0\n',
   ])('rejects malformed replies %#', text => expect(() => parseManager(text)).toThrow());
+  it('reads the head unit an original NBT\'s manager names in a fifth field', () => {
+    expect(parseManager('MANAGER\tv1\t1\tNBTRLS4,NBTMGR2\tqnx6.5-x86\n'))
+      .toEqual({ version: 'v1', sequence: '1', formats: [4], packages: [2], platform: 'qnx6.5-x86' });
+    // NBT Evo is the unit a manager that names none runs on: named, it is left out the same.
+    expect(parseManager('MANAGER\tv1\t1\tNBTRLS4\tqnx6.5-armv7le\n')).not.toHaveProperty('platform');
+    // A unit this phone does not know yet stays named: nothing it holds is for it.
+    expect(parseManager('MANAGER\tv1\t1\tNBTRLS4\tqnx8-aarch64le\n').platform).toBe('qnx8-aarch64le');
+  });
   it('says which files the car reads', () => {
     const v3 = parseManager('MANAGER\tv3\t3\tNBTRLS1,NBTRLS2,NBTRLS3,NBTMGR1\n');
     const v4 = parseManager('MANAGER\tv4\t4\tNBTRLS3,NBTRLS4,NBTMGR1,NBTMGR2\n');

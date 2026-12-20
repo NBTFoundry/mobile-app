@@ -114,7 +114,9 @@ export function describeError(error: unknown): string {
   }
   if (error instanceof ProtocolError) {
     return t(error.code === 'code-mismatch' ? 'error.codeMismatch'
-      : error.code === 'update-manager' ? 'error.updateManager' : 'error.badReply');
+      : error.code === 'update-manager' ? 'error.updateManager'
+        : error.code === 'for-evo' ? 'error.forEvo'
+          : error.code === 'for-original-nbt' ? 'error.forOriginalNbt' : 'error.badReply');
   }
   return t('error.unknown');
 }

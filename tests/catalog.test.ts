@@ -3,7 +3,7 @@
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { CATALOG_CURRENT_MS, CATALOG_URL, CatalogError, fetchCatalog, listsNewest, onlineUpdate, parseCatalog, releaseFor, type CatalogApp } from '../src/store/catalog';
+import { CATALOG_CURRENT_MS, CATALOG_URL, CatalogError, catalogApps, fetchCatalog, listsNewest, onlineUpdate, parseCatalog, releaseFor, type CatalogApp } from '../src/store/catalog';
 import { downloadRelease } from '../src/store/download';
 
 const files = new Map<string, string>();
@@ -42,7 +42,7 @@ jest.mock('expo-file-system', () => {
   }
   return { Directory, File, Paths: { document: 'doc:', cache: 'cache:' } };
 });
-/** A test package's content is its manifest: "<app> <version> <sequence>". */
+/** A test package's content is its manifest: "<app> <version> <sequence> [<platform>]". */
 jest.mock('../modules/car-link', () => ({
   CarLink: {
     inspect: async (uri: string) => {
@@ -56,8 +56,8 @@ jest.mock('../src/protocol/packageHeader', () => ({
   ...jest.requireActual('../src/protocol/packageHeader'),
   HEAD_READ: 64,
   parsePackageHead: (head: Uint8Array) => {
-    const [app, version, sequence] = Buffer.from(head).toString().split(' ');
-    return { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [] };
+    const [app, version, sequence, platform] = Buffer.from(head).toString().split(' ');
+    return { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [], ...(platform ? { platform } : {}) };
   },
 }));
 
@@ -238,4 +238,53 @@ it('refuses a download that does not match the catalog', async () => {
   served.delete(file.url);
   await expect(downloadRelease([], entry, entry.releases[0]!)).rejects.toEqual(new CatalogError('download'));
   expect([...files.keys()].filter(k => k.includes('library'))).toEqual([]);
+});
+
+describe('head units', () => {
+  const X86 = 'qnx6.5-x86';
+  const evoDoom = app('doom', [{ version: '1.0.2', sequence: '1000002' }]);
+  const x86Doom = app('doom', [{ version: '0.1.0', sequence: '1000', content: `doom 0.1.0 1000 ${X86}` }]);
+  const withUnits = (platforms: unknown) => parseCatalog({ schema: 1, generated: '2026-11-23T09:00:00Z',
+    apps: [evoDoom], platforms }, Date.now());
+
+  it('reads other head units\' applications from platforms, NBT Evo\'s from apps', () => {
+    const catalog = withUnits({ [X86]: { apps: [x86Doom] } });
+    expect(catalogApps(catalog).map(a => a.releases[0]!.version)).toEqual(['1.0.2']);
+    expect(catalogApps(catalog, 'qnx6.5-armv7le')).toBe(catalog.apps);
+    expect(catalogApps(catalog, X86).map(a => [a.releases[0]!.version, a.platform])).toEqual([['0.1.0', X86]]);
+    expect(catalog.apps[0]!.platform).toBeUndefined();
+    // A unit the catalog lists nothing for, and no catalog: nothing.
+    expect(catalogApps(catalog, 'qnx8-aarch64le')).toEqual([]);
+    expect(catalogApps(withUnits(undefined), X86)).toEqual([]);
+    expect(catalogApps(undefined, X86)).toEqual([]);
+  });
+
+  it('leaves out a malformed unit, NBT Evo named there and a field that is no object', () => {
+    for (const platforms of [[x86Doom], 'x', null]) expect(withUnits(platforms).platforms).toBeUndefined();
+    const catalog = withUnits({ 'qnx6.5-armv7le': { apps: [x86Doom] }, 'QNX X86': { apps: [x86Doom] },
+      'qnx7-x86': { apps: 'x' }, [X86]: { apps: [x86Doom, { id: 'bad' }] } });
+    expect(Object.keys(catalog.platforms!)).toEqual([X86]);
+    expect(catalogApps(catalog, X86).map(a => a.id)).toEqual(['doom']);
+    expect(catalog.apps.map(a => a.releases[0]!.version)).toEqual(['1.0.2']);
+  });
+
+  it('offers and judges a car\'s updates from its own unit\'s list', () => {
+    const catalog = withUnits({ [X86]: { apps: [x86Doom] } });
+    const car = { id: 'doom', version: '0.0.9', sequence: '999', running: false };
+    expect(onlineUpdate(catalog, car, false, undefined, X86)?.version).toBe('0.1.0');
+    expect(onlineUpdate(catalog, car, false)?.version).toBe('1.0.2');
+    expect(listsNewest(catalog, 'doom', Date.now(), X86)).toBe(true);
+    expect(listsNewest(withUnits(undefined), 'doom', Date.now(), X86)).toBe(false);
+  });
+
+  it('downloads a unit\'s file only when the file is for that unit', async () => {
+    const entry = catalogApps(withUnits({ [X86]: { apps: [x86Doom] } }), X86)[0]!;
+    const file = entry.releases[0]!.files[0]!;
+    served.set(file.url, `doom 0.1.0 1000 ${X86}`);
+    const result = await downloadRelease([], entry, entry.releases[0]!);
+    expect(result.entries.map(e => e.info.platform)).toEqual([X86]);
+    // The same bytes listed under NBT Evo: refused.
+    const evo = catalogOf({ ...x86Doom }).apps[0]!;
+    await expect(downloadRelease([], evo, evo.releases[0]!)).rejects.toEqual(new CatalogError('mismatch'));
+  });
 });

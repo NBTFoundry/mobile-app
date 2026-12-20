@@ -9,6 +9,7 @@ import type { AppState } from '../App';
 import { install } from '../car/installs';
 import type { AppItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
+import { carPlatform } from '../protocol/platform';
 import { listsNewest } from '../store/catalog';
 import { isDownloading, startDownload, useDownloads } from '../store/downloads';
 import { Body, Button, Panel, ProgressButton, Strong, formatSize } from '../ui/kit';
@@ -54,7 +55,7 @@ export function NextStep({ state, car, item, lead }: { state: AppState; car?: Ca
       {lead ? <Body lines={3} muted>{lead}</Body> : null}
       <Body>{t('app.pairToInstall')}</Body>
       <Button label={t('apps.goToCar')} onPress={() => state.go({ tab: 'car' })} />
-    </Panel> : item.onCar ? (listsNewest(state.catalog, item.id, opened) ? <View style={styles.done}>
+    </Panel> : item.onCar ? (listsNewest(state.catalog, item.id, opened, carPlatform(car)) ? <View style={styles.done}>
       <Lottie name="done" size={32} /><Body muted>{t('common.upToDate')}</Body>
     </View> : null) : <Panel>
       <Body muted>{t('app.addPackage')}</Body>

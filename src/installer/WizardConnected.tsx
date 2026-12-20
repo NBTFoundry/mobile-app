@@ -6,7 +6,9 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
-import { Body, Button, Label, Panel, Progress, Strong, Title, useColors, useStyles } from '../ui/kit';
+import type { CatalogApp, CatalogRelease } from '../store/catalog';
+import { isDownloading, startDownload, type DownloadState } from '../store/downloads';
+import { Body, Button, Label, Panel, Progress, ProgressButton, Strong, Title, formatSize, useColors, useStyles } from '../ui/kit';
 import { Lottie } from '../ui/Lottie';
 import { LinkDot } from '../ui/motion';
 import { CodingPanel } from './CodingPanel';
@@ -20,11 +22,14 @@ import { ToolsPanel } from './ToolsPanel';
 import { Checklist } from './WizardChrome';
 
 export function InstallStep({
-  state, built, release, onOpenLogs,
+  state, built, release, online, download, onOpenLogs,
 }: {
   state: InstallerState;
   built: ReturnType<typeof bundled>;
   release: InstallRelease;
+  /** The head unit's release to download first, when the phone holds none (an original NBT's). */
+  online?: { app: CatalogApp; release: CatalogRelease };
+  download?: DownloadState;
   onOpenLogs: () => void;
 }) {
   const styles = useStyles(makeStyles);
@@ -91,6 +96,14 @@ export function InstallStep({
       <Panel>
         <Label>{t('installer.actionEyebrow')}</Label>
         <Strong>{release.available ? t('installer.sends', { version: release.version }) : t('installer.noRelease')}</Strong>
+        {!release.available && online ? <>
+          <Body muted>{t('app.online', { version: `NBT Manager ${online.release.version}` })}</Body>
+          {isDownloading(download)
+            ? <ProgressButton value={download.fraction} label={t('store.downloading', { percent: Math.floor(download.fraction * 100) })} />
+            : <Button kind="secondary" label={t('store.download', { size: formatSize(online.release.files.reduce((sum, f) => sum + f.size, 0)) })}
+              onPress={() => startDownload(online.app, online.release)} />}
+          {download && !isDownloading(download) ? <Body>{download.problem}</Body> : null}
+        </> : null}
         <Button
           label={t('installer.install')}
           disabled={!usable}

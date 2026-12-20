@@ -85,8 +85,8 @@ export function bundled() {
   return installerAvailable ? CarInstall.bundled() : NOTHING_BUILT_IN;
 }
 
-/** The release Install and Update send: the library's, or a kit build's built-in one. */
-export function chosenRelease(library: LibraryEntry[]): InstallRelease {
+/** The release Install and Update send to a head unit: the library's, or a kit build's built-in one. */
+export function chosenRelease(library: LibraryEntry[], platform?: string): InstallRelease {
   if (!installerAvailable) return { available: false, version: '', sequence: 0, file: null };
   return installRelease(bundled(), library, file => {
     try {
@@ -94,7 +94,7 @@ export function chosenRelease(library: LibraryEntry[]): InstallRelease {
     } catch {
       return { available: false, version: '', sequence: 0 };
     }
-  }, entry => packageFile(entry.sha256).uri);
+  }, entry => packageFile(entry.sha256).uri, platform);
 }
 
 export function defaults() {

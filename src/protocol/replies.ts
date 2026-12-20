@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Parsers for the car's reply bodies. Every reply is untrusted and bounded. */
 import { ProtocolError, isU64 } from './bytes';
+import { EVO, PLATFORM_ID } from './platform';
 import { isHostPort } from './signing';
 
 export const MAX_REPLY = 4096;
@@ -103,8 +104,10 @@ export function parseWake(text: string): WakeState {
 }
 
 /** The car's NBT Manager (`GET /v1/manager`): its release, the release formats (`NBTRLS<n>`) an
- * update from the phone can use now and the package formats (`NBTMGR<n>`) it installs. */
-export type CarManager = { version: string; sequence: string; formats: number[]; packages: number[] };
+ * update from the phone can use now, the package formats (`NBTMGR<n>`) it installs and the head
+ * unit it runs on, named only when it is not an NBT Evo (protocol/platform.ts). */
+export type CarManager = { version: string; sequence: string; formats: number[]; packages: number[];
+  platform?: string };
 
 /** Formats of a kind (`NBTRLS`, `NBTMGR`) among the listed ones. */
 const formatsOf = (tokens: string[], kind: string) =>
@@ -113,14 +116,18 @@ const formatsOf = (tokens: string[], kind: string) =>
 export function parseManager(text: string): CarManager {
   const head = lines(text, 1)[0]!.split('\t');
   const tokens = (head[3] ?? '').split(',');
-  // Formats a later manager adds are left out, not refused.
-  if (head.length !== 4 || head[0] !== 'MANAGER' || !VERSION.test(head[1]!) || !isU64(head[2]!, true)
-    || tokens.some(f => !/^[A-Z]{3,8}[1-9]$/.test(f)) || new Set(tokens).size !== tokens.length) bad();
+  // Formats a later manager adds are left out, not refused. A fifth field names the head unit;
+  // an NBT Evo's manager never sends it (phone apps before it refuse the line).
+  const platform = head[4];
+  if (head.length < 4 || head.length > 5 || head[0] !== 'MANAGER' || !VERSION.test(head[1]!) || !isU64(head[2]!, true)
+    || tokens.some(f => !/^[A-Z]{3,8}[1-9]$/.test(f)) || new Set(tokens).size !== tokens.length
+    || (platform !== undefined && !PLATFORM_ID.test(platform))) bad();
   const formats = formatsOf(tokens, 'NBTRLS');
   const packages = formatsOf(tokens, 'NBTMGR');
   if (!formats.length) bad();
   // A manager that lists no package format installs NBTMGR1 only.
-  return { version: head[1]!, sequence: head[2]!, formats, packages: packages.length ? packages : [1] };
+  return { version: head[1]!, sequence: head[2]!, formats, packages: packages.length ? packages : [1],
+    ...(platform !== undefined && platform !== EVO ? { platform } : {}) };
 }
 
 /** Whether the car's manager reads a file of `format` (`NBTRLS<n>` for its own releases, `NBTMGR<n>`

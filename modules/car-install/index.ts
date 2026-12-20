@@ -10,7 +10,8 @@ export type InstallerEvent =
   | { type: 'confirmActivation'; host: string; hint: string | null }
   | { type: 'phase'; index: number; count: number; label: string; bytes: number }
   | { type: 'connected' }
-  | { type: 'target'; ok: boolean }
+  /** `platform`: the head unit (src/protocol/platform.ts), from cores that read it; absent: NBT Evo. */
+  | { type: 'target'; ok: boolean; platform?: string }
   | { type: 'progress'; sent: number; total: number }
   | { type: 'installFinished'; ok: boolean }
   | { type: 'updateFinished'; ok: boolean }

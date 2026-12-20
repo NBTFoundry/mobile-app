@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 /** The catalog: every application the phone knows of, in the catalog's order, folded by
  * category once there are many (store/appGroups.ts), under a search field. What the car already
- * runs is marked; the rest has its next step as a button. Greyed until a car is paired. */
+ * runs is marked; the rest has its next step as a button. Greyed until a car is paired. Only
+ * the car's head unit's applications (store/appList.ts), none yet for some. */
 import { ScrollView, View } from 'react-native';
 import type { AppState } from '../App';
+import { carPlatform, EVO } from '../protocol/platform';
 import { appGroups, catalogOrder, FOLD_OVER, searchApps } from '../store/appGroups';
 import { useAppQuery } from '../store/folds';
 import { Body, IconTile, Row } from '../ui/kit';
@@ -31,7 +33,7 @@ export function DiscoverScreen({ state }: { state: AppState }) {
         {groups ? <AppFolders section="discover" groups={groups} row={catalogRow} /> : items.map(catalogRow)}
         {list.betaOnly ? <Row dimmed={!car} icon={<IconTile name="flask" />} title={tn('betas.hidden', list.betaOnly)}
           detail={t('betas.hiddenDetail')} onPress={() => (car ? rows.askBetas() : rows.askSetup())} /> : null}
-      </View> : null}
+      </View> : catalog && carPlatform(car) !== EVO ? <Body muted>{t('apps.noneForUnit')}</Body> : null}
       {rows.footer}
       {rows.dialogs}
     </ScrollView>

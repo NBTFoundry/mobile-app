@@ -6,6 +6,7 @@
  */
 import type { Coding, InstallerEvent, LogKind, ThirdPartyItem, ThirdPartyStatus } from '../../modules/car-install';
 import { t, type Key } from '../i18n';
+import { PLATFORM_ID } from '../protocol/platform';
 
 export type LogLine = { at: number; detail: boolean; text: string };
 export type FetchedLog = { kind: LogKind; uri: string; size: number };
@@ -27,6 +28,8 @@ export type InstallerState = {
   connected: boolean;
   /** The head unit answered as QNX: Install, Update and the tools are offered. */
   target: boolean;
+  /** The head unit the core read (src/protocol/platform.ts); absent: NBT Evo, or a core before it. */
+  platform?: string;
   /** An install, update or tool runs. */
   busy: boolean;
   /** An Ethernet adapter was seen with no IPv4 address and Android reported no tethering. */
@@ -96,7 +99,7 @@ export const outcome = (state: InstallerState, text: string, at: number): Instal
 
 /** A connection was started; its events follow. */
 export const started = (state: InstallerState): InstallerState =>
-  ({ ...state, running: true, connected: false, target: false, busy: false, cableNeedsTethering: false,
+  ({ ...state, running: true, connected: false, target: false, platform: undefined, busy: false, cableNeedsTethering: false,
     carWifi: undefined, sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false,
     coding: undefined, thirdParty: undefined, lastOutcome: undefined, restarting: false, restarted: false, installedOk: false });
 
@@ -130,7 +133,8 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
     case 'connected':
       return { ...said(t('installer.connected')), connected: true, cableNeedsTethering: false, ask: undefined };
     case 'target':
-      return { ...state, target: event.ok, phase: undefined };
+      return { ...state, target: event.ok, phase: undefined,
+        platform: event.ok && typeof event.platform === 'string' && PLATFORM_ID.test(event.platform) ? event.platform : undefined };
     case 'progress':
       return { ...state, progress: { sent: event.sent, total: event.total } };
     case 'installFinished':

@@ -8,7 +8,8 @@
  * kit build has a release built in, which a newer one in the library replaces.
  */
 import { compareU64 } from '../protocol/bytes';
-import { releaseFor, type Catalog, type CatalogApp, type CatalogRelease } from '../store/catalog';
+import { EVO } from '../protocol/platform';
+import { catalogApps, releaseFor, type Catalog, type CatalogApp, type CatalogRelease } from '../store/catalog';
 import { newestFor, type LibraryEntry } from '../store/library';
 
 /** A release as the installer core reports it. */
@@ -26,10 +27,12 @@ export type InstallRelease = CoreRelease & {
 
 const text = (sequence: number) => String(Math.trunc(sequence));
 
-/** `check` asks the installer core about a library file; `fileOf` gives an entry's location. */
+/** `check` asks the installer core about a library file; `fileOf` gives an entry's location;
+ * `platform`: the head unit's, once the core has read it (a kit's built-in release is NBT Evo's). */
 export function installRelease(built: BuiltIn, library: LibraryEntry[],
-  check: (file: string) => CoreRelease, fileOf: (entry: LibraryEntry) => string): InstallRelease {
-  const held = newestFor(library, 'manager');
+  check: (file: string) => CoreRelease, fileOf: (entry: LibraryEntry) => string, platform: string = EVO): InstallRelease {
+  if (platform !== EVO) built = { ...built, available: false, version: '', sequence: 0 };
+  const held = newestFor(library, 'manager', platform);
   if (built.files && held && (!built.available || compareU64(held.info.sequence, text(built.sequence)) > 0)) {
     const file = fileOf(held);
     const checked = check(file);
@@ -40,10 +43,10 @@ export function installRelease(built: BuiltIn, library: LibraryEntry[],
   return { available: built.available, version: built.version, sequence: built.sequence, file: null };
 }
 
-/** The catalog's release to download: the phone holds none to send, or an older one. */
-export function newerOnline(catalog: Catalog | undefined, betas: boolean, built: BuiltIn, chosen: InstallRelease):
-  { app: CatalogApp; release: CatalogRelease } | undefined {
-  const app = built.files ? catalog?.apps.find(a => a.id === 'manager') : undefined;
+/** The catalog's release to download for a head unit: the phone holds none to send, or an older one. */
+export function newerOnline(catalog: Catalog | undefined, betas: boolean, built: BuiltIn, chosen: InstallRelease,
+  platform: string = EVO): { app: CatalogApp; release: CatalogRelease } | undefined {
+  const app = built.files ? catalogApps(catalog, platform).find(a => a.id === 'manager') : undefined;
   const formats = built.formats ?? CORE_FORMATS;
   const release = app && releaseFor(app, betas, format => format === undefined || formats.includes(format));
   return app && release && (!chosen.available || compareU64(release.sequence, text(chosen.sequence)) > 0)

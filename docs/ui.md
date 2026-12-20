@@ -179,6 +179,13 @@ flowchart TD
   turning them on asks first (`BetaOptIn`, from More or the Apps tab's row). A
   download is checked against the catalog's size and SHA-256 and lands in Downloads like a
   picked file; downloads run one at a time (`store/downloads.ts`).
+- Head units: a car's NBT Manager names its unit when it is not an NBT Evo (`GET /v1/manager`,
+  a fifth field; `src/protocol/platform.ts`). The catalog's `apps` are NBT Evo's, its
+  `platforms.<id>.apps` another unit's (the original NBT, `qnx6.5-x86`): a car is offered its
+  own unit's list only, Discover saying *No apps for this head unit yet* when it is empty, and
+  without a car NBT Evo's. Downloads keep one version per application and unit (an original
+  NBT's marked *Original NBT*); a file for the other unit is never offered, and sending one
+  anyway is refused before the car is joined.
 - Applications download once a car is paired and its NBT Manager version read (it says which
   packages it reads); until then they show with a greyed Get or Update (`waitFor`). So does a
   version, from the catalog or this phone, that the car's NBT Manager cannot read (a newer

@@ -106,7 +106,8 @@ export function checkRecord(raw: unknown): CarRecord | undefined {
       const m = r.manager as Omit<CarManager, 'packages'> & { packages?: number[] };
       // Records from before package formats: NBTMGR1 only, until read again.
       const tokens = [...m.formats.map(f => `NBTRLS${f}`), ...(m.packages ?? [1]).map(f => `NBTMGR${f}`)];
-      record.manager = parseManager(`MANAGER\t${m.version}\t${m.sequence}\t${tokens.join(',')}\n`);
+      const unit = typeof m.platform === 'string' ? `\t${m.platform}` : '';
+      record.manager = parseManager(`MANAGER\t${m.version}\t${m.sequence}\t${tokens.join(',')}${unit}\n`);
     } catch {
       // Read again with the apps.
     }

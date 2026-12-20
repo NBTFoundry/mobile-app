@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { installPackage, installRun, readManager, realWait, type Cancel } from '../protocol/actions';
 import { compareU64, ProtocolError } from '../protocol/bytes';
 import { fileFormat } from '../protocol/packageHeader';
+import { otherUnit } from '../protocol/platform';
 import { managerReads, type Status } from '../protocol/replies';
 import { updateActivity, type ActivityPhase } from '../store/activity';
 import type { CarRecord } from '../store/cars';
@@ -30,7 +31,7 @@ export function install(car: CarRecord, entry: LibraryEntry,
     { app: appLabel(entry.info.app), version: entry.info.version });
   // The steps the car's screen shows for it; the car's replies move along them.
   let place = startPlace(manager ? 'manager' : installed ? 'update' : 'new');
-  return act(car.name, title, t('common.joining'), (id, cancel) => onCarNetwork(car, async reachedCar => {
+  return act(car.name, title, t('common.joining'), (id, cancel) => sameUnit(car, [entry]).then(() => onCarNetwork(car, async reachedCar => {
     const raw = await managerAction(reachedCar, id, cancel, async worker => {
       // A package the car's manager cannot read (NBTMGR2 on an older one): its update comes first.
       // Manager releases go as they are: the car says what it takes.
@@ -56,7 +57,7 @@ export function install(car: CarRecord, entry: LibraryEntry,
       whenIdle(releaseCarWifi);
     }
     return result;
-  }, id), id => {
+  }, id)), id => {
     updateActivity(id, { install: place });
     onStarted?.(id);
   });
@@ -69,7 +70,7 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
   const sizes = entries.map(entry => entry.size);
   const label = (index: number) => t('op.updateAllStep', { app: appLabel(entries[index]!.info.app),
     version: entries[index]!.info.version, index: index + 1, count });
-  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => onCarNetwork(car, async reachedCar => {
+  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => sameUnit(car, entries).then(() => onCarNetwork(car, async reachedCar => {
     const worker = await reachWorker(reachedCar, id, cancel);
     const followed = follow(id, cancel);
     // One bar for all: the bytes sent of every package, then the car's installs.
@@ -108,7 +109,14 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
     const detail = done === count ? t('op.updateAllDone', { count })
       : `${t('op.updateAllPartial', { done, count })}${failed.length ? ` ${t('op.updateAllFailed', { apps: failed.join(', ') })}` : ''}`;
     return { value: last, phase: done === count ? 'done' as const : stopped ? 'refused' as const : 'failed' as const, detail };
-  }, id), onStarted);
+  }, id)), onStarted);
+}
+
+/** A file for another head unit than the car's goes nowhere: refused before the car is joined
+ * (the car would refuse it too). */
+async function sameUnit(car: CarRecord, entries: LibraryEntry[]): Promise<void> {
+  const other = otherUnit(car, entries.map(entry => entry.info));
+  if (other) throw new ProtocolError(other);
 }
 
 /** The car keeps an approved manager release: a manager from 0.5.2 starts it at once

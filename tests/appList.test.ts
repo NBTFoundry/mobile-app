@@ -229,3 +229,36 @@ describe('categories', () => {
     expect(ids('  ')).toHaveLength(4);
   });
 });
+
+describe('the original NBT', () => {
+  const X86 = 'qnx6.5-x86';
+  const nbt = (apps: [string, string, string][]): CarRecord => ({ ...car(apps),
+    manager: { version: '0.50.0', sequence: '50000', formats: [4], packages: [2], platform: X86 } });
+  const forNbt = (entry: LibraryEntry): LibraryEntry => ({ ...entry, info: { ...entry.info, platform: X86 } });
+  const evoDoom = online('doom', 'Doom', ['1.0.24', '24']);
+  const evoManager = online('manager', 'NBT Manager', ['0.50.0', '50000'], ['0.51.0', '51000']);
+  const nbtManager = { ...online('manager', 'NBT Manager', ['0.50.0', '50000'], ['0.50.1', '50001']), platform: X86 };
+  const both: Catalog = { ...catalog(evoDoom, evoManager), platforms: { [X86]: [nbtManager] } };
+
+  it('offers an original NBT only its own unit\'s applications and NBT Manager releases', () => {
+    const list = appList(nbt([]), [], both, false);
+    expect(list.more).toEqual([]);
+    expect(list.updates.map(i => [i.id, i.step, i.target])).toEqual([['manager', 'get', '0.50.1']]);
+    // A catalog that lists nothing for it: nothing to get, NBT Manager not even NBT Evo's.
+    const evoOnly = appList(nbt([]), [], catalog(evoDoom, evoManager), false);
+    expect([...evoOnly.updates, ...evoOnly.more]).toEqual([]);
+    expect(evoOnly.betaOnly).toBe(0);
+  });
+
+  it('never sends NBT Evo\'s files to an original NBT, nor its own to an NBT Evo', () => {
+    const library = [held('doom', '1.0.24', '24'), held('manager', '0.51.0', '51000'), forNbt(held('manager', '0.50.1', '50001'))];
+    const onNbt = appList(nbt([['doom', '1.0.0', '1']]), library, undefined, false);
+    expect(onNbt.updates.map(i => [i.id, i.step, i.held?.info.version])).toEqual([['manager', 'update', '0.50.1']]);
+    expect(onNbt.onCar.map(i => [i.id, i.step, i.held])).toEqual([['doom', 'none', undefined]]);
+    const onEvo = appList(car([], ['0.50.0', '50000']), library, undefined, false);
+    expect(onEvo.updates.map(i => [i.id, i.step, i.held?.info.version])).toEqual([['manager', 'update', '0.51.0']]);
+    expect(onEvo.more.map(i => [i.id, i.step])).toEqual([['doom', 'install']]);
+    // No car: NBT Evo's.
+    expect(appItem('manager', undefined, library, both, false).held?.info.version).toBe('0.51.0');
+  });
+});

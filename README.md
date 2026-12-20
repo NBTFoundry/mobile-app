@@ -49,8 +49,9 @@ it downloads them by itself and starts them the next time it opens; analytics (s
 sends the car's values to your own Home Assistant while the app is open and linked to the car, off until set up
 ([docs/home-assistant.md](docs/home-assistant.md)).
 
-**Supported head units:** BMW NBT Evo (iDrive 6). Support for the earlier NBT
-may come later.
+**Supported head units:** BMW NBT Evo (iDrive 6). The original NBT (x86) is in
+beta: NBT Manager itself, no applications for it yet. The phone offers each car only
+its own unit's files ([docs/ui.md](docs/ui.md)).
 
 Part of [NBTFoundry](https://github.com/NBTFoundry):
 [manager](https://github.com/NBTFoundry/manager) (runs on the car) ·
@@ -148,8 +149,10 @@ sends the one in the library (`src/installer/release.ts`), offers to download
 the catalog's when the phone holds none or an older one, and the core checks
 the file against its built-in key and reads it where it lies. A new manager
 release therefore needs no build or update of the app, and the phone keeps one
-copy for the installer and for a paired car. A kit build has its release built
-in.
+copy for the installer and for a paired car (one per head unit). A kit build has its
+release built in (NBT Evo's). Once connected, a core that reads the head unit names it
+on its `target` event; an original NBT is then sent its own release, downloaded on the
+install step when the phone holds none.
 
 ### Pairing from another app
 
@@ -339,7 +342,7 @@ iOS details and entitlements: [docs/ios.md](docs/ios.md).
 
 | Path | Contents |
 | --- | --- |
-| `src/protocol/` | Signing text, pairing code, reply and package parsers, session, action flows, HA Bridge's page and Home Assistant's REST API |
+| `src/protocol/` | Signing text, pairing code, reply and package parsers, head units (`platform.ts`), session, action flows, HA Bridge's page and Home Assistant's REST API |
 | `src/car/` | Native link and signer, the action runner, user-facing messages, the Home Assistant forward ([docs/home-assistant.md](docs/home-assistant.md)) |
 | `src/crash/` | Shared diagnostic rules, revocable crash-upload policy, recoverable outbox and persistent request budget ([docs/crash-upload.md](docs/crash-upload.md)) |
 | `src/bugreport/` | Bug reports a person sends: the report's text, masking, logs from the car, the queue and sending ([docs/bug-reports.md](docs/bug-reports.md)) |

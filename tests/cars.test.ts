@@ -61,6 +61,16 @@ it('reads a stored manager from before package formats as NBTMGR1 only', async (
     manager: { version: 'v4', sequence: '4', formats: [3, 4], packages: [1, 2] } }));
   expect((await loadCars()).cars[0]!.manager).toEqual({ version: 'v4', sequence: '4', formats: [3, 4], packages: [1, 2] });
 });
+it('keeps the head unit a stored manager named', async () => {
+  await saveCar(car, true);
+  storage.set(`car.${car.id}`, JSON.stringify({ ...car,
+    manager: { version: 'v50', sequence: '50', formats: [4], packages: [2], platform: 'qnx6.5-x86' } }));
+  expect((await loadCars()).cars[0]!.manager).toEqual({ version: 'v50', sequence: '50', formats: [4], packages: [2],
+    platform: 'qnx6.5-x86' });
+  storage.set(`car.${car.id}`, JSON.stringify({ ...car,
+    manager: { version: 'v50', sequence: '50', formats: [4], packages: [2], platform: 'QNX x86' } }));
+  expect((await loadCars()).cars[0]!.manager).toBeUndefined();
+});
 it('keeps the theme the car showed last, and drops one it cannot read', async () => {
   await saveCar(car, true);
   await rememberApps(car.id, apps, undefined, 'supra');

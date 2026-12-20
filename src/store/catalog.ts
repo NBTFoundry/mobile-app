@@ -7,6 +7,7 @@
 import { parseInstallerCores, type InstallerCore } from '../installer/core/catalog';
 import { File, Paths } from 'expo-file-system';
 import { compareU64, isHex, isU64 } from '../protocol/bytes';
+import { EVO, PLATFORM_ID } from '../protocol/platform';
 import { parsePropertyLine, type PackageProperty } from '../protocol/packageHeader';
 import { parseCover, type AppCover } from './appCovers';
 import { parseArtwork, type AppArtwork } from './appIcons';
@@ -38,7 +39,9 @@ export type CatalogApp = { id: string; name: string; summary: string; repo: stri
   title?: string; cover?: AppCover;
   /** A community application's source repository (`owner/name`): its owner is its developer
    * (store/appMaker.ts). Absent from the others and from catalogs before it. */
-  source?: string; releases: CatalogRelease[] };
+  source?: string; releases: CatalogRelease[];
+  /** The head unit its files run on: another's than NBT Evo's (absent) when from `platforms`. */
+  platform?: string };
 /** This app's newest build on Google Play: its version, version code and runtime (its native side). */
 export type CatalogPhone = { version: string; build: number; runtime: string };
 /** A newer Play build the catalog saw first at `seen` (ms) and holds back while it may be in review. */
@@ -47,7 +50,12 @@ export type Catalog = { generated: number; fetchedAt: number; crashIntake?: stri
   phoneNext?: CatalogPhoneNext;
   /** This app's newest iPhone build on TestFlight (its build number, not a Play version code). */
   installerCore?: InstallerCore[];
-  ios?: CatalogPhone; apps: CatalogApp[] };
+  ios?: CatalogPhone;
+  /** NBT Evo's applications (phone apps before the original NBT read only these). */
+  apps: CatalogApp[];
+  /** Other head units' applications, by platform id (protocol/platform.ts); absent from catalogs
+   * before them. */
+  platforms?: Record<string, CatalogApp[]> };
 
 const CRASH_INTAKE = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+functions\.fnc\.fr-par\.scw\.cloud$/;
 
@@ -160,9 +168,22 @@ function parseRelease(raw: unknown, repo: string, app: string): CatalogRelease {
 export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
   const c = (raw ?? {}) as Record<string, unknown>;
   if (c.schema !== 1) bad();
+  const apps = parseApps(list(c.apps, 100), EVO);
+  const platforms = parsePlatforms(c.platforms);
+  const crashIntake = parseCrashIntake(c.crashIntake);
+  const phone = parsePhone(c.phone);
+  const phoneNext = parsePhoneNext(c.phoneNext);
+  const ios = parsePhone(c.ios);
+  return { generated: time(c.generated), fetchedAt, ...(crashIntake ? { crashIntake } : {}), ...(phone ? { phone } : {}),
+    ...(phoneNext ? { phoneNext } : {}), ...(ios ? { ios } : {}), ...(c.installerCore ? { installerCore: parseInstallerCores(c.installerCore) } : {}), apps,
+    ...(platforms ? { platforms } : {}) };
+}
+
+/** One head unit's applications; a malformed one leaves the others listed. */
+function parseApps(items: unknown[], platform: string): CatalogApp[] {
   const seen = new Set<string>();
   const apps: CatalogApp[] = [];
-  for (const item of list(c.apps, 100)) {
+  for (const item of items) {
     try {
       const a = (item ?? {}) as Record<string, unknown>;
       const id = text(a.id, 48);
@@ -173,19 +194,34 @@ export function parseCatalog(raw: unknown, fetchedAt: number): Catalog {
         license: text(a.license, 80), category: text(a.category, 20),
         title: typeof a.title === 'string' && a.title.length > 0 && a.title.length <= 40 && PRINTABLE.test(a.title) ? a.title : undefined,
         cover: parseCover(a.cover, a.coverSha256),
-        ...(typeof a.source === 'string' && REPO.test(a.source) ? { source: a.source } : {}) });
+        ...(typeof a.source === 'string' && REPO.test(a.source) ? { source: a.source } : {}),
+        ...(platform !== EVO ? { platform } : {}) });
       seen.add(id);
     } catch (error) {
       if (!(error instanceof CatalogError)) throw error;
-      // One malformed application leaves the others listed.
     }
   }
-  const crashIntake = parseCrashIntake(c.crashIntake);
-  const phone = parsePhone(c.phone);
-  const phoneNext = parsePhoneNext(c.phoneNext);
-  const ios = parsePhone(c.ios);
-  return { generated: time(c.generated), fetchedAt, ...(crashIntake ? { crashIntake } : {}), ...(phone ? { phone } : {}),
-    ...(phoneNext ? { phoneNext } : {}), ...(ios ? { ios } : {}), ...(c.installerCore ? { installerCore: parseInstallerCores(c.installerCore) } : {}), apps };
+  return apps;
+}
+
+/** `platforms`: `{"<platform>": {"apps": [...]}}` for head units other than NBT Evo; one that is
+ * malformed is left out, and so is the whole field when it is not an object. */
+function parsePlatforms(raw: unknown): Record<string, CatalogApp[]> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, CatalogApp[]> = {};
+  for (const [platform, value] of Object.entries(raw as Record<string, unknown>).slice(0, 8)) {
+    const apps = (value as { apps?: unknown } | null)?.apps;
+    if (platform === EVO || !PLATFORM_ID.test(platform) || !Array.isArray(apps)) continue;
+    out[platform] = parseApps(apps.slice(0, 100), platform);
+  }
+  return out;
+}
+
+/** The applications for a head unit: NBT Evo's `apps`, another's from `platforms` (none when the
+ * catalog lists none for it). */
+export function catalogApps(catalog: Catalog | undefined, platform: string = EVO): CatalogApp[] {
+  if (!catalog) return [];
+  return platform === EVO ? catalog.apps : catalog.platforms?.[platform] ?? [];
 }
 
 /** The release to offer: the newest, or the newest stable one without betas. */
@@ -199,10 +235,10 @@ export function releaseFor(app: CatalogApp, betas: boolean, reads: Reads = reads
     .sort((a, b) => compareU64(b.sequence, a.sequence))[0];
 }
 
-/** A newer release than the car runs, online. */
+/** A newer release than the car runs, online, for its head unit. */
 export function onlineUpdate(catalog: Catalog | undefined, app: CarApp, betas: boolean,
-  reads: Reads = readsAny): CatalogRelease | undefined {
-  const entry = catalog?.apps.find(a => a.id === app.id);
+  reads: Reads = readsAny, platform: string = EVO): CatalogRelease | undefined {
+  const entry = catalogApps(catalog, platform).find(a => a.id === app.id);
   const release = entry && releaseFor(entry, betas, reads);
   return release && compareU64(release.sequence, app.sequence) > 0 ? release : undefined;
 }
@@ -210,11 +246,11 @@ export function onlineUpdate(catalog: Catalog | undefined, app: CarApp, betas: b
 /** A catalog read longer ago does not say what is newest. */
 export const CATALOG_CURRENT_MS = 24 * 3_600_000;
 
-/** Whether the catalog can tell that nothing newer than `id`'s listed release exists:
- * read within a day, and listing a release of it. */
-export function listsNewest(catalog: Catalog | undefined, id: string, now: number): boolean {
+/** Whether the catalog can tell that nothing newer than `id`'s listed release exists for a head
+ * unit: read within a day, and listing a release of it. */
+export function listsNewest(catalog: Catalog | undefined, id: string, now: number, platform: string = EVO): boolean {
   return !!catalog && now - catalog.fetchedAt < CATALOG_CURRENT_MS
-    && catalog.apps.some(a => a.id === id && a.releases.length > 0);
+    && catalogApps(catalog, platform).some(a => a.id === id && a.releases.length > 0);
 }
 
 let latest: Catalog | undefined;

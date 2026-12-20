@@ -30,9 +30,11 @@ export function InstallerScreen({ app }: { app: AppState }) {
   const core = useInstallerCore();
   useEffect(() => { void prepareInstallerCore(app.catalog?.installerCore, betas); }, [app.catalog?.installerCore, betas]);
   const built = useMemo(() => bundled(), []);
+  // NBT Evo's release until the core has read the head unit (an original NBT takes its own).
+  const unit = state.platform;
   // The library's file is checked by the installer core once per release held.
-  const release = useMemo(() => chosenRelease(app.library), [app.library]);
-  const online = newerOnline(app.catalog, betas, built, release);
+  const release = useMemo(() => chosenRelease(app.library, unit), [app.library, unit]);
+  const online = newerOnline(app.catalog, betas, built, release, unit);
   const download = useDownloads().manager;
   // Nothing to send yet: the catalog says what to download, read now if the app has not.
   const { setCatalog } = app;
@@ -113,7 +115,7 @@ export function InstallerScreen({ app }: { app: AppState }) {
           <ConnectStep method={method} state={state} onConnect={startConnect}
             onBack={() => goStep('method', 'left')} onOpenLogs={() => setLogsOpen(true)} />
         ) : step === 'install' ? (
-          <InstallStep state={state} built={built} release={release} onOpenLogs={() => setLogsOpen(true)} />
+          <InstallStep state={state} built={built} release={release} online={online} download={download} onOpenLogs={() => setLogsOpen(true)} />
         ) : (
           <FinishStep state={state}
             onPairNow={() => {

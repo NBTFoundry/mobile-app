@@ -95,3 +95,24 @@ describe('the release to download', () => {
     expect(newerOnline(both, false, current, sent(current))?.release.version).toBe('0.21.0');
   });
 });
+
+describe('an original NBT, once the core has read the head unit', () => {
+  const X86 = 'qnx6.5-x86';
+  const evo = held('manager', '0.50.0', '50000');
+  const nbt: LibraryEntry = { ...held('manager', '0.50.0', '50000'), sha256: 'b'.repeat(64), info: { ...evo.info, platform: X86 } };
+
+  it('is sent its own unit\'s release, never NBT Evo\'s or a kit\'s built-in one', () => {
+    expect(installRelease(store, [evo, nbt], accepts('0.50.0', 50000), fileOf, X86)).toMatchObject({ file: fileOf(nbt) });
+    expect(installRelease(store, [evo, nbt], accepts('0.50.0', 50000), fileOf)).toMatchObject({ file: fileOf(evo) });
+    expect(installRelease(store, [evo], accepts('0.50.0', 50000), fileOf, X86)).toEqual(sent(store));
+    expect(installRelease(built, [evo], accepts('0.50.0', 50000), fileOf, X86)).toEqual(sent(store));
+  });
+
+  it('names its own unit\'s release online', () => {
+    const units: Catalog = { ...catalog(['0.50.0', '50000']), platforms: { [X86]: [{ ...catalog(['0.50.1', '50001']).apps[0]!, platform: X86 }] } };
+    const none = sent(store);
+    expect(newerOnline(units, false, store, none, X86)?.release.version).toBe('0.50.1');
+    expect(newerOnline(units, false, store, none)?.release.version).toBe('0.50.0');
+    expect(newerOnline(catalog(['0.50.0', '50000']), false, store, none, X86)).toBeUndefined();
+  });
+});

@@ -6,6 +6,7 @@
  * one zstd compressed (the manager's docs/manager-release.md). */
 import { ProtocolError, fromAscii, isHex, isU64 } from './bytes';
 import type { PackageInfo } from './packageHeader';
+import { PLATFORMS } from './platform';
 
 export const RELEASE_MAGICS = ['NBTRLS1\n', 'NBTRLS2\n', 'NBTRLS3\n', 'NBTRLS4\n'];
 const HEADER = 16;
@@ -62,7 +63,7 @@ export function parseReleaseHead(head: Uint8Array, fileSize: number): PackageInf
     storedSize += Number(stored);
   }
   if (lines.length || !/^[A-Za-z0-9._-]{1,48}$/.test(version) || !isU64(sequence)
-    || platform !== 'qnx6.5-armv7le' || !/^[a-z0-9._-]{1,48}$/.test(compat)
+    || !PLATFORMS.includes(platform) || !/^[a-z0-9._-]{1,48}$/.test(compat)
     || fileSize !== HEADER + manifestSize + SIGNATURE + storedSize) bad();
-  return { app: 'manager', version, sequence, compat, payloadSize, payloadSha256: '', settings: [], format };
+  return { app: 'manager', version, sequence, platform, compat, payloadSize, payloadSha256: '', settings: [], format };
 }

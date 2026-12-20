@@ -5,6 +5,7 @@ import { ProtocolError, fromAscii, isHex, isU64 } from './bytes';
 import { RELEASE_MAGICS, parseReleaseHead } from './releaseHeader';
 import { parseSettingLine, type Setting } from './replies';
 import { permissionsOf } from './permissions';
+import { PLATFORMS } from './platform';
 
 export const HEADER_SIZE = 24;
 export const MANIFEST_MAX = 2048;
@@ -20,6 +21,9 @@ export type PackageInfo = {
   app: string;
   version: string;
   sequence: string;
+  /** The head unit it runs on (protocol/platform.ts); absent from entries read before the phone
+   * named it, all NBT Evo's. */
+  platform?: string;
   compat: string;
   payloadSize: number;
   payloadSha256: string;
@@ -93,11 +97,12 @@ export function parsePackageHead(head: Uint8Array, fileSize: number): PackageInf
   const version = values.get('version')!;
   const sequence = values.get('sequence')!;
   const compat = values.get('compat')!;
+  const platform = values.get('platform')!;
   const size = values.get('size')!;
   const payloadSize = /^[1-9][0-9]{0,8}$/.test(size) ? Number(size) : bad();
   if (!/^[a-z0-9_-]{1,48}$/.test(app) || app === 'manager' || !isHex(values.get('package')!, 16)
     || !/^[A-Za-z0-9._-]{1,48}$/.test(version) || !isU64(sequence)
-    || values.get('platform') !== 'qnx6.5-armv7le' || !/^[a-z0-9._-]{1,48}$/.test(compat)
+    || !PLATFORMS.includes(platform) || !/^[a-z0-9._-]{1,48}$/.test(compat)
     || payloadSize < 52 || payloadSize > PAYLOAD_MAX || !isHex(values.get('sha256')!, 32)
     || (packageFormat === 1 ? payloadSize !== storedSize
       : values.get('stored_size') !== String(storedSize) || !isHex(values.get('stored_sha256')!, 32))) bad();
@@ -107,6 +112,6 @@ export function parsePackageHead(head: Uint8Array, fileSize: number): PackageInf
     .map(l => parsePropertyLine(l.slice(9))).filter((p): p is PackageProperty => p !== undefined);
   const textLines = rest.filter(l => l.startsWith('text=')).slice(0, 20).map(l => l.slice(5))
     .filter(l => l.length <= 120 && PRINTABLE.test(l));
-  return { app, version, sequence, compat, payloadSize, payloadSha256: values.get('sha256')!, settings,
+  return { app, version, sequence, platform, compat, payloadSize, payloadSha256: values.get('sha256')!, settings,
     properties, text: textLines, permissions: permissionsOf(rest), packageFormat };
 }

@@ -8,6 +8,7 @@ import { installerAvailable } from '../../modules/car-install';
 import type { AppState } from '../App';
 import { install, installAll } from '../car/installs';
 import { compareU64 } from '../protocol/bytes';
+import { carPlatform } from '../protocol/platform';
 import { appGroups, FOLD_OVER, searchApps } from '../store/appGroups';
 import { appItem, type AppItem } from '../store/appList';
 import { heldLibrary, isDownloading, startDownload, useDownloads } from '../store/downloads';
@@ -40,7 +41,7 @@ export function AppsScreen({ state }: { state: AppState }) {
     await Promise.all(items.map(item => (item.step === 'get' && item.entry && item.online
       ? startDownload(item.entry, item.online) : true)));
     const now = heldLibrary();
-    const entries = items.map(item => ({ item, held: newestFor(now, item.id) }))
+    const entries = items.map(item => ({ item, held: newestFor(now, item.id, carPlatform(car)) }))
       .filter((x): x is { item: AppItem; held: LibraryEntry } => !!x.held
         && (!x.item.installed || compareU64(x.held.info.sequence, x.item.installed.sequence) > 0))
       .map(x => x.held);

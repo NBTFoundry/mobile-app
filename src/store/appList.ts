@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 /** One list of applications from the three places that know about them: what the car runs,
  * the packages downloaded to this phone, and the online catalog. Each application appears once,
- * with its next step. No React here: tests use it. */
+ * with its next step. Only files for the car's head unit count (NBT Evo's without a car). No React
+ * here: tests use it. */
 import { compareU64 } from '../protocol/bytes';
 import { PERM } from '../protocol/permissions';
 import { fileFormat } from '../protocol/packageHeader';
+import { carPlatform, platformOf } from '../protocol/platform';
 import { managerReads } from '../protocol/replies';
 import type { CarRecord } from './cars';
-import { releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
+import { catalogApps, releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
 import { carIconKey, type AppArtwork } from './appIcons';
 import { appLabel, newestFor, type LibraryEntry } from './library';
 
@@ -63,13 +65,14 @@ export function waitFor(id: string, car: CarRecord | undefined, format: string |
 export function appItem(id: string, car: CarRecord | undefined, library: LibraryEntry[],
   catalog: Catalog | undefined, betas: boolean): AppItem {
   const manager = id === 'manager';
-  const entry = catalog?.apps.find(a => a.id === id);
+  const unit = carPlatform(car);
+  const entry = catalogApps(catalog, unit).find(a => a.id === id);
   const reads = carReads(car);
   // The newest release the car reads: an older manager is offered its own update first.
   const offered = entry && releaseFor(entry, betas, reads);
   const installed = manager ? car?.manager ?? undefined : car?.apps?.find(a => a.id === id);
   const onCar = !!car && (manager || !!installed);
-  const held = newestFor(library, id);
+  const held = newestFor(library, id, unit);
   // Its own releases, the car's NBT Manager judges itself.
   const sendable = held && !waitFor(id, car, fileFormat(held.info), false) ? held : undefined;
   // A car that does not say which NBT Manager it runs is offered the newest release.
@@ -101,15 +104,17 @@ export function appItem(id: string, car: CarRecord | undefined, library: Library
 /** Updates first (NBT Manager's too), then what the car runs, then what can be added to it. */
 export function appList(car: CarRecord | undefined, library: LibraryEntry[], catalog: Catalog | undefined,
   betas: boolean): AppList {
+  const unit = carPlatform(car);
+  const listed = catalogApps(catalog, unit);
   const ids = [...new Set([
     'manager',
     ...(car?.apps ?? []).map(a => a.id),
-    ...library.map(e => e.info.app),
+    ...library.filter(e => platformOf(e.info) === unit).map(e => e.info.app),
     // Releases that cannot be taken yet show too, greyed (`wait`).
-    ...(catalog?.apps ?? []).filter(a => releaseFor(a, betas)).map(a => a.id),
+    ...listed.filter(a => releaseFor(a, betas)).map(a => a.id),
   ])];
   const list: AppList = { updates: [], onCar: [], more: [],
-    betaOnly: (catalog?.apps ?? []).filter(a => !ids.includes(a.id) && releaseFor(a, true)).length };
+    betaOnly: listed.filter(a => !ids.includes(a.id) && releaseFor(a, true)).length };
   for (const item of ids.map(id => appItem(id, car, library, catalog, betas))) {
     if (item.onCar && (item.step !== 'none' || item.wait)) list.updates.push(item);
     // NBT Manager is the car's own: it shows here only with an update, else on the Car tab.

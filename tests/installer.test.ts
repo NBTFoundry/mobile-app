@@ -25,6 +25,16 @@ describe('installer state', () => {
     expect(state.result).toBe('Connected.');
   });
 
+  it('keeps the head unit the core read, NBT Evo when it names none', () => {
+    const ready = (event: InstallerEvent) => run(started(initialState()), [{ type: 'connected' }, event]);
+    expect(ready({ type: 'target', ok: true, platform: 'qnx6.5-x86' }).platform).toBe('qnx6.5-x86');
+    expect(ready({ type: 'target', ok: true }).platform).toBeUndefined();
+    expect(ready({ type: 'target', ok: false, platform: 'qnx6.5-x86' }).platform).toBeUndefined();
+    expect(ready({ type: 'target', ok: true, platform: 'QNX x86' }).platform).toBeUndefined();
+    // A new connection forgets it.
+    expect(started(ready({ type: 'target', ok: true, platform: 'qnx6.5-x86' })).platform).toBeUndefined();
+  });
+
   it('shows step and byte progress, and frees the buttons when an install ends', () => {
     let state = working(run(started(initialState()), [{ type: 'connected' }, { type: 'target', ok: true }]));
     expect(state.busy).toBe(true);

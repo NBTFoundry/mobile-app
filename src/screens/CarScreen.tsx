@@ -8,6 +8,7 @@ import { useConnection, useHttpActivity } from '../car/connection';
 import { usbAvailable } from '../car/usbPairing';
 import { refreshApps } from '../car/operations';
 import { appItem } from '../store/appList';
+import { carPlatform } from '../protocol/platform';
 import { listsNewest } from '../store/catalog';
 import { useBetas } from '../store/preferences';
 import { AppIcon } from '../ui/AppIcon';
@@ -110,7 +111,7 @@ export function CarScreen({ state }: { state: AppState }) {
         ? <Body muted>{t(usbAvailable() ? 'cars.wifiUsbHint' : 'cars.wifiHint')}</Body> : null}
       {failed ? <Row title={t('car.readFailed')} detail={t('car.readFailedDetail')} onPress={() => state.go({ page: 'activity' })} /> : null}
       <Row icon={<AppIcon id="manager" />} title={manager.name} detail={manager.installed?.version}
-        tag={manager.step !== 'none' ? t('car.updateAvailable') : listsNewest(state.catalog, 'manager', opened) && manager.installed
+        tag={manager.step !== 'none' ? t('car.updateAvailable') : listsNewest(state.catalog, 'manager', opened, carPlatform(car)) && manager.installed
           ? t('common.upToDate') : undefined}
         tagColor={manager.step !== 'none' ? colors.accent : colors.ok} onPress={() => state.go({ app: 'manager' })} />
       <Section title={t('car.health')}>
