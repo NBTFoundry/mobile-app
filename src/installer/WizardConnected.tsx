@@ -5,20 +5,22 @@
  */
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { t } from '../i18n';
+import { t, type Key } from '../i18n';
 import type { CatalogApp, CatalogRelease } from '../store/catalog';
 import { isDownloading, startDownload, type DownloadState } from '../store/downloads';
 import { Body, Button, Label, Panel, Progress, ProgressButton, Strong, Title, formatSize, useColors, useStyles } from '../ui/kit';
 import { Lottie } from '../ui/Lottie';
 import { LinkDot } from '../ui/motion';
 import { CodingPanel } from './CodingPanel';
+import { ORIGINAL_NEXT_STEPS, OriginalCoding, OriginalNotes } from './OriginalNbt';
+import { ORIGINAL_NBT } from '../protocol/platform';
 import { DisplayPanel } from './DisplayPanel';
 import { codingView } from './coding';
 import { ThirdPartyPanel } from './ThirdPartyPanel';
 import { FetchedLogs } from './LogPanel';
 import type { InstallRelease } from './release';
 import { askRestart, bundled, cleanAndInstall, disconnect, dismissRestart, install, installerTakes, runTool, update } from './session';
-import { cleanupCandidates, overall, type InstallerState } from './state';
+import { cleanupCandidates, overall, updatedKey, type InstallerState } from './state';
 import { ToolsPanel } from './ToolsPanel';
 import { Checklist } from './WizardChrome';
 
@@ -43,6 +45,7 @@ export function InstallStep({
   const candidates = cleanupCandidates(state.thirdParty);
   const unremovable = state.thirdParty?.known ? state.thirdParty.items.filter(i => !i.removable) : [];
   const hasNbtApps = Boolean(state.thirdParty?.known && state.thirdParty.items.some(i => i.stopAgent));
+  const original = state.platform === ORIGINAL_NBT;
 
   if (state.busy) {
     return (
@@ -155,6 +158,8 @@ export function InstallStep({
       ) : null}
 
       <DisplayPanel display={state.display} ready={ready} />
+      {original ? <OriginalNotes /> : null}
+      {original && state.codingHint ? <OriginalCoding /> : null}
       {state.coding?.known ? (
         <Panel>
           <Label>{t('installer.codingEyebrow')}</Label>
@@ -176,6 +181,8 @@ export function InstallStep({
   );
 }
 
+const NEXT_STEPS: Key[] = ['installer.nextStep1', 'installer.nextStep2', 'installer.nextStep3'];
+
 export function FinishStep({
   state, onPairNow, onBackToCar, onBackToInstall, onConnectAgain,
 }: {
@@ -187,6 +194,7 @@ export function FinishStep({
 }) {
   const styles = useStyles(makeStyles);
   const ready = state.connected && state.target && !state.busy;
+  const original = state.platform === ORIGINAL_NBT;
 
   if (state.busy && state.restarting) {
     return (
@@ -194,7 +202,7 @@ export function FinishStep({
         <View style={styles.hero}><Lottie name="restart" size={116} /></View>
         <View style={styles.lead}>
           <Title>{t('installer.restartingTitle')}</Title>
-          <Body muted>{t('installer.restartingBody')}</Body>
+          <Body muted>{t(original ? 'installer.restartingBodyOriginal' : 'installer.restartingBody')}</Body>
         </View>
       </View>
     );
@@ -212,6 +220,7 @@ export function FinishStep({
             <CodingPanel coding={state.coding} ready={ready} />
           </Panel>
         ) : null}
+        {original && state.codingHint ? <OriginalCoding warn /> : null}
         <Panel>
           <Body>{t('installer.restartBody')}</Body>
           <Button label={t('installer.restart')} onPress={() => runTool('restartIdrive')} />
@@ -227,7 +236,8 @@ export function FinishStep({
       <View style={styles.hero}><Lottie name="done" size={108} /></View>
       <View style={styles.lead}>
         <Title>{t(state.restarted ? 'installer.doneRestartedTitle' : 'installer.doneTitle')}</Title>
-        <Body muted>{updateDone ? t('installer.updated') : t(state.restarted ? 'installer.doneRestartedBody' : 'installer.doneBody')}</Body>
+        <Body muted>{updateDone ? t(updatedKey(state.platform))
+          : t(state.restarted ? (original ? 'installer.doneRestartedBodyOriginal' : 'installer.doneRestartedBody') : 'installer.doneBody')}</Body>
       </View>
       {state.connected && state.coding?.known && !state.coding.coded ? (
         <Panel style={styles.warnPanel}>
@@ -235,9 +245,11 @@ export function FinishStep({
           <CodingPanel coding={state.coding} ready={ready} />
         </Panel>
       ) : null}
+      {state.connected && original && state.codingHint ? <OriginalCoding warn /> : null}
       <Panel>
         <Label>{t('installer.nextStepsEyebrow')}</Label>
-        <Checklist items={[t('installer.nextStep1'), t('installer.nextStep2'), t('installer.nextStep3')]} />
+        <Checklist items={(original ? ORIGINAL_NEXT_STEPS : NEXT_STEPS).map(key => t(key))} />
+        {original ? <Body muted>{t('installer.pairOriginal')}</Body> : null}
       </Panel>
       <View style={styles.actions}>
         <Button label={t('installer.pairNow')} onPress={onPairNow} />

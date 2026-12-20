@@ -68,6 +68,8 @@ export function PrepareStep({
               <Icon name="check" size={20} color={colors.ok} />
               <View style={styles.flex}><Strong>{t('installer.releaseReady', { version: release.version })}</Strong></View>
             </View>
+            {/* The unit is known only once connected: an original NBT is offered its own release then. */}
+            <Body muted>{t('installer.releaseEvo')}</Body>
             {online ? (
               <>
                 <Body muted>{t('app.online', { version: `NBT Manager ${online.release.version}` })}</Body>

@@ -86,6 +86,11 @@ export function bundled() {
   return installerAvailable ? CarInstall.bundled() : NOTHING_BUILT_IN;
 }
 
+/** The head unit the installer connected to this session, when the core named it (bug reports). */
+export function installerUnit(): string | undefined {
+  return state?.platform;
+}
+
 /** Whether the loaded installer program installs on a head unit (none named: NBT Evo); programs
  * before the original NBT's name none and take NBT Evo only. */
 export function installerTakes(platform: string | undefined): boolean {

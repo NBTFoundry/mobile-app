@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { subscribeConnection } from '../car/connection';
 import { readDevTestConfig } from '../crash/upload';
 import type { Catalog } from '../store/catalog';
+import { UNIT_HEADER } from './compose';
 import { endReport, loadQueue, markPartSent, partFile, type Part, type Queued } from './queue';
 
 /** `later`: no connection or the intake is busy; `off`: it takes no reports for now; `refused`:
@@ -36,6 +37,24 @@ async function post(url: string, part: Part, id: string): Promise<number | undef
   }
 }
 
+/** The report without its head unit, for an intake whose rules predate that header (it refuses
+ * the report, 422); false when it had none. */
+async function dropUnit(id: string): Promise<boolean> {
+  try {
+    const file = partFile(id, 'report');
+    const text = await file.text();
+    const blank = text.indexOf('\n\n');
+    if (blank < 0) return false;
+    const head = text.slice(0, blank).split('\n');
+    const kept = head.filter(line => !line.startsWith(`${UNIT_HEADER}: `));
+    if (kept.length === head.length) return false;
+    await file.write(kept.join('\n') + text.slice(blank));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function sendOne(report: Queued, intake: string, onProgress?: (done: number, total: number) => void): Promise<SendResult> {
   // A test report from a development build never goes out of a release build.
   if (report.test && !__DEV__) {
@@ -47,7 +66,9 @@ async function sendOne(report: Queued, intake: string, onProgress?: (done: numbe
   onProgress?.(done, total);
   for (const part of report.parts) {
     if (part.sent) continue;
-    const status = await post(`${intake}/v1/bug/${report.id}/${part.path}${report.test ? '?test=1' : ''}`, part, report.id);
+    const url = `${intake}/v1/bug/${report.id}/${part.path}${report.test ? '?test=1' : ''}`;
+    let status = await post(url, part, report.id);
+    if (part.path === 'report' && status === 422 && await dropUnit(report.id)) status = await post(url, part, report.id);
     if (status === undefined || status === 429 || status >= 500) return 'later';
     if (status === 410) return 'off';
     const taken = status === 200 || status === 201;

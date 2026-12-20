@@ -111,6 +111,7 @@ flowchart TD
   application on the car), the description, attachments (the car's logs read with Add and
   readable before sending, this app's activity, up to three pictures), an optional contact,
   Send. Then the report's code; a report without a connection waits in the list below.
+- On the original NBT the installer shows the coding hint for HU_NBT when available. After a restart it points to Multimedia › App Manager and explains pairing over iDrive Wi-Fi or Android USB. The desktop installer can also start pairing.
 - **Install NBT Manager on a car** (`InstallerScreen`, `installer/wizard.ts`): a 5-step guided
   wizard with Lottie animations and discreet header access to debug logs and connection
   settings: Prepare (release status and download), Connection method (Wi-Fi ENET adapter vs

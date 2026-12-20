@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 import {
-  LOG_LINES, addLine, carScreenOf, cleanupCandidates, connectError, initialState, logText, overall, reduce, started, working,
+  LOG_LINES, addLine, carScreenOf, cleanupCandidates, updatedKey, connectError, initialState, logText, overall, reduce, started, working,
   type InstallerState,
 } from '../src/installer/state';
 import type { InstallerEvent, ThirdPartyItem } from '../modules/car-install';
@@ -68,6 +68,25 @@ describe('installer state', () => {
     expect(run(working(retried), [{ type: 'toolFinished', ok: true, text: 'Completed.' }]).carScreen?.state).toBe('trying');
     expect(started(retried).carScreen).toBeUndefined();
     expect(run(retried, [{ type: 'finished', text: 'Disconnected.' }]).carScreen).toBeUndefined();
+  });
+
+  it('keeps the coding hint the core gives instead of reading the coding, until the next connection', () => {
+    const unknown = { type: 'coding', known: false, coded: false, codable: false, restorable: false, changed: false, dismissible: false } as const;
+    const hint = 'On the original NBT, iDrive shows App Manager only when module HU_NBT is coded for apps.';
+    const original = run(started(initialState()), [
+      { type: 'connected' }, unknown, { type: 'message', text: hint }, { type: 'target', ok: true, platform: 'qnx6.5-x86' },
+    ]);
+    expect(original.codingHint).toBe(true);
+    expect(original.log.map(l => l.text)).toContain(hint);
+    // iDrive loaded the plugin: no hint. A coding the core read (NBT Evo) has its own panel.
+    expect(run(started(initialState()), [{ type: 'connected' }, unknown, { type: 'target', ok: true }]).codingHint).toBe(false);
+    const evo = run(started(initialState()), [{ type: 'connected' }, { ...unknown, known: true }, { type: 'message', text: 'Code HU_NBT.' }]);
+    expect(evo.codingHint).toBe(false);
+    expect(started(original).codingHint).toBe(false);
+    expect(run(original, [{ type: 'finished', text: 'Disconnected.' }]).codingHint).toBe(false);
+    expect(updatedKey('qnx6.5-x86')).toBe('installer.updatedOriginal');
+    expect(updatedKey(undefined)).toBe('installer.updated');
+    expect(run(working(original), [{ type: 'updateFinished', ok: true }]).result).toContain('Multimedia');
   });
 
   it('reads only the car screen states it knows, without control characters', () => {

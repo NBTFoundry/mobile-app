@@ -240,6 +240,11 @@
         "maxLen": 48,
         "pattern": "^[A-Za-z0-9._-]{1,48}$"
       },
+      "Head unit": {
+        "required": false,
+        "maxLen": 48,
+        "pattern": "^[a-z0-9._-]{1,48}$"
+      },
       "Link": {
         "required": false,
         "maxLen": 4,

@@ -13,6 +13,8 @@ import { queueReport, type NewPart } from '../bugreport/queue';
 import { CONTACT_MAX, DESCRIPTION_MAX, reportCode } from '../bugreport/rules';
 import { sendReport, type SendResult } from '../bugreport/send';
 import { makerOf } from '../store/appMaker';
+import { installerUnit } from '../installer/session';
+import { carPlatform } from '../protocol/platform';
 import { fetchCatalog } from '../store/catalog';
 import { CommunityNote, MakerLine } from '../ui/AppMaker';
 import { Dialog } from '../ui/Dialog';
@@ -67,12 +69,15 @@ export function ReportScreen({ state }: { state: AppState }) {
       ...logs.map(log => ({ path: `log/${log.name}`, type: TEXT, text: log.text })),
       ...attached.pictures.map((picture, index) => ({ path: `image/${index + 1}`, type: picture.type, uri: picture.uri })),
     ];
-    const manager = car?.manager?.version;
+    // An installer session may be for a different car from the one selected in Apps.
+    const installedOn = about.kind === 'install' ? installerUnit() : undefined;
+    const manager = installedOn ? undefined : car?.manager?.version;
     const text = composeReport({
       id, about, description, contact,
       files: [...logs.map(log => `${log.name}.log`), ...attached.pictures.map((picture, index) => `image-${index + 1}.${picture.ext}`)],
       manager: manager && /^[A-Za-z0-9._-]{1,48}$/.test(manager) ? manager : undefined,
-      link: !car ? 'none' : car.connection === 'usb' ? 'usb' : 'wifi',
+      unit: installedOn ?? (car?.manager ? carPlatform(car) : undefined),
+      link: installedOn || !car ? 'none' : car.connection === 'usb' ? 'usb' : 'wifi',
     }, phoneFacts());
     setOutcome({ phase: 'sending', done: 0, total: parts.length + 1 });
     if (!text || !await queueReport(id, [...parts, { path: 'report', type: TEXT, text }], __DEV__)) {

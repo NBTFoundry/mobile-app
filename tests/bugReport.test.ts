@@ -54,7 +54,7 @@ const catalog = { crashIntake: INTAKE } as Catalog;
 const ID = '0123456789abcdef0123456789abcdef';
 const PHONE: PhoneFacts = { appVersion: '0.11.0', platform: 'android', system: '14', device: 'Google Pixel 6 (oriole)', language: 'fr' };
 const DETAILS: ReportDetails = {
-  id: ID, about: { kind: 'app', app: 'doom' }, manager: '0.40.3', link: 'wifi', contact: '  someone@example.org\n',
+  id: ID, about: { kind: 'app', app: 'doom' }, manager: '0.40.3', unit: 'qnx6.5-x86', link: 'wifi', contact: '  someone@example.org\n',
   files: ['manager.log', 'image-1.png'],
   description: 'Doom freezes when I plug the pad.\nThe car was at 10.0.0.7, VIN WBA3A5C51DF123456.\n',
 };
@@ -121,6 +121,7 @@ describe('the report', () => {
     expect(checkReport(made, ID)).toBe('');
     expect(made).toContain('Contact: someone@example.org\n');
     expect(made).toContain('Device: Google Pixel 6 oriole\n');
+    expect(made).toContain('NBT Manager: 0.40.3\nHead unit: qnx6.5-x86\n');
     expect(made).toContain('at <ip>, VIN <vin>.');
   });
 
@@ -132,6 +133,8 @@ describe('the report', () => {
     expect(composeReport({ ...DETAILS, id: 'short' }, PHONE)).toBeUndefined();
     expect(composeReport({ ...DETAILS, about: { kind: 'app', app: 'Bad App' } }, PHONE)).toBeUndefined();
     expect(composeReport({ ...DETAILS, files: ['../x.log'] }, PHONE)).toBeUndefined();
+    // A head unit the phone cannot name safely is left out.
+    expect(composeReport({ ...DETAILS, unit: 'QNX x86\nContact: x' }, PHONE)).not.toContain('Head unit');
     expect(cleanContact(`a\nb${'c'.repeat(200)}`)).toHaveLength(120);
     expect(reportCode(ID)).toBe('BR-01234567');
   });
@@ -247,8 +250,20 @@ describe('sending', () => {
     await queue();
     const calls = answer(url => (url.endsWith('/image/1') ? 422 : url.endsWith('/report') ? 422 : 201));
     expect(await sendReport(ID, catalog)).toBe('refused');
-    expect(calls).toHaveLength(3);
+    // The report went twice: as made, then without its head unit.
+    expect(calls).toHaveLength(4);
     expect(await loadQueue()).toEqual({ reports: [], history: [] });
+  });
+
+  it('sends the report without its head unit to an intake from before that header', async () => {
+    await queue();
+    const calls = answer(url => (url.endsWith('/report') && calls.filter(call => call.url.endsWith('/report')).length === 1 ? 422 : 201));
+    expect(await sendReport(ID, catalog)).toBe('sent');
+    const reports = calls.filter(call => call.url.endsWith('/report')).map(call => String(call.body));
+    expect(reports).toHaveLength(2);
+    expect(reports[0]).toContain('\nHead unit: qnx6.5-x86\n');
+    expect(reports[1]).toBe(reports[0]!.replace('Head unit: qnx6.5-x86\n', ''));
+    expect(checkReport(reports[1]!, ID)).toBe('');
   });
 
   it('marks a test report, which only a development build sends', async () => {

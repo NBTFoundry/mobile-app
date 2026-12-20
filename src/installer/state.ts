@@ -6,7 +6,7 @@
  */
 import type { Coding, InstallerEvent, LogKind, ThirdPartyItem, ThirdPartyStatus } from '../../modules/car-install';
 import { t, type Key } from '../i18n';
-import { PLATFORM_ID } from '../protocol/platform';
+import { ORIGINAL_NBT, PLATFORM_ID } from '../protocol/platform';
 
 export type LogLine = { at: number; detail: boolean; text: string };
 export type FetchedLog = { kind: LogKind; uri: string; size: number };
@@ -52,6 +52,9 @@ export type InstallerState = {
   progress: { sent: number; total: number };
   log: LogLine[];
   fetched: FetchedLog[];
+  /** The core's coding hint after Connect (coding unread, iDrive has not loaded the plugin): shown
+   * on the original NBT (OriginalNbt.tsx), where the coding is never read. */
+  codingHint?: boolean;
   /** The original NBT's car screen setting, once read; `version` is the manager that tries or failed. */
   carScreen?: CarScreen;
   /** The display test's next question (original NBT): show the test picture, or what was seen. */
@@ -106,7 +109,7 @@ export const started = (state: InstallerState): InstallerState =>
   ({ ...state, running: true, connected: false, target: false, platform: undefined, busy: false, cableNeedsTethering: false,
     carWifi: undefined, sharedInterfaces: undefined, ask: undefined, phase: undefined, result: undefined, restart: false,
     coding: undefined, thirdParty: undefined, lastOutcome: undefined, restarting: false, restarted: false, installedOk: false,
-    display: undefined, carScreen: undefined });
+    display: undefined, carScreen: undefined, codingHint: false });
 
 /** An install, update or tool was sent. */
 export const working = (state: InstallerState, restarting = false): InstallerState =>
@@ -127,12 +130,19 @@ export function carScreenOf(event: { state: unknown; version?: unknown }): CarSc
   return version ? { state, version } : { state };
 }
 
+/** What an update that went through says: the original NBT's App Manager is under Multimedia. */
+export const updatedKey = (platform: string | undefined): Key =>
+  platform === ORIGINAL_NBT ? 'installer.updatedOriginal' : 'installer.updated';
+
 export function reduce(state: InstallerState, event: InstallerEvent, at: number, ios = false): InstallerState {
   const line = (text: string, detail = false) => addLine(state, text, at, detail);
   const said = (text: string) => outcome(state, text, at);
   switch (event.type) {
-    case 'message':
-      return line(event.text);
+    case 'message': {
+      // The core's hint follows its unread coding (`coding`, known false); it names module HU_NBT.
+      const hint = state.coding?.known === false && /\bHU_NBT\b/.test(event.text);
+      return hint ? { ...line(event.text), codingHint: true } : line(event.text);
+    }
     case 'detail': {
       const next = line(event.text, true);
       const reported = REPORTED_SHARED_RE.exec(event.text);
@@ -167,12 +177,12 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
     case 'restartNeeded':
       return { ...state, restart: true };
     case 'coding':
-      return { ...state, coding: { known: event.known, coded: event.coded, codable: event.codable,
+      return { ...state, codingHint: false, coding: { known: event.known, coded: event.coded, codable: event.codable,
         restorable: event.restorable, changed: event.changed === true, dismissible: event.dismissible === true } };
     case 'thirdParty':
       return { ...state, thirdParty: { known: event.known, items: event.items } };
     case 'updateFinished':
-      return { ...said(t(event.ok ? 'installer.updated' : 'installer.updateFailed')), busy: false, phase: undefined,
+      return { ...said(t(event.ok ? updatedKey(state.platform) : 'installer.updateFailed')), busy: false, phase: undefined,
         lastOutcome: { kind: 'update', ok: event.ok }, installedOk: event.ok ? true : state.installedOk };
     case 'toolFinished':
       return { ...outcome(line(event.text), t(event.ok ? 'installer.done' : 'installer.failed'), at),
@@ -195,7 +205,7 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
             : t(ios ? 'installer.couldNotConnectIos' : 'installer.couldNotConnect');
       return { ...outcome(line(event.text), message, at),
         running: false, connected: false, target: false, busy: false, ask: undefined, phase: undefined,
-        restart: false, coding: undefined, thirdParty: undefined, carScreen: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };
+        restart: false, coding: undefined, codingHint: false, thirdParty: undefined, carScreen: undefined, restarting: false, restarted: state.restarting ? true : state.restarted };
     }
   }
 }

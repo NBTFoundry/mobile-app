@@ -6,6 +6,7 @@ Device: Google Pixel 6 oriole
 Language: fr
 About: app doom
 NBT Manager: 0.40.3
+Head unit: qnx6.5-x86
 Link: wifi
 Contact: someone@example.org
 Files: manager.log image-1.png

@@ -43,7 +43,7 @@ Tracking: no. Data collected, none linked to the user's identity:
 - **Bug reports** (More › Report a problem), only when the user sends one, purpose App
   functionality: Contact Info › Email Address (the contact, if given), User Content › Photos or
   Videos (pictures the user picks), User Content › Customer Support (the description),
-  Diagnostics › Other Diagnostic Data (masked logs).
+  Diagnostics › Other Diagnostic Data (masked logs and head unit type when known).
 
 Privacy policy: https://nbtfoundry.github.io/privacy.html
 

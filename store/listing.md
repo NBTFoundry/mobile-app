@@ -54,7 +54,7 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
   - Bug reports (More › Report a problem), only when the user sends one, all optional, collected, not
     shared, purpose App functionality: Personal info → Email address (the contact, if given);
     Photos and videos → Photos (pictures the user picks); App activity → Other user-generated
-    content (the description); App info and performance → Diagnostics (masked logs) and Other app
+    content (the description); App info and performance → Diagnostics (masked logs and head unit type when known) and Other app
     performance data; Device or other IDs: none.
   - Location → Precise location (Home Assistant, added after 0.11.0): the car's GPS position, with
     its other values (fuel, ranges, mileage, battery, temperatures, speed, open doors), sent over
