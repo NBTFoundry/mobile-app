@@ -248,6 +248,7 @@ export const ja: Messages = {
   'installer.sends': 'NBT Manager {version} をインストールします。',
   'installer.getFirst': 'アダプターの Wi-Fi に接続する前に、まず NBT Manager をダウンロードしてください。',
   'installer.noRelease': 'このスマートフォンにはまだ NBT Manager がありません。インターネットに接続してこのページを開き、ダウンロードしてください。',
+  'installer.unitUnsupported': "このヘッドユニットは初代 NBT です。このスマートフォンのインストーラーはまだインストールできません。インストーラーの更新後にもう一度お試しください。",
   'installer.connect': '接続',
   'installer.disconnect': '切断',
   'installer.sshQuestion': 'SSH をオンにしますか？',
@@ -418,6 +419,9 @@ export const ja: Messages = {
   'tools.removeQuestion': 'NBT Manager とそのすべてのアプリを削除しますか？',
   'tools.remove': '削除',
   'tools.removeManager': 'NBT Manager を削除',
+  'tools.displayTest': "表示テスト",
+  'tools.displayTestRun': "表示テストを実行",
+  'tools.displayTestBody': "初代 NBT の画面に NBT Manager が描画できるか確認します。結果はデバッグログにあります。",
   'tools.hide': 'ツールを隠す',
 
   'log.title': '{name} のログ',

@@ -248,6 +248,7 @@ export const de: Messages = {
   'installer.sends': 'Installiert NBT Manager {version}.',
   'installer.getFirst': 'Laden Sie zuerst NBT Manager herunter, bevor Sie dem WLAN des Adapters beitreten.',
   'installer.noRelease': 'NBT Manager ist noch nicht auf diesem Telefon. Öffnen Sie diese Seite mit Internetverbindung, um es herunterzuladen.',
+  'installer.unitUnsupported': "Diese Headunit ist ein ursprüngliches NBT: Der Installer auf diesem Telefon kann dort noch nicht installieren. Versuchen Sie es nach seinem Update erneut.",
   'installer.connect': 'Verbinden',
   'installer.disconnect': 'Trennen',
   'installer.sshQuestion': 'SSH einschalten?',
@@ -418,6 +419,9 @@ export const de: Messages = {
   'tools.removeQuestion': 'NBT Manager und alle Apps entfernen?',
   'tools.remove': 'Entfernen',
   'tools.removeManager': 'NBT Manager entfernen',
+  'tools.displayTest': "Anzeigetest",
+  'tools.displayTestRun': "Anzeigetest starten",
+  'tools.displayTestBody': "Prüft, ob NBT Manager auf dem Bildschirm dieses ursprünglichen NBT zeichnen kann. Das Ergebnis steht im Debug-Protokoll.",
   'tools.hide': 'Werkzeuge ausblenden',
 
   'log.title': 'Protokoll: {name}',

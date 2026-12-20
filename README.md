@@ -152,7 +152,9 @@ release therefore needs no build or update of the app, and the phone keeps one
 copy for the installer and for a paired car (one per head unit). A kit build has its
 release built in (NBT Evo's). Once connected, a core that reads the head unit names it
 on its `target` event; an original NBT is then sent its own release, downloaded on the
-install step when the phone holds none.
+install step when the phone holds none, and only by an installer program that lists it
+(`platforms`; older ones take NBT Evo only). There the tools leave out the shim, the test
+app and third-party cleanup, and add the display test.
 
 ### Pairing from another app
 

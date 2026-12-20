@@ -16,7 +16,7 @@ import { codingView } from './coding';
 import { ThirdPartyPanel } from './ThirdPartyPanel';
 import { FetchedLogs } from './LogPanel';
 import type { InstallRelease } from './release';
-import { askRestart, bundled, cleanAndInstall, disconnect, dismissRestart, install, runTool, update } from './session';
+import { askRestart, bundled, cleanAndInstall, disconnect, dismissRestart, install, installerTakes, runTool, update } from './session';
 import { cleanupCandidates, overall, type InstallerState } from './state';
 import { ToolsPanel } from './ToolsPanel';
 import { Checklist } from './WizardChrome';
@@ -35,7 +35,9 @@ export function InstallStep({
   const styles = useStyles(makeStyles);
   const [confirmCleanup, setConfirmCleanup] = useState(false);
   const bar = overall(state);
-  const ready = state.connected && state.target && !state.busy;
+  // A head unit the loaded installer does not install on (an original NBT, before its update): nothing.
+  const unitTaken = installerTakes(state.platform);
+  const ready = state.connected && state.target && !state.busy && unitTaken;
   const usable = ready && release.available;
   const candidates = cleanupCandidates(state.thirdParty);
   const unremovable = state.thirdParty?.known ? state.thirdParty.items.filter(i => !i.removable) : [];
@@ -93,6 +95,9 @@ export function InstallStep({
         </Panel>
       ) : null}
 
+      {state.connected && state.target && !unitTaken ? (
+        <Panel style={styles.warnPanel}><Body>{t('installer.unitUnsupported')}</Body></Panel>
+      ) : null}
       <Panel>
         <Label>{t('installer.actionEyebrow')}</Label>
         <Strong>{release.available ? t('installer.sends', { version: release.version }) : t('installer.noRelease')}</Strong>
@@ -163,7 +168,7 @@ export function InstallStep({
 
       <View style={styles.actions}>
         {!state.restart ? <Button label={t('installer.restartAsk')} kind="plain" disabled={!ready} onPress={askRestart} /> : null}
-        <ToolsPanel ready={ready} testApp={built.testApp} example={built.controllerExample} />
+        <ToolsPanel ready={ready} testApp={built.testApp} example={built.controllerExample} platform={state.platform} />
       </View>
     </View>
   );

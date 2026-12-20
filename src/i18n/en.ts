@@ -251,6 +251,7 @@ export const en = {
   'installer.sends': 'Installs NBT Manager {version}.',
   'installer.getFirst': 'Download NBT Manager first. Do it before you join the adapter’s Wi-Fi.',
   'installer.noRelease': 'NBT Manager isn’t on this phone yet. Open this page with an internet connection to download it.',
+  'installer.unitUnsupported': "This head unit is an original NBT: the installer on this phone cannot install on it yet. Try again once it has updated.",
   'installer.connect': 'Connect',
   'installer.disconnect': 'Disconnect',
   'installer.sshQuestion': 'Turn on SSH?',
@@ -421,6 +422,9 @@ export const en = {
   'tools.removeQuestion': 'Remove NBT Manager and all its apps?',
   'tools.remove': 'Remove',
   'tools.removeManager': 'Remove NBT Manager',
+  'tools.displayTest': "Display test",
+  'tools.displayTestRun': "Run the display test",
+  'tools.displayTestBody': "Checks that NBT Manager can draw on this original NBT's screen. The result is in the debug log.",
   'tools.hide': 'Hide tools',
 
   'log.title': '{name} log',

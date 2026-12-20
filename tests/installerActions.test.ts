@@ -83,3 +83,27 @@ test('actionsFacade exposes thirdPartyEvents and allows deferred install after c
   expect(installCalls).toEqual(['file://release.nbtr']);
   expect(typeof emitFromProgram).toBe('function');
 });
+
+test('the target event\'s head unit goes to connected(), and the program says which units it takes', async () => {
+  let listener: (event: InstallerEvent) => void = () => {};
+  const native = { addListener: (_: string, callback: typeof listener) => { listener = callback; return { remove() {} }; },
+    connect: jest.fn().mockResolvedValue({ addresses: [], mobileData: false, cable: false }) } as unknown as ActionHost;
+  const facade = actionsFacade(native);
+  const seen: (string | undefined)[] = [];
+  const create = () => ({ connected: async (platform?: string) => { seen.push(platform); },
+    install: async () => {}, update: async () => {}, tool: async () => {} });
+  activateActions({ host: 1, create });
+  expect(facade.platforms?.()).toBeUndefined();
+  const settings = { host: '192.168.1.119', port: 22, user: 'root', password: 'fixture', gateway: null };
+  await facade.connect(settings);
+  listener({ type: 'target', ok: true, platform: 'qnx6.5-x86' });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  listener({ type: 'finished', text: 'Disconnected.' });
+  activateActions({ host: 1, platforms: ['qnx6.5-armv7le', 'qnx6.5-x86', 7 as unknown as string], create });
+  expect(facade.platforms?.()).toEqual(['qnx6.5-armv7le', 'qnx6.5-x86']);
+  await facade.connect(settings);
+  // The native module sends null when the core did not read the unit: NBT Evo, as before.
+  listener({ type: 'target', ok: true, platform: null as unknown as string });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(seen).toEqual(['qnx6.5-x86', undefined]);
+});

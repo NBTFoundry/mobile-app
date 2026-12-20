@@ -27,7 +27,7 @@ export function actionsFacade(native: ActionHost): CarInstallNative {
     if (event.type === 'target' && event.ok && actions) {
       const token = generation;
       busy = true;
-      void actions.connected().finally(() => {
+      void actions.connected(event.platform ?? undefined).finally(() => {
         if (token === generation) { busy = false; emit(event); }
       });
     } else emit(event);
@@ -42,6 +42,7 @@ export function actionsFacade(native: ActionHost): CarInstallNative {
   };
   return {
     bundled: () => { const built = native.bundled(); return { ...built, installerVersion: version ?? built.installerVersion }; }, release: uri => native.release(uri), defaults: () => native.defaults(),
+    platforms: () => (Array.isArray(program?.platforms) ? program.platforms.filter(p => typeof p === 'string') : undefined),
     async connect(settings) {
       if (preparing) throw new Error('busy');
       if (!program || active) throw new Error('core');

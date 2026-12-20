@@ -10,6 +10,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { CarInstall, installerAvailable, type ConnectSettings, type InstallTool } from '../../modules/car-install';
 import { releaseCarNetwork } from '../car/operations';
 import { t } from '../i18n';
+import { EVO } from '../protocol/platform';
 import { installNetworkPolicy } from './networkPolicy';
 import { packageFile, type LibraryEntry } from '../store/library';
 import { installRelease, type InstallRelease } from './release';
@@ -83,6 +84,13 @@ const NOTHING_BUILT_IN = { available: false, version: '', sequence: 0, message: 
 /** The release built into this app; none where the installer is missing (iOS for now). */
 export function bundled() {
   return installerAvailable ? CarInstall.bundled() : NOTHING_BUILT_IN;
+}
+
+/** Whether the loaded installer program installs on a head unit (none named: NBT Evo); programs
+ * before the original NBT's name none and take NBT Evo only. */
+export function installerTakes(platform: string | undefined): boolean {
+  if (!platform || platform === EVO) return true;
+  return installerAvailable && (CarInstall.platforms?.() ?? []).includes(platform);
 }
 
 /** The release Install and Update send to a head unit: the library's, or a kit build's built-in one. */

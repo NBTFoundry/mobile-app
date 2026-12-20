@@ -20,7 +20,8 @@ export type ActionHost = Omit<CarInstallNative, 'install' | 'update' | 'tool'> &
   acceptCore(uri: string, expected: string): Promise<void>;
 };
 export type Actions = {
-  connected(): Promise<void>;
+  /** `platform`: the target event's (programs before the original NBT's ignore it; none: NBT Evo). */
+  connected(platform?: string): Promise<void>;
   install(uri: string | null): Promise<void>;
   update(uri: string | null): Promise<void>;
   tool(name: string, text: string | null): Promise<void>;
@@ -29,4 +30,7 @@ export type ProgramHost = Pick<ActionHost, 'execute' | 'prepareRelease' | 'relea
   /** Advertises support for `thirdParty` events in connected(); absent in older 0.7.0 builds. */
   thirdPartyEvents?: boolean;
 };
-export type Program = { host: number; create(host: ProgramHost, emit: (event: InstallerEvent) => void): Actions };
+/** `platforms`: the head units it installs on; absent from programs before the original NBT's
+ * (NBT Evo only). */
+export type Program = { host: number; platforms?: string[];
+  create(host: ProgramHost, emit: (event: InstallerEvent) => void): Actions };

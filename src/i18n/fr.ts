@@ -248,6 +248,7 @@ export const fr: Messages = {
   'installer.sends': 'Installe NBT Manager {version}.',
   'installer.getFirst': 'Téléchargez d’abord NBT Manager, avant de rejoindre le Wi-Fi de l’adaptateur.',
   'installer.noRelease': 'NBT Manager n’est pas encore sur ce téléphone. Ouvrez cette page avec une connexion internet pour le télécharger.',
+  'installer.unitUnsupported': "Cette unité principale est un NBT d’origine : l’installateur de ce téléphone ne peut pas encore y installer. Réessayez après sa mise à jour.",
   'installer.connect': 'Se connecter',
   'installer.disconnect': 'Se déconnecter',
   'installer.sshQuestion': 'Activer SSH ?',
@@ -418,6 +419,9 @@ export const fr: Messages = {
   'tools.removeQuestion': 'Supprimer NBT Manager et toutes ses applications ?',
   'tools.remove': 'Supprimer',
   'tools.removeManager': 'Supprimer NBT Manager',
+  'tools.displayTest': "Test d’affichage",
+  'tools.displayTestRun': "Lancer le test d’affichage",
+  'tools.displayTestBody': "Vérifie que NBT Manager peut afficher sur l’écran de ce NBT d’origine. Le résultat est dans le journal de débogage.",
   'tools.hide': 'Masquer les outils',
 
   'log.title': 'Journal : {name}',

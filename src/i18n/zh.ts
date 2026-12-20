@@ -248,6 +248,7 @@ export const zh: Messages = {
   'installer.sends': '将安装 NBT Manager {version}。',
   'installer.getFirst': '请先下载 NBT Manager，再连接适配器的 Wi-Fi。',
   'installer.noRelease': '此手机上还没有 NBT Manager。请在联网时打开此页面进行下载。',
+  'installer.unitUnsupported': "此主机为原版 NBT：此手机上的安装程序暂时无法在其上安装。请在安装程序更新后重试。",
   'installer.connect': '连接',
   'installer.disconnect': '断开连接',
   'installer.sshQuestion': '开启 SSH？',
@@ -418,6 +419,9 @@ export const zh: Messages = {
   'tools.removeQuestion': '移除 NBT Manager 及其所有应用？',
   'tools.remove': '移除',
   'tools.removeManager': '移除 NBT Manager',
+  'tools.displayTest': "显示测试",
+  'tools.displayTestRun': "运行显示测试",
+  'tools.displayTestBody': "检查 NBT Manager 能否在此原版 NBT 的屏幕上绘制。结果见调试日志。",
   'tools.hide': '隐藏工具',
 
   'log.title': '{name} 日志',

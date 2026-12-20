@@ -131,3 +131,19 @@ describe('installer session when the native module is absent', () => {
     jest.dontMock('../modules/car-install');
   });
 });
+
+describe('which head units the loaded installer program installs on', () => {
+  const load = (platforms?: () => string[] | undefined) => {
+    jest.resetModules();
+    jest.doMock('../modules/car-install', () => ({ installerAvailable: true, CarInstall: { ...(platforms ? { platforms } : {}) } }));
+    return (jest.requireActual('../src/installer/session') as typeof import('../src/installer/session')).installerTakes;
+  };
+  it('takes NBT Evo always, the original NBT only from a program that names it', () => {
+    const named = load(() => ['qnx6.5-armv7le', 'qnx6.5-x86']);
+    expect([undefined, 'qnx6.5-armv7le', 'qnx6.5-x86', 'qnx8-aarch64le'].map(named)).toEqual([true, true, true, false]);
+    // A program before the original NBT's, and a build without downloaded programs: NBT Evo only.
+    for (const older of [load(() => undefined), load()]) {
+      expect([undefined, 'qnx6.5-armv7le', 'qnx6.5-x86'].map(older)).toEqual([true, true, false]);
+    }
+  });
+});

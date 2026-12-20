@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
-/** Maintenance tools for a connected head unit, folded away by default. */
+/** Maintenance tools for a connected head unit, folded away by default. An original NBT has no
+ * shim, test app or third-party cleanup, and has its display test. */
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { runTool } from './session';
 import { CONFIG_MAX } from './state';
 import { Body, Button, Label, Panel, useColors, useStyles } from '../ui/kit';
 import { t } from '../i18n';
+import { ORIGINAL_NBT } from '../protocol/platform';
 
-export function ToolsPanel({ ready, testApp, example }: { ready: boolean; testApp: boolean; example: string }) {
+export function ToolsPanel({ ready, testApp, example, platform }: { ready: boolean; testApp: boolean; example: string;
+  platform?: string }) {
   const styles = useStyles(makeStyles);
+  const original = platform === ORIGINAL_NBT;
   const [open, setOpen] = useState(false);
   const [config, setConfig] = useState(example);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
@@ -25,16 +29,22 @@ export function ToolsPanel({ ready, testApp, example }: { ready: boolean; testAp
         <Button label={t('tools.getIdriveLog')} kind="plain" disabled={!ready} onPress={() => runTool('fetchSystemLog')} />
       </View>
 
-      {testApp ? (
+      {testApp && !original ? (
         <Button label={t('tools.testApp')} kind="plain" disabled={!ready} onPress={() => runTool('provisionTestApp')} />
       ) : null}
 
-      <Label>{t('tools.shim')}</Label>
-      <View style={styles.buttons}>
-        <Button label={t('tools.shimOn')} kind="plain" disabled={!ready} onPress={() => runTool('shimOn')} />
-        <Button label={t('tools.shimOff')} kind="plain" disabled={!ready} onPress={() => runTool('shimOff')} />
-      </View>
-      <Body>{t('tools.shimBody')}</Body>
+      {original ? <>
+        <Label>{t('tools.displayTest')}</Label>
+        <Button label={t('tools.displayTestRun')} kind="plain" disabled={!ready} onPress={() => runTool('displayTest')} />
+        <Body>{t('tools.displayTestBody')}</Body>
+      </> : <>
+        <Label>{t('tools.shim')}</Label>
+        <View style={styles.buttons}>
+          <Button label={t('tools.shimOn')} kind="plain" disabled={!ready} onPress={() => runTool('shimOn')} />
+          <Button label={t('tools.shimOff')} kind="plain" disabled={!ready} onPress={() => runTool('shimOff')} />
+        </View>
+        <Body>{t('tools.shimBody')}</Body>
+      </>}
 
       <Label>{t('tools.controller')}</Label>
       <TextInput value={config} onChangeText={setConfig} multiline maxLength={CONFIG_MAX} style={styles.config}

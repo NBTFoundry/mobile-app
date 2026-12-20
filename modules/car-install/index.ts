@@ -55,7 +55,9 @@ export type LogKind = 'debug' | 'system' | 'collection';
 export type InstallTool =
   | 'logOn' | 'logOff' | 'fetchLog' | 'fetchSystemLog' | 'collectAll' | 'provisionTestApp'
   | 'writeConfig' | 'removeConfig' | 'removeAll' | 'restartIdrive' | 'shimOn' | 'shimOff'
-  | 'codeForApps' | 'restoreCoding' | 'codingChecked' | 'removeThirdParty' | 'cleanThirdParty';
+  | 'codeForApps' | 'restoreCoding' | 'codingChecked' | 'removeThirdParty' | 'cleanThirdParty'
+  /** The original NBT only: whether NBT Manager can draw on its screen (lines in the log). */
+  | 'displayTest';
 
 export type ConnectSettings = { host: string; port: number; user: string; password: string; gateway: string | null };
 
@@ -87,6 +89,9 @@ export type CarInstallNative = {
   tool(name: InstallTool, text: string | null): boolean;
   disconnect(): void;
   addListener(event: 'onEvent', listener: (event: InstallerEvent) => void): EventSubscription;
+  /** The head units the loaded installer program installs on; undefined: NBT Evo only (programs
+   * before the original NBT's, and the native core of builds without downloaded programs). */
+  platforms?(): string[] | undefined;
 };
 
 /** Installs NBT Manager on a car via the Rust installer core (Android and iOS). Errors carry a fixed code in `message`. */
