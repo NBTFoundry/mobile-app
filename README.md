@@ -50,7 +50,7 @@ sends the car's values to your own Home Assistant while the app is open and link
 ([docs/home-assistant.md](docs/home-assistant.md)).
 
 **Supported head units:** BMW NBT Evo (iDrive 6). The original NBT (x86) is in
-beta: NBT Manager itself, no applications for it yet. The phone offers each car only
+beta testing. The phone offers each car only
 its own unit's files ([docs/ui.md](docs/ui.md)).
 
 Part of [NBTFoundry](https://github.com/NBTFoundry):
