@@ -82,7 +82,8 @@ flowchart TD
   +, up to four short values side by side, the others a list in a dialog.
 - **Versions** (`VersionsPanel`, `versionsOf`): the catalog's releases (the newest six, betas
   when chosen, and the one the car runs), the package on the phone and the car's version,
-  newest first. A version is downloaded (it replaces the application's package on the phone:
+  newest first. Tap the installed version to read its available release notes and package
+  details. For another version, download it first (it replaces the application's package on the phone:
   Downloads keeps one, the last added), then installed. An older one is approved on the car
   with "Install, even if older", then "Yes, install"; the application's data and files stay.
   NBT Manager only goes forward: its older releases are listed, not offered.

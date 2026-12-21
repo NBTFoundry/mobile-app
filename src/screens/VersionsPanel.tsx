@@ -38,15 +38,22 @@ function VersionDialog({ state, car, item, v, onInstall, onClose }: {
   onInstall: (held: NonNullable<VersionItem['held']>) => void; onClose: () => void;
 }) {
   const download = useDownloads()[item.id];
+  const info = v.held?.info ?? v.release;
+  const title = `${item.name} ${v.version}`;
+  if (v.installed) {
+    return <Dialog title={title} onClose={onClose}>
+      {info ? <PackageAbout info={info} summary={item.entry?.summary} notes={v.release?.notes} expanded /> : null}
+    </Dialog>;
+  }
+
   const manager = item.id === 'manager';
   // A download waits for a paired car and its NBT Manager version; a newer package format than it
   // reads, for its update.
   const format = v.held ? fileFormat(v.held.info) : v.release?.files[0]?.format;
   const wait = waitFor(item.id, car, format, !v.held);
   const older = !!item.installed && compareU64(v.sequence, item.installed.sequence) < 0;
-  const info = v.held?.info ?? v.release;
   const replaced = item.held && item.held !== v.held ? item.held.info.version : undefined;
-  return <Dialog title={`${item.name} ${v.version}`} onClose={onClose}>
+  return <Dialog title={title} onClose={onClose}>
     {info ? <PackageAbout info={info} summary={item.entry?.summary} notes={v.release?.notes} /> : null}
     {older ? <Body>{manager ? t('versions.managerOlder')
       : t(plainInstall(car) ? 'versions.olderInstall' : 'versions.older', { version: item.installed!.version })}</Body> : null}
@@ -85,7 +92,7 @@ export function VersionsPanel({ state, car, item }: { state: AppState; car?: Car
     <Body muted>{t(manager ? 'versions.introManager' : 'versions.intro')}</Body>
     {versions.length ? <View>{versions.map(v => <Row key={v.sequence} title={v.version} detail={detailOf(v) || undefined}
       tag={v.installed ? t('app.tagInstalled') : v.held ? t('apps.onPhone') : undefined}
-      onPress={v.installed ? undefined : () => setChosen(v.sequence)} />)}</View>
+      onPress={!v.installed || v.release || v.held ? () => setChosen(v.sequence) : undefined} />)}</View>
       : <Body muted>{t('versions.none')}</Body>}
     {picked ? <VersionDialog state={state} car={car} item={item} v={picked} onInstall={send}
       onClose={() => setChosen(undefined)} /> : null}
