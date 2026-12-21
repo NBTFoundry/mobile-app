@@ -16,7 +16,7 @@ the catalog application's secrets in the repository's `catalog` environment,
 including `NBTFoundry/mobile-app` `v*` releases when configured), every 30
 minutes when GitHub's schedule allows, and by hand. It lists, per app, the
 newest six releases: stable ones and the pre-releases newer than the newest
-stable one (a `0.x` tag is one), the older ones for the phone's Versions page,
+stable one (every new app release is one until marked stable by hand), the older ones for the phone's Versions page,
 each with its capabilities (`uses`), verifying every file against the
 manager's `release/*.pem` on its `main`.
 The phone downloads only `https://github.com/<repo>/releases/download/…`,
