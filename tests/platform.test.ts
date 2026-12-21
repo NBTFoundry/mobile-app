@@ -40,5 +40,5 @@ it('says why in each language', () => {
     expect(new Set([...texts, describeError(new ProtocolError('bad-reply'))]).size).toBe(3);
   }
   setChoice('en');
-  expect(describeError(new ProtocolError('for-evo'))).toBe("This file is for NBT Evo head units, not this car's.");
+  expect(describeError(new ProtocolError('for-evo'))).toBe("This file is for NBT EVO head units, not this car's.");
 });

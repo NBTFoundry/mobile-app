@@ -49,7 +49,7 @@ it downloads them by itself and starts them the next time it opens; analytics (s
 sends the car's values to your own Home Assistant while the app is open and linked to the car, off until set up
 ([docs/home-assistant.md](docs/home-assistant.md)).
 
-**Supported head units:** BMW NBT Evo (iDrive 6). The original NBT (x86) is in
+**Supported head units:** BMW NBT EVO (iDrive 6). The NBT (x86) is in
 beta testing. The phone offers each car only
 its own unit's files ([docs/ui.md](docs/ui.md)).
 
@@ -150,10 +150,10 @@ the catalog's when the phone holds none or an older one, and the core checks
 the file against its built-in key and reads it where it lies. A new manager
 release therefore needs no build or update of the app, and the phone keeps one
 copy for the installer and for a paired car (one per head unit). A kit build has its
-release built in (NBT Evo's). Once connected, a core that reads the head unit names it
-on its `target` event; an original NBT is then sent its own release, downloaded on the
+release built in (NBT EVO's). Once connected, a core that reads the head unit names it
+on its `target` event; an NBT is then sent its own release, downloaded on the
 install step when the phone holds none, and only by an installer program that lists it
-(`platforms`; older ones take NBT Evo only). There the tools leave out the shim, the test
+(`platforms`; older ones take NBT EVO only). There the tools leave out the shim, the test
 app and third-party cleanup, and add the display test: when it finds a usable window, the
 program offers a test picture on the car screen (`display` event), asked first, then asks
 what was seen (`displayPicture`, `displaySeen`; `src/installer/DisplayPanel.tsx`). The tools

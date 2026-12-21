@@ -72,7 +72,7 @@ describe('installer state', () => {
 
   it('keeps the coding hint the core gives instead of reading the coding, until the next connection', () => {
     const unknown = { type: 'coding', known: false, coded: false, codable: false, restorable: false, changed: false, dismissible: false } as const;
-    const hint = 'On the original NBT, iDrive shows App Manager only when module HU_NBT is coded for apps.';
+    const hint = 'On the NBT, iDrive shows App Manager only when module HU_NBT is coded for apps.';
     const original = run(started(initialState()), [
       { type: 'connected' }, unknown, { type: 'message', text: hint }, { type: 'target', ok: true, platform: 'qnx6.5-x86' },
     ]);

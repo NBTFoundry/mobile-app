@@ -9,7 +9,7 @@ Do everything parked, ignition on, with a battery charger connected when running
 
 - An Android 10+ phone with the release / closed-testing build of **NBT Manager** installed.
 - Internet access on the phone (Wi-Fi or mobile data) before heading out to the car, and mobile data kept on in the car if SSH needs to be enabled.
-- A car with a BMW NBT Evo (iDrive 6) head unit.
+- A car with a BMW NBT EVO (iDrive 6) head unit.
 - For Part D (first install from the phone): a **Wi-Fi ENET adapter** and/or an **ENET cable with a USB-C Ethernet adapter**, plus a laptop with the desktop installer as a fallback.
 
 ## A. App update bar (before or between car checks)

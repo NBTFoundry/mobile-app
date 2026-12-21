@@ -26,7 +26,7 @@ NBT Manager puts new apps on the iDrive 6 screen of a BMW, a MINI or a Toyota GR
 • With the HA Bridge app on the car: your car's values in your own Home Assistant, sent from the phone while this app is open and linked to the car.
 • English, French, German, Italian, Spanish, Chinese and Japanese.
 
-Requires a car with a BMW NBT Evo head unit (iDrive 6, the home screen of large tiles). Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Start-up times, crashes and scrubbed car crash reports are shared to fix problems; switches in More › Settings turn them off. Home Assistant is off until you enter your own server: the car's values, its position included, then go only there.
+Requires a car with a BMW NBT EVO head unit (iDrive 6, the home screen of large tiles). Some cars, the Toyota GR Supra among them, must be coded for apps first. No account, no ads. Start-up times, crashes and scrubbed car crash reports are shared to fix problems; switches in More › Settings turn them off. Home Assistant is off until you enter your own server: the car's values, its position included, then go only there.
 
 Warning: installing or modifying head-unit software can brick your head unit. Recovery may require professional service or replacement, at your expense. Provided as is; use at your own risk. Use applications only while parked.
 
@@ -43,7 +43,7 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
 ## App content
 
 - **Ads:** no.
-- **App access:** "All functionality requires a car with a BMW NBT Evo head unit running NBT Manager; pairing needs the code shown on the car's screen. Without a car, Apps, More › Downloads and the settings can be opened: Apps downloads signed packages into Downloads. The packages are programs for the car's head unit (QNX); the phone stores and forwards them and never executes them."
+- **App access:** "All functionality requires a car with a BMW NBT EVO head unit running NBT Manager; pairing needs the code shown on the car's screen. Without a car, Apps, More › Downloads and the settings can be opened: Apps downloads signed packages into Downloads. The packages are programs for the car's head unit (QNX); the phone stores and forwards them and never executes them."
 - **Data safety** (changed with 0.2.0, car crash report upload and bug reports):
   collects data: yes. Encrypted in transit: yes. Deletion request: no.
   - App info and performance → Crash logs: collected, not shared, optional (Analytics and
