@@ -11,6 +11,10 @@ describe('reply parsers', () => {
       { id: 'clock', version: '1.0', sequence: '3', running: false },
     ]);
     expect(parseApps('APPS\t0\n')).toEqual([]);
+    // As many as NBT Manager lists (16 up to 0.51).
+    const many = Array.from({ length: 64 }, (_, i) => `app-${i}\t1.0\t1\t0\n`).join('');
+    expect(parseApps(`APPS\t64\n${many}`)).toHaveLength(64);
+    expect(() => parseApps(`APPS\t65\n${many}one-more\t1.0\t1\t0\n`)).toThrow();
   });
   it.each([
     'APPS\t1\n', 'APPS\t1\ntest\tv\t1\t2\n', 'APPS\t2\nt\tv\t1\t0\nt\tv\t1\t0\n', 'APPS\t17\n',

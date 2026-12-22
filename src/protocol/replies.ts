@@ -48,7 +48,7 @@ function counted(text: string, tag: string, max: number): string[] {
 
 export function parseApps(text: string): CarApp[] {
   const ids = new Set<string>();
-  return counted(text, 'APPS', 16).map(line => {
+  return counted(text, 'APPS', 64).map(line => {
     const [id, version, sequence, running, ...rest] = line.split('\t');
     if (rest.length || !id || !ID.test(id) || ids.has(id) || !version || !VERSION.test(version)
       || !sequence || !isU64(sequence, true) || (running !== '0' && running !== '1')) bad();

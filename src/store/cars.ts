@@ -90,7 +90,7 @@ export function checkRecord(raw: unknown): CarRecord | undefined {
       record.alternate = connectionOf(parsed);
     }
   }
-  if (Array.isArray(r.apps) && r.apps.length <= 16 && typeof r.appsSeenAt === 'number') {
+  if (Array.isArray(r.apps) && typeof r.appsSeenAt === 'number') {
     try {
       const apps = r.apps as CarApp[];
       record.apps = parseApps(`APPS\t${apps.length}\n` + apps.map(a =>
