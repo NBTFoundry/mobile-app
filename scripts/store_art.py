@@ -9,6 +9,10 @@ website with the phone app beside it, in the colours of the store screenshots.
 Writes store/app-store/header.png (3840x1646, 21:9) and store/app-store/search.png (3840x2560, 3:2).
 What matters stays inside Apple's safe areas (header: 1646x661 centred; search: 2168x1030 centred);
 the rest is background that a device may crop away.
+
+Also writes Google Play's feature graphic, store/feature-graphic.png (1024x500): the app's mark,
+name and headline beside a car screen and the phone (the stable Apps tab, so no beta-only app and
+no other mobile platform named: it suits either store).
 """
 import argparse
 import tempfile
@@ -17,6 +21,7 @@ from pathlib import Path
 from store_screens import APP_ROOT, LICENSE, render, screen_png
 
 OUT = APP_ROOT / 'store/app-store'
+FEATURE = APP_ROOT / 'store/feature-graphic.png'
 RATIO = 0.956 * 2400 / 1080 + 0.044     # a framed phone's height over its width
 
 CSS = """
@@ -53,9 +58,9 @@ def car(x, y, w, src, cls='car'):
     return box(cls, x, y, w, f'<img src="{src.as_uri()}">')
 
 
-def phone(x, y, h, src):
+def phone(x, y, h, src, camera='island'):
     w = round(h / RATIO)
-    return box('phone', x, y, w, f'<div class="screen"><img src="{src.as_uri()}"><div class="island"></div></div>',
+    return box('phone', x, y, w, f'<div class="screen"><img src="{src.as_uri()}"><div class="{camera}"></div></div>',
                f'--b:{round(w * 0.022)}px;--r:{round(w * 0.12)}px')
 
 
@@ -80,7 +85,7 @@ def search(shots, screens):
     w, h = 3840, 2560
     title, sub = 132, 72
     caption = ('<h1>New apps for your iDrive screen</h1>'
-               '<p>Installed from your phone, approved on the car.</p>')
+               '<p>For NBT and NBT EVO head units, installed from your phone.</p>')
     top = 765 + round(title * 1.06 + sub * 1.8) + 70          # below the caption
     ph = 1795 - top
     pw = round(ph / RATIO)
@@ -96,6 +101,39 @@ def search(shots, screens):
     return w, h, CSS % dict(w=w, h=h, title=title, sub=sub), body
 
 
+def feature(shots, screens):
+    """1024x500 for Google Play: the mark, the name and the headline left, a car screen and the
+    phone right (the phone runs off the bottom edge)."""
+    w, h = 1024, 500
+    mark = (APP_ROOT / 'assets/icon-dark.png').as_uri()
+    text = (f'<div style="position:absolute;left:56px;top:92px;width:500px">'
+            f'<div style="display:flex;align-items:center;gap:22px">'
+            f'<img src="{mark}" style="width:92px;height:92px;margin:-10px">'
+            f'<div style="font-size:58px;font-weight:700;letter-spacing:-0.01em">NBT Manager</div></div>'
+            f'<div class="eyebrow">NBTFoundry</div>'
+            f'<h1>New apps for your<br>iDrive screen</h1>'
+            f'<p>For NBT and NBT EVO head units:<br>installed from your phone, approved on the car.</p></div>')
+    cw = 430
+    ph = 560
+    body = (text
+            + box('car', 560, 64, cw, f'<img src="{(screens / "gauges.webp").as_uri()}">',
+                  'padding:8px;border-radius:14px')
+            + phone(744, 150, ph, shots['apps-dark-stable'], 'dot'))
+    css = CSS % dict(w=w, h=h, title=40, sub=19) + """
+body { background:
+    radial-gradient(ellipse 70% 90% at 20% 0%, rgb(28 105 212 / 26%), transparent 70%),
+    radial-gradient(ellipse 60% 70% at 70% 100%, rgb(255 106 26 / 14%), transparent 70%), #07090c; }
+.eyebrow { display: flex; align-items: center; gap: 12px; margin-top: 34px; font-weight: 700; font-size: 15px;
+  letter-spacing: 0.24em; text-transform: uppercase; color: #c9d2dd; }
+.eyebrow::before { content: ""; width: 34px; height: 4px; background: #ff6a1a; border-radius: 2px; }
+h1 { margin-top: 14px; } p { margin-top: 12px; }
+.car img { border-radius: 7px; }
+.dot { position: absolute; left: 50%; top: 2.6%; width: 3.4%; height: 0; padding-top: 3.4%;
+  transform: translateX(-50%); background: #000; border-radius: 50%; }
+"""
+    return w, h, css, body
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('captures', type=Path)
@@ -108,9 +146,9 @@ def main():
         for name in ('apps-dark-stable', 'gauges-settings-dark'):
             shots[name] = tmp / f'{name}.png'
             screen_png(args.captures / f'{name}.png', shots[name])
-        for name, draw in (('header', header), ('search', search)):
+        for name, draw in (('header', header), ('search', search), ('feature', feature)):
             w, h, css, body = draw(shots, screens)
-            dst = OUT / f'{name}.png'
+            dst = FEATURE if name == 'feature' else OUT / f'{name}.png'
             render(f'<!doctype html><html><head><meta charset="utf-8"><style>{css}</style></head>'
                    f'<body>{body}</body></html>', (w, h), dst, tmp)
             Path(f'{dst}.license').write_text(LICENSE)

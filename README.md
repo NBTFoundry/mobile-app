@@ -105,7 +105,8 @@ acceptance checks; host tests and APK builds alone do not prove compatibility.
 </table>
 
 Captured from the debug build on an emulator against the desk car (below), with
-synthetic packages and the live catalog: `python3 scripts/capture_screens.py`.
+packages made from the apps' own descriptions and the live catalog: `python3
+scripts/capture_screens.py`, or `--frame <folder>` for captures taken by hand.
 
 ## How it works
 

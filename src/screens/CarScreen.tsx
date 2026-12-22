@@ -7,6 +7,7 @@ import type { AppState } from '../App';
 import { useConnection, useHttpActivity } from '../car/connection';
 import { usbAvailable } from '../car/usbPairing';
 import { refreshApps } from '../car/operations';
+import { capture } from '../capture';
 import { appItem } from '../store/appList';
 import { carPlatform } from '../protocol/platform';
 import { listsNewest } from '../store/catalog';
@@ -82,7 +83,7 @@ export function CarScreen({ state }: { state: AppState }) {
   const joining = (ours && connection.state === 'joining') || (refreshing && !connected);
   const link: LinkState = joining ? 'busy' : connected ? 'on' : 'off';
   const requesting = (http.active && http.carId === car.id) || (refreshing && connected);
-  const status = car.connection === 'usb' && !connected ? t('usb.connect') : car.desk ? t('car.desk') : link === 'busy' ? t('common.connecting') : link === 'on' ? t('car.connected')
+  const status = car.connection === 'usb' && !connected ? t('usb.connect') : car.desk && !capture ? t('car.desk') : link === 'busy' ? t('common.connecting') : link === 'on' ? t('car.connected')
     : ours && connection.problem ? connection.problem : t('car.notConnected');
   const manager = appItem('manager', car, state.library, state.catalog, betas);
   const { selfTest, crashes } = car.health ?? {};

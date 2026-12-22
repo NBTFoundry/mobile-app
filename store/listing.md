@@ -2,8 +2,8 @@
 # Google Play listing
 
 Paste into Play Console. Graphics: `icon-512.png` (the app's icon), `feature-graphic.png`
-(1024×500); phone screenshots (1080×1920, in order): `screenshots/1-apps.png` to
-`6-light-dark.png`, captioned captures of the emulator against the desk car
+(1024×500, `scripts/store_art.py`); phone screenshots (1080×1920, in order): `screenshots/1-apps.png` to
+`7-light-dark.png`, captioned captures of the emulator against the desk car
 (`scripts/store_screens.py`, which also makes the iPhone set: `app-store.md`).
 
 ## Main store listing

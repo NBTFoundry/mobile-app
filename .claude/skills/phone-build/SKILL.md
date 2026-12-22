@@ -50,7 +50,11 @@ yarn test:contract                                # protocol against the manager
 - README screenshots: `python3 scripts/capture_screens.py` (emulator plus desk car;
   it reads the screen with `uiautomator`, which the Device panel's helper holds:
   close the device there first). `--themes <folder>` adds the Apps tab in each theme, for
-  the website's slides (`../NBTFoundry.github.io/tools/phone_car.py`).
+  the website's slides (`../NBTFoundry.github.io/tools/phone_car.py`). In T3, take the
+  captures through the Device panel instead (`agent-device screenshot`, `record`; Metro with
+  `EXPO_PUBLIC_NBT_CAPTURE=1`) and frame them with `--frame <folder>`: the names are in the
+  script's docstring, shared with `scripts/store_screens.py` (store sets) and
+  `scripts/store_art.py` (App Store art, Play's feature graphic).
 
 ## Store builds (GitHub Actions)
 

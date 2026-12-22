@@ -18,6 +18,14 @@ With --themes <folder>, also theme-bmw.png, theme-mini.png and theme-supra.png t
 Apps tab (dark) in each make's theme, for the website's slides, and install.webp: the
 install at 30 pictures a second, for its clip.
 
+With --frame <folder>, drives nothing: frames captures already taken by hand, e.g. through T3's
+Device panel (agent-device screenshot and record), where uiautomator is not free. The folder
+holds full-screen 1080x2400 PNGs named as for store_screens.py: apps-light, apps-dark, car-dark,
+app-dark, more-dark, pairing-dark, optionally theme-BMW, theme-MINI and theme-Supra (with
+--themes), and install.mp4 (the install, from the tap to the Apps tab). Take them with Metro
+started as below (EXPO_PUBLIC_NBT_CAPTURE=1: no development warnings, the desk car worded as a
+car on Wi-Fi) and SystemUI demo mode, as demo_mode() sets it.
+
 Starts Metro (`yarn start`'s port) when nothing listens on it: stop a Metro of yours
 first, its development warnings would show over the screens. Clears the app's
 data on the emulator first. Needs adb, ffmpeg (with libwebp), ImageMagick
@@ -423,6 +431,11 @@ def record_install(dev, car, tmp, body, dst, smooth=None):
     video = tmp / 'install.mp4'
     dev.run('pull', remote, str(video))
     dev.shell('rm', '-f', remote)
+    frame_clip(video, body, dst, smooth)
+
+
+def frame_clip(video, body, dst, smooth=None):
+    """The install's recording framed as a phone: `dst` at 12 pictures a second, `smooth` at 30."""
     w, h = SCREEN_W + 2 * BEZEL, SCREEN_H + 2 * BEZEL
     for fps, target in ((12, dst), (30, smooth)):
         if target:
@@ -440,9 +453,14 @@ def main():
     parser.add_argument('--serial', help='the emulator (default: the only one attached)')
     parser.add_argument('--out', type=Path, default=APP_ROOT / 'docs' / 'assets')
     parser.add_argument('--themes', type=Path, help='also the Apps tab in each theme, into this folder')
+    parser.add_argument('--frame', type=Path, metavar='CAPTURES',
+                        help='frame the captures in this folder instead of driving the emulator')
     parser.add_argument('--metro-port', type=int, default=8082)
     parser.add_argument('--build', type=Path, default=Path(os.environ.get('NBT_MANAGER_BUILD', MANAGER / 'build')))
     args = parser.parse_args()
+    if args.frame:
+        frame_only(args.frame, args.out, args.themes)
+        return
     for tool in ('adb', 'ffmpeg', 'magick'):
         if not shutil.which(tool):
             sys.exit(f'{tool} is required')
@@ -529,19 +547,52 @@ def main():
                     metro.terminate()
                     metro.wait(timeout=10)
 
-        body = frame_parts(tmp)
-        for name in ('apps-light', 'apps-dark', 'car', 'app', 'more', 'pairing'):
-            frame_still(shots / f'{name}.png', body, tmp / f'framed-{name}.png')
-        side_by_side([tmp / 'framed-apps-light.png', tmp / 'framed-apps-dark.png'], args.out / 'mobile-apps.png')
-        for name in ('car', 'app', 'more', 'pairing'):
-            shutil.copy(tmp / f'framed-{name}.png', args.out / f'mobile-{name}.png')
-        for name in ('apps', 'car', 'app', 'more', 'pairing'):
-            optimise(args.out / f'mobile-{name}.png')
-        if args.themes:
-            args.themes.mkdir(parents=True, exist_ok=True)
-            for theme in THEMES:
-                frame_still(shots / f'theme-{theme.lower()}.png', body, args.themes / f'theme-{theme.lower()}.png')
+        write_stills(shots, tmp, args.out, args.themes)
     print(f'captures in {args.out}')
+
+
+def write_stills(shots, tmp, out, themes):
+    """The README's pictures (and the themes' for the website) from full-screen captures in `shots`."""
+    body = frame_parts(tmp)
+    for name in ('apps-light', 'apps-dark', 'car', 'app', 'more', 'pairing'):
+        frame_still(shots / f'{name}.png', body, tmp / f'framed-{name}.png')
+    side_by_side([tmp / 'framed-apps-light.png', tmp / 'framed-apps-dark.png'], out / 'mobile-apps.png')
+    for name in ('car', 'app', 'more', 'pairing'):
+        shutil.copy(tmp / f'framed-{name}.png', out / f'mobile-{name}.png')
+    for name in ('apps', 'car', 'app', 'more', 'pairing'):
+        optimise(out / f'mobile-{name}.png')
+    if themes:
+        themes.mkdir(parents=True, exist_ok=True)
+        for theme in THEMES:
+            frame_still(shots / f'theme-{theme.lower()}.png', body, themes / f'theme-{theme.lower()}.png')
+
+
+def frame_only(captures, out, themes):
+    """--frame: the same pictures and clips from captures taken by hand (names in the docstring)."""
+    for tool in ('ffmpeg', 'magick'):
+        if not shutil.which(tool):
+            sys.exit(f'{tool} is required')
+    names = {'apps-light': 'apps-light', 'apps-dark': 'apps-dark', 'car': 'car-dark', 'app': 'app-dark',
+             'more': 'more-dark', 'pairing': 'pairing-dark'}
+    if themes:
+        names.update({f'theme-{theme.lower()}': f'theme-{theme}' for theme in THEMES})
+    missing = [f'{source}.png' for source in names.values() if not (captures / f'{source}.png').exists()]
+    if missing:
+        sys.exit(f'missing in {captures}: {", ".join(missing)}')
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='nbt-capture-') as temporary:
+        tmp = Path(temporary)
+        shots = tmp / 'shots'
+        shots.mkdir()
+        for name, source in names.items():
+            shutil.copy(captures / f'{source}.png', shots / f'{name}.png')
+        write_stills(shots, tmp, out, themes)
+        video = captures / 'install.mp4'
+        if video.exists():
+            frame_clip(video, frame_parts(tmp), out / 'mobile-install.webp', themes / 'install.webp' if themes else None)
+        else:
+            print('no install.mp4: mobile-install.webp left as it is')
+    print(f'captures in {out}')
 
 
 if __name__ == '__main__':

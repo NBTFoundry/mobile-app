@@ -6,11 +6,14 @@ in the colours of the website. Renders each image with headless Chromium.
     python3 scripts/store_screens.py <captures> [--store ios|play|both] [--site ../NBTFoundry.github.io]
 
 <captures> holds full-screen PNGs of the app (1080x2400, Pixel 6 emulator with the desk car,
-scripts/host_car.py --manager <a real version>): apps-dark, apps-light, car-dark, confirm-dark,
-gauges-settings-dark, theme-BMW, theme-MINI and theme-Supra (the car renamed My BMW, My MINI,
-My Supra in Car › Rename), plus the same Apps tab captures with
-Beta releases off, suffixed -stable (the iPhone set: no beta-only apps listed). The status bar is
-painted over with the app's own background, so neither set shows Android's.
+scripts/host_car.py --manager <a real version>, packages with the apps' own release/package.args
+and catalog versions; capture_screens.py --frame names the rest): apps-dark, apps-light,
+discover-tools-dark (Discover, Tools unfolded), gauges-store-dark (Gauges' page in Discover),
+car-dark, confirm-dark, gauges-settings-dark, theme-BMW, theme-MINI and theme-Supra (the car
+renamed My BMW, My MINI, My Supra in Car › Rename), plus the same Apps tab captures with Beta
+releases off and Android Auto uninstalled, suffixed -stable (the iPhone set: no beta-only apps, no
+other mobile platform named). The status bar is painted over with the app's own background, so
+neither set shows Android's.
 
 Writes store/app-store/6.3/<n>-<name>.png (1206x2622, iPhone 6.3"), store/app-store/6.9/ (1320x2868,
 iPhone 6.9") and store/screenshots/<n>-<name>.png (1080x1920, Google Play), each with its .license
@@ -35,17 +38,20 @@ LICENSE = 'SPDX-FileCopyrightText: 2026 Fabien Poussin\nSPDX-License-Identifier:
 # pixels; phones run off the bottom), and a car screen from the website above the phone.
 SLIDES = [
     ('single', 'apps', 'NBT Manager', 'New apps for your iDrive screen',
-     'Installed from your phone, approved on the car.',
+     'For NBT and NBT EVO head units. Installed from your phone, approved on the car.',
      {'ios': 'apps-dark-stable', 'play': 'apps-dark'}, {'ios': 1390, 'play': 1390}, 'screens/gauges.webp'),
-    ('single', 'car', 'Your car', 'Every app on your car, at a glance',
-     'Versions, updates and its health, over the car’s own Wi-Fi.',
+    ('single', 'discover', 'Discover', 'Find your next app',
+     'Tools, games and emulators from the NBTFoundry catalog.',
+     {'ios': 'gauges-store-dark', 'play': 'discover-tools-dark'}, {'ios': 1560, 'play': 1720}, None),
+    ('single', 'car', 'Your car', 'Your car at a glance',
+     'NBT Manager’s version, self test, crash reports and logs, over the car’s Wi-Fi or USB.',
      {'ios': 'car-dark', 'play': 'car-dark'}, {'ios': 1560, 'play': 1560}, 'screens/gauges-drive.webp'),
     ('single', 'confirm', 'Installs', 'Nothing installs without you',
      'The car checks every package, and you confirm it on iDrive.',
-     {'ios': 'confirm-dark', 'play': 'confirm-dark'}, {'ios': 2330, 'play': 1900}, None),
+     {'ios': 'confirm-dark', 'play': 'confirm-dark'}, {'ios': 1760, 'play': 1760}, None),
     ('single', 'settings', 'Settings', 'Change settings while an app runs',
      'Each app’s options, its log and crash reports, from the phone.',
-     {'ios': 'gauges-settings-dark', 'play': 'gauges-settings-dark'}, {'ios': 2000, 'play': 1950}, None),
+     {'ios': 'gauges-settings-dark', 'play': 'gauges-settings-dark'}, {'ios': 2080, 'play': 2080}, None),
     ('trio', 'themes', 'Themes', 'Takes your car’s look',
      'BMW, MINI or Supra: the app follows the car you select.',
      {'ios': ['theme-MINI-stable', 'theme-BMW-stable', 'theme-Supra-stable'],
@@ -174,8 +180,9 @@ def render(page_html, size, dst, tmp):
     source = tmp / f'{dst.stem}.html'
     source.write_text(page_html)
     chromium = shutil.which('chromium-browser') or shutil.which('chromium') or 'google-chrome'
+    # A short window leaves its bottom unpainted in headless Chromium: at least 1000 high, cropped below.
     subprocess.run([chromium, '--headless=new', '--hide-scrollbars', '--allow-file-access-from-files',
-                    '--force-device-scale-factor=1', f'--window-size={size[0]},{size[1]}',
+                    '--force-device-scale-factor=1', f'--window-size={size[0]},{max(size[1], 1000)}',
                     f'--screenshot={dst}', source.as_uri()], check=True, capture_output=True)
     subprocess.run(['magick', str(dst), '-crop', f'{size[0]}x{size[1]}+0+0', '+repage', '-alpha', 'off',
                     '-strip', str(dst)], check=True)
@@ -201,7 +208,7 @@ def main():
                 old.unlink()
             for n, slide in enumerate(SLIDES, 1):
                 dst = out / f'{n}-{slide[1]}.png'
-                render(page(store, size, slide, shots, args.site / 'site'), size, dst, tmp)
+                render(page(store, size, slide, shots, args.site.resolve() / 'site'), size, dst, tmp)
                 if shutil.which('pngquant'):
                     subprocess.run(['pngquant', '--force', '--skip-if-larger', '--output', str(dst), '--', str(dst)])
                 Path(f'{dst}.license').write_text(LICENSE)

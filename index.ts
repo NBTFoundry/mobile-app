@@ -2,8 +2,9 @@
 import { registerRootComponent } from 'expo';
 import { LogBox } from 'react-native';
 import App from './src/App';
+import { capture } from './src/capture';
 
 // Captures (scripts/capture_screens.py) show no development warning over the screens.
-if (__DEV__ && process.env.EXPO_PUBLIC_NBT_CAPTURE === '1') LogBox.ignoreAllLogs();
+if (capture) LogBox.ignoreAllLogs();
 
 registerRootComponent(App);
