@@ -5,7 +5,7 @@ const { withAndroidManifest, withAppBuildGradle, withDangerousMod } = require('e
 const { mkdir, writeFile } = require('node:fs/promises');
 const path = require('node:path');
 
-// Release builds allow cleartext only to the car's two addresses. Debug builds load
+// Release builds allow cleartext only to the car's addresses. Debug builds load
 // the dev client's bundle from Metro on the LAN, whose address varies, so they allow it
 // everywhere. Car requests use native sockets and their own allow-list in both.
 /** @param {boolean} debug */
@@ -15,6 +15,7 @@ const configXml = debug => `<?xml version="1.0" encoding="utf-8"?>
   <domain-config cleartextTrafficPermitted="true">
     <domain includeSubdomains="false">172.16.222.1</domain>
     <domain includeSubdomains="false">172.16.224.1</domain>
+    <domain includeSubdomains="false">172.16.222.49</domain>
   </domain-config>
 </network-security-config>
 `;

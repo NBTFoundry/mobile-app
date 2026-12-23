@@ -262,3 +262,19 @@ describe('the original NBT', () => {
     expect(appItem('manager', undefined, library, both, false).held?.info.version).toBe('0.51.0');
   });
 });
+
+describe('an EntryNav2', () => {
+  const ENTRYNAV2 = 'linux3.12-armv7hf';
+  const unit: CarRecord = { ...car([['doom', '1.0.0', '1']]),
+    manager: { version: '0.54.0', sequence: '54000', formats: [4], packages: [1, 2], platform: ENTRYNAV2 } };
+  const made = (entry: LibraryEntry, info: Partial<LibraryEntry['info']>): LibraryEntry => ({ ...entry, info: { ...entry.info, ...info } });
+
+  it('is sent NBT EVO\'s packages that nbt-runner runs, and its own', () => {
+    const library = [made(held('doom', '1.0.24', '24'), { runner: true }), held('compass', '1.0.0', '1'),
+      made(held('manager', '0.54.1', '54001'), { platform: ENTRYNAV2 }), held('manager', '0.55.0', '55000')];
+    const list = appList(unit, library, undefined, false);
+    expect(list.updates.map(i => [i.id, i.step, i.target])).toEqual([['manager', 'update', '0.54.1'], ['doom', 'update', '1.0.24']]);
+    expect(list.more).toEqual([]);
+    expect(versionsOf(list.updates[0]!, library, false).map(v => v.version)).toEqual(['0.54.1', '0.54.0']);
+  });
+});

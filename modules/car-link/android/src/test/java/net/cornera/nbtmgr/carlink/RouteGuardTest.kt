@@ -110,6 +110,11 @@ class RouteGuardTest {
     // On the CarPlay hotspot.
     assertTrue(RouteGuard.onCarLink(byteArrayOf(172.toByte(), 16, 224.toByte(), 7), 24, "172.16.224.1"))
     assertTrue(RouteGuard.onCarLink(phone, 16, "172.16.224.1"))
+    // The EntryNav2's access point: 16 addresses.
+    assertTrue(RouteGuard.onCarLink(byteArrayOf(172.toByte(), 16, 222.toByte(), 50), 28, "172.16.222.49"))
+    assertFalse(RouteGuard.onCarLink(byteArrayOf(172.toByte(), 16, 222.toByte(), 50), 28, "172.16.222.1"))
+    assertEquals(Target("172.16.222.49", 8080, false), RouteGuard.check("172.16.222.49:8080", "GET", "/v1/apps", null))
+    refused("172.16.222.50:8080", "GET", "/v1/apps")
     // The phone's own address, a host-only prefix, IPv6 or a bad address: never the car.
     assertFalse(RouteGuard.onCarLink(byteArrayOf(172.toByte(), 16, 222.toByte(), 1), 24, "172.16.222.1"))
     assertFalse(RouteGuard.onCarLink(phone, 32, "172.16.222.1"))

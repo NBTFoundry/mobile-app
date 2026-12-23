@@ -49,6 +49,11 @@ function mostPermissions(policy: string): number {
   return out;
 }
 
+/** Whether a manifest's `bridge-uses` needs capability `cap`. */
+export function usesCapability(lines: string[], cap: string): boolean {
+  return caps(lines.find(l => l.startsWith('bridge-uses='))?.slice('bridge-uses='.length)).includes(cap);
+}
+
 /** The permissions of a manifest's `bridge-*` lines; 0 without a bridge. */
 export function permissionsOf(lines: string[]): number {
   const value = (name: string) => lines.find(l => l.startsWith(name + '='))?.slice(name.length + 1);

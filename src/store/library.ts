@@ -6,7 +6,7 @@ import { CarLink } from '../../modules/car-link';
 import { extractPackageIcon } from '../protocol/packageIcon';
 import { compareU64, fromHex } from '../protocol/bytes';
 import { HEAD_READ, parsePackageHead, type PackageInfo } from '../protocol/packageHeader';
-import { carPlatform, platformOf } from '../protocol/platform';
+import { carPlatform, platformOf, runsOn } from '../protocol/platform';
 import type { CarApp, CarManager } from '../protocol/replies';
 
 export type LibraryEntry = {
@@ -88,7 +88,7 @@ export async function loadLibrary(): Promise<LibraryEntry[]> {
 
 /** Libraries from before one version per application: the newest of each stays. */
 async function keepNewest(entries: LibraryEntry[]): Promise<LibraryEntry[]> {
-  const kept = entries.filter(e => newestFor(entries, e.info.app, platformOf(e.info)) === e);
+  const kept = entries.filter(e => newest(entries.filter(o => samePlace(o.info, e.info))) === e);
   if (kept.length === entries.length) return entries;
   try {
     await save(kept);
@@ -135,9 +135,8 @@ export async function addPackage(entries: LibraryEntry[], cacheUri: string, file
   inspected?: Awaited<ReturnType<typeof inspectPackage>>): Promise<AddOutcome> {
   const checked = inspected ?? await inspectPackage(cacheUri);
   if (entries.some(e => e.sha256 === checked.sha256)) return { entries, outcome: 'already' };
-  const place = checked.info.app;
-  const unit = platformOf(checked.info);
-  const held = newestFor(entries, place, unit);
+  const same = (e: LibraryEntry) => samePlace(e.info, checked.info);
+  const held = newest(entries.filter(same));
   try {
     if (!dir().exists) dir().create({ intermediates: true });
     excludeLibrary();
@@ -149,7 +148,6 @@ export async function addPackage(entries: LibraryEntry[], cacheUri: string, file
   }
   const entry: LibraryEntry = { sha256: checked.sha256, fileName: fileName.replace(/[^\x20-\x7e]/g, '').slice(0, 80) || 'package.nbt',
     size: checked.size, addedAt: Date.now(), info: checked.info };
-  const same = (e: LibraryEntry) => e.info.app === place && platformOf(e.info) === unit;
   const replaced = entries.filter(same);
   const at = entries.findIndex(same);
   const next = entries.filter(e => !replaced.includes(e));
@@ -171,22 +169,29 @@ export function appLabel(app: string): string {
   return app === 'manager' ? 'NBT Manager' : app;
 }
 
-/** The newest library package for an application, by sequence; the later added on a tie.
- * `platform`: only that head unit's (else any). */
+/** Packages of one application made for one head unit: the library keeps one of them. */
+const samePlace = (a: PackageInfo, b: PackageInfo): boolean =>
+  a.app === b.app && platformOf(a) === platformOf(b);
+
+/** By sequence; the later added on a tie. */
+const newest = (entries: LibraryEntry[]): LibraryEntry | undefined =>
+  [...entries].sort((a, b) => compareU64(b.info.sequence, a.info.sequence) || b.addedAt - a.addedAt)[0];
+
+/** The newest library package for an application. `platform`: only those that run on that head
+ * unit (else any). */
 export function newestFor(entries: LibraryEntry[], app: string, platform?: string): LibraryEntry | undefined {
-  return entries.filter(e => e.info.app === app && (platform === undefined || platformOf(e.info) === platform))
-    .sort((a, b) => compareU64(b.info.sequence, a.info.sequence) || b.addedAt - a.addedAt)[0];
+  return newest(entries.filter(e => e.info.app === app && (platform === undefined || runsOn(e.info, platform))));
 }
 
 /** True when the library holds a higher sequence than the car runs, for its head unit. */
 export function updateAvailable(entries: LibraryEntry[], app: CarApp, platform?: string): boolean {
-  const newest = newestFor(entries, app.id, platform);
-  return !!newest && compareU64(newest.info.sequence, app.sequence) > 0;
+  const held = newestFor(entries, app.id, platform);
+  return !!held && compareU64(held.info.sequence, app.sequence) > 0;
 }
 
 /** The manager release to send to a car: the newest, when it is newer than the car runs (or the
  * car's release is unknown). */
 export function managerChoice(entries: LibraryEntry[], car: CarManager | null | undefined): LibraryEntry | undefined {
-  const newest = newestFor(entries, 'manager', carPlatform({ manager: car }));
-  return newest && (!car || compareU64(newest.info.sequence, car.sequence) > 0) ? newest : undefined;
+  const held = newestFor(entries, 'manager', carPlatform({ manager: car }));
+  return held && (!car || compareU64(held.info.sequence, car.sequence) > 0) ? held : undefined;
 }

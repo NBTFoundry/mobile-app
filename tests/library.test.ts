@@ -131,6 +131,14 @@ it('keeps one version per application and head unit', async () => {
     ?.info.version).toBe('v51');
 });
 
+it('keeps an EntryNav2\'s own package beside NBT EVO\'s newer one', async () => {
+  const own = await add([], 'manager v50 50 4 linux3.12-armv7hf');
+  const evo = await add(own.entries, 'manager v52 52 4');
+  expect(evo.outcome).toBe('added');
+  expect(managerChoice(evo.entries, { version: 'v49', sequence: '49', formats: [4], packages: [2], platform: 'linux3.12-armv7hf' })
+    ?.info.version).toBe('v50');
+});
+
 describe('managerChoice', () => {
   const entry = (version: string, sequence: string, addedAt = 0): LibraryEntry => ({
     sha256: version.padEnd(64, '0'), fileName: `${version}.nbtr`, size: 1, addedAt,

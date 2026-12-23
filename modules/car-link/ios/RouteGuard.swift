@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import Foundation
 
-/** Where a request may go: the car's two addresses, its two ports and the /v1/ routes. */
+/** Where a request may go: the car's addresses, its two ports and the /v1/ routes. */
 struct Target {
   let ip: String
   let port: UInt16
@@ -16,7 +16,8 @@ struct LinkError: Error {
 enum RouteGuard {
   static let workerPort: UInt16 = 8080
   static let doorPort: UInt16 = 8081
-  static let carAddresses = ["172.16.222.1", "172.16.224.1"]
+  /** Wi-Fi Direct (or the NBT's access point), the CarPlay hotspot, the EntryNav2's access point. */
+  static let carAddresses = ["172.16.222.1", "172.16.224.1", "172.16.222.49"]
   /** The host worker's listener in a debug build; mapped to the workstation. */
   static let deskListener = "127.0.0.1"
 

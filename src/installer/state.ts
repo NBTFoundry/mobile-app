@@ -53,7 +53,7 @@ export type InstallerState = {
   log: LogLine[];
   fetched: FetchedLog[];
   /** The core's coding hint after Connect (coding unread, iDrive has not loaded the plugin): shown
-   * on the original NBT (OriginalNbt.tsx), where the coding is never read. */
+   * on the units whose coding is never read (UnitNotes.tsx). */
   codingHint?: boolean;
   /** The original NBT's car screen setting, once read; `version` is the manager that tries or failed. */
   carScreen?: CarScreen;
@@ -139,8 +139,8 @@ export function reduce(state: InstallerState, event: InstallerEvent, at: number,
   const said = (text: string) => outcome(state, text, at);
   switch (event.type) {
     case 'message': {
-      // The core's hint follows its unread coding (`coding`, known false); it names module HU_NBT.
-      const hint = state.coding?.known === false && /\bHU_NBT\b/.test(event.text);
+      // The core's hint follows its unread coding (`coding`, known false); it names the coding.
+      const hint = state.coding?.known === false && /\b(?:HU_NBT|REMOTE_HMI)\b/.test(event.text);
       return hint ? { ...line(event.text), codingHint: true } : line(event.text);
     }
     case 'detail': {

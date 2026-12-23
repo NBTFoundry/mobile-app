@@ -82,6 +82,9 @@ describe('installer state', () => {
     expect(run(started(initialState()), [{ type: 'connected' }, unknown, { type: 'target', ok: true }]).codingHint).toBe(false);
     const evo = run(started(initialState()), [{ type: 'connected' }, { ...unknown, known: true }, { type: 'message', text: 'Code HU_NBT.' }]);
     expect(evo.codingHint).toBe(false);
+    const entryNav2 = run(started(initialState()), [{ type: 'connected' }, unknown,
+      { type: 'message', text: 'On the EntryNav2, iDrive shows App Manager only when the head unit is coded for apps: REMOTE_HMI.' }]);
+    expect(entryNav2.codingHint).toBe(true);
     expect(started(original).codingHint).toBe(false);
     expect(run(original, [{ type: 'finished', text: 'Disconnected.' }]).codingHint).toBe(false);
     expect(updatedKey('qnx6.5-x86')).toBe('installer.updatedOriginal');

@@ -116,7 +116,8 @@ export function describeError(error: unknown): string {
     return t(error.code === 'code-mismatch' ? 'error.codeMismatch'
       : error.code === 'update-manager' ? 'error.updateManager'
         : error.code === 'for-evo' ? 'error.forEvo'
-          : error.code === 'for-original-nbt' ? 'error.forOriginalNbt' : 'error.badReply');
+          : error.code === 'for-original-nbt' ? 'error.forOriginalNbt'
+            : error.code === 'for-entrynav2' ? 'error.forEntryNav2' : 'error.badReply');
   }
   return t('error.unknown');
 }

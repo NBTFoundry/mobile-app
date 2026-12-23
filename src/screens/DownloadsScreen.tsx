@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
 import { describeError } from '../car/messages';
-import { EVO, platformOf } from '../protocol/platform';
+import { platformOf, unitName } from '../protocol/platform';
 import { addPackage, appLabel, removePackage } from '../store/library';
 import { Body, Busy, Button, Heading, Label, Panel, Row, Title, formatSize } from '../ui/kit';
 import { Dialog } from '../ui/Dialog';
@@ -49,7 +49,7 @@ export function DownloadsScreen({ state }: { state: AppState }) {
     <Body muted>{t('library.intro')}</Body>
     {state.library.length ? <View>{state.library.map(item => (
       <Row key={item.sha256} icon={<AppIcon id={item.info.app} localKey={item.sha256} name={name(item.info.app)} />} title={name(item.info.app)}
-        detail={`${item.info.version} · ${formatSize(item.size)}${platformOf(item.info) !== EVO ? ` · ${t('library.originalNbt')}` : ''}`}
+        detail={`${item.info.version} · ${formatSize(item.size)}${unitName(platformOf(item.info)) ? ` · ${unitName(platformOf(item.info))}` : ''}`}
         onPress={() => setSelected(item.sha256)} />
     ))}</View> : <Panel>
       <Heading>{t('library.emptyHeading')}</Heading>

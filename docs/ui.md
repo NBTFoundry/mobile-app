@@ -113,6 +113,7 @@ flowchart TD
   readable before sending, this app's activity, up to three pictures), an optional contact,
   Send. Then the report's code; a report without a connection waits in the list below.
 - On the NBT the installer shows the coding hint for HU_NBT when available. After a restart it points to Multimedia › App Manager and explains pairing over iDrive Wi-Fi or Android USB. The desktop installer can also start pairing.
+- On the EntryNav2 likewise, under Media/Radio, over iDrive Wi-Fi only (`installer/UnitNotes.tsx`). Before Connect the wizard says that its SSH needs a paid unlock first, which the app cannot do, and links the compatibility page.
 - **Install NBT Manager on a car** (`InstallerScreen`, `installer/wizard.ts`): a 5-step guided
   wizard with Lottie animations and discreet header access to debug logs and connection
   settings: Prepare (release status and download), Connection method (Wi-Fi ENET adapter vs
@@ -183,11 +184,13 @@ flowchart TD
   picked file; downloads run one at a time (`store/downloads.ts`).
 - Head units: a car's NBT Manager names its unit when it is not an NBT EVO (`GET /v1/manager`,
   a fifth field; `src/protocol/platform.ts`). The catalog's `apps` are NBT EVO's, its
-  `platforms.<id>.apps` another unit's (the NBT, `qnx6.5-x86`): a car is offered its
+  `platforms.<id>.apps` another unit's (the NBT, `qnx6.5-x86`; the EntryNav2,
+  `linux3.12-armv7hf`): a car is offered its
   own unit's list only, Discover saying *No apps for this head unit yet* when it is empty, and
-  without a car NBT EVO's. Downloads keep one version per application and unit (an
-  NBT's marked *NBT*); a file for the other unit is never offered, and sending one
-  anyway is refused before the car is joined.
+  without a car NBT EVO's. Downloads keep one version per application and unit (another
+  unit's marked with its name); a file that does not run on the car is never offered, and
+  sending one anyway is refused before the car is joined. An EntryNav2 also takes NBT EVO
+  packages that declare `runner` (`runsOn`): the catalog lists the same file for both.
 - Applications download once a car is paired and its NBT Manager version read (it says which
   packages it reads); until then they show with a greyed Get or Update (`waitFor`). So does a
   version, from the catalog or this phone, that the car's NBT Manager cannot read (a newer

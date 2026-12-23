@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package net.cornera.nbtmgr.carlink
 
-/** Where a request may go: the car's two addresses, its two ports and the /v1/ routes. */
+/** Where a request may go: the car's addresses, its two ports and the /v1/ routes. */
 data class Target(val ip: String, val port: Int, val desk: Boolean)
 
 class LinkException(val code: String) : Exception(code)
@@ -9,7 +9,8 @@ class LinkException(val code: String) : Exception(code)
 object RouteGuard {
   const val WORKER_PORT = 8080
   const val DOOR_PORT = 8081
-  val CAR_ADDRESSES = setOf("172.16.222.1", "172.16.224.1")
+  /** Wi-Fi Direct (or the NBT's access point), the CarPlay hotspot, the EntryNav2's access point. */
+  val CAR_ADDRESSES = setOf("172.16.222.1", "172.16.224.1", "172.16.222.49")
   /** The host worker's listener in a debug build; mapped to the workstation. */
   const val DESK_LISTENER = "127.0.0.1"
 

@@ -7,8 +7,9 @@ import { CarError, LinkError, type CarSession } from './session';
 export const WORKER_PORT = 8080;
 export const DOOR_PORT = 8081;
 
-/** The car's worker listeners, on its two Wi-Fi networks; pairing tries both. */
-export const CAR_WORKERS = ['172.16.222.1:8080', '172.16.224.1:8080'];
+/** The car's worker listeners, on its two Wi-Fi networks, and an EntryNav2's on its access point;
+ * pairing tries them all. */
+export const CAR_WORKERS = ['172.16.222.1:8080', '172.16.224.1:8080', '172.16.222.49:8080'];
 
 /** `address` (ip:port) at the car's address `ip` on the phone's network, when known: the
  * manager listens on both of the car's networks, at the same ports. */

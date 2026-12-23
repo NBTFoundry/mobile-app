@@ -88,7 +88,18 @@ describe('package header', () => {
     expect(info.properties).toEqual([]);
     expect(info.text).toEqual([]);
   });
-  it('reads the head unit it runs on: NBT Evo or the original NBT, no other', () => {
+  it('reads whether nbt-runner runs it', () => {
+    const bridge = (uses: string, optional = '') => `bridge=1.7\nbridge-uses=${uses}\nbridge-optional=${optional}\n`;
+    const runner = (extra: string) => {
+      const file = makePackage(manifest(extra));
+      return parsePackageHead(file, file.length).runner;
+    };
+    expect([runner(bridge('show,runner')), runner(bridge('show', 'runner')), runner(bridge('show')), runner('')])
+      .toEqual([true, undefined, undefined, undefined]);
+  });
+  it('reads the head unit it runs on: NBT EVO, the NBT or the EntryNav2, no other', () => {
+    const linux = makePackage(manifest('', 'test', 64, 'linux3.12-armv7hf'));
+    expect(parsePackageHead(linux, linux.length).platform).toBe('linux3.12-armv7hf');
     const x86 = makePackage(manifest('', 'test', 64, 'qnx6.5-x86'));
     expect(parsePackageHead(x86, x86.length).platform).toBe('qnx6.5-x86');
     for (const platform of ['qnx6.6-armv7le', 'qnx6.5-X86', '']) {

@@ -14,6 +14,7 @@ import { Lottie } from '../ui/Lottie';
 import type { BuiltIn, InstallRelease } from './release';
 import { answerActivation, disconnect } from './session';
 import { overall, type InstallerState } from './state';
+import { EntryNav2Unlock } from './UnitNotes';
 import { Checklist } from './WizardChrome';
 import type { ConnectionMethod } from './wizard';
 
@@ -68,7 +69,7 @@ export function PrepareStep({
               <Icon name="check" size={20} color={colors.ok} />
               <View style={styles.flex}><Strong>{t('installer.releaseReady', { version: release.version })}</Strong></View>
             </View>
-            {/* The unit is known only once connected: an original NBT is offered its own release then. */}
+            {/* The unit is known only once connected: another is offered its own release then. */}
             <Body muted>{t('installer.releaseEvo')}</Body>
             {online ? (
               <>
@@ -94,6 +95,7 @@ export function PrepareStep({
         )}
         {download && !downloading ? <Body>{download.problem}</Body> : null}
       </Panel>
+      <EntryNav2Unlock />
       <View style={styles.actions}>
         {release.available
           ? <Button label={t('installer.continue')} onPress={onNext} />

@@ -42,7 +42,7 @@ jest.mock('expo-file-system', () => {
   }
   return { Directory, File, Paths: { document: 'doc:', cache: 'cache:' } };
 });
-/** A test package's content is its manifest: "<app> <version> <sequence> [<platform>]". */
+/** A test package's content is its manifest: "<app> <version> <sequence> [<platform> [runner]]". */
 jest.mock('../modules/car-link', () => ({
   CarLink: {
     inspect: async (uri: string) => {
@@ -56,8 +56,9 @@ jest.mock('../src/protocol/packageHeader', () => ({
   ...jest.requireActual('../src/protocol/packageHeader'),
   HEAD_READ: 64,
   parsePackageHead: (head: Uint8Array) => {
-    const [app, version, sequence, platform] = Buffer.from(head).toString().split(' ');
-    return { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [], ...(platform ? { platform } : {}) };
+    const [app, version, sequence, platform, runner] = Buffer.from(head).toString().split(' ');
+    return { app, version, sequence, compat: '', payloadSize: 0, payloadSha256: '', settings: [], ...(platform ? { platform } : {}),
+      ...(runner ? { runner: true } : {}) };
   },
 }));
 
@@ -286,5 +287,17 @@ describe('head units', () => {
     // The same bytes listed under NBT Evo: refused.
     const evo = catalogOf({ ...x86Doom }).apps[0]!;
     await expect(downloadRelease([], evo, evo.releases[0]!)).rejects.toEqual(new CatalogError('mismatch'));
+  });
+
+  it('downloads NBT EVO\'s file for an EntryNav2 only when nbt-runner runs it', async () => {
+    const ENTRYNAV2 = 'linux3.12-armv7hf';
+    for (const [runner, refused] of [[' runner', false], ['', true]] as const) {
+      const content = `doom 0.2.0 2000 qnx6.5-armv7le${runner}`;
+      const entry = catalogApps(withUnits({ [ENTRYNAV2]: { apps: [app('doom', [{ version: '0.2.0', sequence: '2000', content }])] } }), ENTRYNAV2)[0]!;
+      served.set(entry.releases[0]!.files[0]!.url, content);
+      const result = downloadRelease([], entry, entry.releases[0]!);
+      if (refused) await expect(result).rejects.toEqual(new CatalogError('mismatch'));
+      else expect((await result).entries[0]!.info).toMatchObject({ platform: 'qnx6.5-armv7le', runner: true });
+    }
   });
 });

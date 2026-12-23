@@ -49,8 +49,8 @@ it downloads them by itself and starts them the next time it opens; analytics (s
 sends the car's values to your own Home Assistant while the app is open and linked to the car, off until set up
 ([docs/home-assistant.md](docs/home-assistant.md)).
 
-**Supported head units:** BMW NBT EVO (iDrive 6). The NBT (x86) is in
-beta testing. The phone offers each car only
+**Supported head units:** BMW NBT EVO (iDrive 6). The NBT (x86) and the EntryNav2
+(Linux) are in beta testing. The phone offers each car only
 its own unit's files ([docs/ui.md](docs/ui.md)).
 
 Part of [NBTFoundry](https://github.com/NBTFoundry):
@@ -152,10 +152,10 @@ the file against its built-in key and reads it where it lies. A new manager
 release therefore needs no build or update of the app, and the phone keeps one
 copy for the installer and for a paired car (one per head unit). A kit build has its
 release built in (NBT EVO's). Once connected, a core that reads the head unit names it
-on its `target` event; an NBT is then sent its own release, downloaded on the
+on its `target` event; an NBT or EntryNav2 is then sent its own release, downloaded on the
 install step when the phone holds none, and only by an installer program that lists it
 (`platforms`; older ones take NBT EVO only). There the tools leave out the shim, the test
-app and third-party cleanup, and add the display test: when it finds a usable window, the
+app and third-party cleanup, and on an NBT add the display test: when it finds a usable window, the
 program offers a test picture on the car screen (`display` event), asked first, then asks
 what was seen (`displayPicture`, `displaySeen`; `src/installer/DisplayPanel.tsx`). The tools
 also show whether NBT Manager uses the car screen (`carScreen` event after Connect) and switch
@@ -220,7 +220,8 @@ yarn desk --lan <workstation-address>       # NBT_MANAGER_DIR=../manager by defa
 If port 8080 is taken, add `--port 18080 --door-port 18081` (the door is always the
 worker's port + 1) and enter `address:18080` in the app. In a debug build, Cars
 shows *Pair the desk car*. Debug builds map the worker's loopback listener to that
-address; release builds reach only `172.16.222.1` and `172.16.224.1`. In the desk
+address; release builds reach only `172.16.222.1`,
+`172.16.224.1` and `172.16.222.49` (EntryNav2). In the desk
 car's terminal: `PHONE OPEN` before pairing, then `confirm`, `decline`, `approve`,
 `reject`, or `pack <app> <version> <sequence> [setting]` to make a signed test
 package to add to the library.

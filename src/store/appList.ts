@@ -6,7 +6,7 @@
 import { compareU64 } from '../protocol/bytes';
 import { PERM } from '../protocol/permissions';
 import { fileFormat } from '../protocol/packageHeader';
-import { carPlatform, platformOf } from '../protocol/platform';
+import { carPlatform, runsOn } from '../protocol/platform';
 import { managerReads } from '../protocol/replies';
 import type { CarRecord } from './cars';
 import { catalogApps, releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
@@ -19,6 +19,8 @@ export type Step = 'get' | 'install' | 'update' | 'none';
 
 export type AppItem = {
   id: string;
+  /** The head unit it is listed for (protocol/platform.ts). */
+  unit: string;
   artwork?: AppArtwork;
   iconKey?: string;
   /** The catalog's name, else the application id. */
@@ -97,7 +99,7 @@ export function appItem(id: string, car: CarRecord | undefined, library: Library
   const matching = entry?.releases.find(r => r.sequence === installed?.sequence);
   const artwork = installed ? matching?.artwork : offered?.artwork ?? entry?.artwork;
   const iconKey = car && installed ? carIconKey(car.id, id, installed.sequence) : held?.sha256;
-  return { id, artwork, iconKey, entry, installed, onCar, held, online, step, wait, name: entry?.name ?? held?.info.displayName ?? appLabel(id),
+  return { id, unit, artwork, iconKey, entry, installed, onCar, held, online, step, wait, name: entry?.name ?? held?.info.displayName ?? appLabel(id),
     target: step === 'get' ? online?.version : step === 'none' ? undefined : sendable?.info.version };
 }
 
@@ -109,7 +111,7 @@ export function appList(car: CarRecord | undefined, library: LibraryEntry[], cat
   const ids = [...new Set([
     'manager',
     ...(car?.apps ?? []).map(a => a.id),
-    ...library.filter(e => platformOf(e.info) === unit).map(e => e.info.app),
+    ...library.filter(e => runsOn(e.info, unit)).map(e => e.info.app),
     // Releases that cannot be taken yet show too, greyed (`wait`).
     ...listed.filter(a => releaseFor(a, betas)).map(a => a.id),
   ])];
@@ -161,7 +163,7 @@ export function versionsOf(item: AppItem, library: LibraryEntry[], betas: boolea
   for (const release of item.entry?.releases ?? []) {
     if (betas || !release.prerelease || release.sequence === installed) at(release.sequence, release.version).release = release;
   }
-  for (const entry of library.filter(e => e.info.app === item.id)) at(entry.info.sequence, entry.info.version).held = entry;
+  for (const entry of library.filter(e => e.info.app === item.id && runsOn(e.info, item.unit))) at(entry.info.sequence, entry.info.version).held = entry;
   if (item.installed) at(item.installed.sequence, item.installed.version).installed = true;
   return [...bySequence.values()].sort((a, b) => compareU64(b.sequence, a.sequence));
 }

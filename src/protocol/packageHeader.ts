@@ -4,7 +4,7 @@
 import { ProtocolError, fromAscii, isHex, isU64 } from './bytes';
 import { RELEASE_MAGICS, parseReleaseHead } from './releaseHeader';
 import { parseSettingLine, type Setting } from './replies';
-import { permissionsOf } from './permissions';
+import { permissionsOf, usesCapability } from './permissions';
 import { PLATFORMS } from './platform';
 
 export const HEADER_SIZE = 24;
@@ -36,6 +36,8 @@ export type PackageInfo = {
   /** What it may do to the car (protocol/permissions.ts), from its `bridge-*`
    * lines; absent for a manager release and entries read before this version. */
   permissions?: number;
+  /** nbt-runner runs it (capability `runner`), so an NBT EVO's runs on an EntryNav2 too. */
+  runner?: boolean;
   /** A manager release's format (`NBTRLS<n>`); absent for an application package. */
   format?: number;
   /** An application package's format (`NBTMGR<n>`; 2: its executable zstd compressed). */
@@ -113,5 +115,6 @@ export function parsePackageHead(head: Uint8Array, fileSize: number): PackageInf
   const textLines = rest.filter(l => l.startsWith('text=')).slice(0, 20).map(l => l.slice(5))
     .filter(l => l.length <= 120 && PRINTABLE.test(l));
   return { app, version, sequence, platform, compat, payloadSize, payloadSha256: values.get('sha256')!, settings,
-    properties, text: textLines, permissions: permissionsOf(rest), packageFormat };
+    properties, text: textLines, permissions: permissionsOf(rest), packageFormat,
+    ...(usesCapability(rest, 'runner') ? { runner: true } : {}) };
 }

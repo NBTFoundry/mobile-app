@@ -130,8 +130,9 @@ describe('opening the manager', () => {
   it('talks to the car on the network the phone is on', () => {
     expect(atCarIp('172.16.222.1:8080', '172.16.224.1')).toBe('172.16.224.1:8080');
     expect(atCarIp('172.16.224.1:8080', '')).toBe('172.16.224.1:8080');
-    expect(pairHosts('172.16.224.1')).toEqual(['172.16.224.1:8080', '172.16.222.1:8080']);
-    expect(pairHosts('')).toEqual(['172.16.222.1:8080', '172.16.224.1:8080']);
+    expect(pairHosts('172.16.224.1')).toEqual(['172.16.224.1:8080', '172.16.222.1:8080', '172.16.222.49:8080']);
+    expect(pairHosts('172.16.222.49')[0]).toBe('172.16.222.49:8080');
+    expect(pairHosts('')).toEqual(['172.16.222.1:8080', '172.16.224.1:8080', '172.16.222.49:8080']);
   });
 
   it('wakes through the door and waits for the worker', async () => {
