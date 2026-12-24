@@ -2,7 +2,7 @@
 /** What More › Home Assistant says of the forward: when a value last went, the last failure and
  * when, whether it waits, and how often it reads and sends, in each language. */
 import { haClock, haInterval, haStatusLines } from '../src/car/haStatus';
-import { setChoice } from '../src/i18n';
+import { LANGUAGES, setChoice } from '../src/i18n';
 
 jest.mock('expo-file-system', () => ({ Paths: { document: 'doc' }, File: class {}, Directory: class {} }));
 jest.mock('../modules/car-link', () => ({ CarLink: {} }));
@@ -33,7 +33,7 @@ it('says when a value last went, the last failure and when, and the wait after i
 });
 
 it('says every status line in each language', () => {
-  for (const language of ['en', 'fr', 'de', 'it', 'es', 'zh', 'ja'] as const) {
+  for (const language of LANGUAGES) {
     setChoice(language);
     const texts = [
       ...haStatusLines({ sent: 1, lastSentAt: SENT, error: 'status', errorStatus: 502,

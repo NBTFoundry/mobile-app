@@ -57,7 +57,7 @@ SLIDES = [
      {'ios': ['theme-MINI-stable', 'theme-BMW-stable', 'theme-Supra-stable'],
       'play': ['theme-MINI', 'theme-BMW', 'theme-Supra']}, None, None),
     ('duo', 'light-dark', 'Appearance', 'Light or dark, like your phone',
-     'Seven languages. No account, no ads.',
+     'Thirteen languages. No account, no ads.',
      {'ios': ['apps-light-stable', 'apps-dark-stable'], 'play': ['apps-light', 'apps-dark']}, None, None),
 ]
 

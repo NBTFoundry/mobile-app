@@ -14,7 +14,7 @@ jest.mock('../modules/device-key', () => ({ DeviceKey: {} }));
 
 import { describeError, describeInstall, describeManagerAccepted, describeOpening, describeStatus } from '../src/car/messages';
 import {
-  LANGUAGES, catalogs, currentChoice, currentLanguage, languageFor, setChoice, setSystemLocale, t, tn,
+  LANGUAGES, catalogs, currentChoice, currentLanguage, fewForms, languageFor, setChoice, setSystemLocale, t, tn, type CountKey,
 } from '../src/i18n';
 import { connectError, initialState, reduce } from '../src/installer/state';
 import { CarError, LinkError } from '../src/protocol/session';
@@ -48,10 +48,20 @@ describe('languages', () => {
   it('follows the phone, English for a language it does not have', () => {
     expect(languageFor('fr_FR')).toBe('fr');
     expect(languageFor('de-AT')).toBe('de');
-    expect(languageFor('zh-Hant-TW')).toBe('zh');
+    expect(languageFor('zh-Hans-CN')).toBe('zh');
+    expect(languageFor('zh_CN')).toBe('zh');
+    for (const locale of ['zh-Hant-TW', 'zh_TW', 'zh-Hant', 'zh-HK', 'zh-Hant-MO']) {
+      expect([locale, languageFor(locale)]).toEqual([locale, 'zh-TW']);
+    }
+    expect(languageFor('zh-Hans-HK')).toBe('zh');
+    expect(languageFor('cs_CZ')).toBe('cs');
+    expect(languageFor('pl-PL')).toBe('pl');
+    expect(languageFor('ru_RU')).toBe('ru');
+    expect(languageFor('ko-KR')).toBe('ko');
     expect(languageFor('ja_JP')).toBe('ja');
     expect(languageFor('nl_NL')).toBe('en');
-    expect(languageFor('pt_BR')).toBe('en');
+    expect(languageFor('pt_PT')).toBe('pt');
+    expect(languageFor('pt_BR')).toBe('pt');
     expect(languageFor('')).toBe('en');
     expect(languageFor(undefined)).toBe('en');
     setSystemLocale('it_IT');
@@ -82,6 +92,33 @@ describe('languages', () => {
     expect(tn('cars.apps', 2)).toBe('2 applications');
     setChoice('de');
     expect(tn('op.settingsRead', 3)).toBe('3 Einstellungen gelesen.');
+  });
+
+  it('has the third count form of Czech, Polish and Russian', () => {
+    const all = catalogs();
+    const counts = Object.keys(all.en).filter(key => key.endsWith('.one')).map(key => key.slice(0, -4));
+    for (const [language, few] of Object.entries(fewForms())) {
+      expect([language, Object.keys(few).sort()]).toEqual([language, counts.map(key => `${key}.few`).sort()]);
+      for (const key of counts) {
+        expect([language, key, placeholders(few[`${key}.few` as keyof typeof few], key)])
+          .toEqual([language, key, placeholders(all.en[`${key}.other` as keyof typeof all.en], key)]);
+      }
+    }
+    // Russian's singular is 21's too: it always names the count.
+    for (const key of counts) expect([key, all.ru[`${key}.one` as keyof typeof all.ru]]).toEqual([key, expect.stringContaining('{count}')]);
+    const forms = (language: 'cs' | 'pl' | 'ru', numbers: number[]) => {
+      setChoice(language);
+      const few = fewForms()[language]!;
+      const texts = (key: string) => ['one', 'few', 'other'].map(which =>
+        (which === 'few' ? few[`${key}.few` as keyof typeof few] : all[language][`${key}.${which}` as keyof typeof all.en]));
+      // A text whose three forms differ ("1 aplikace", "2 aplikace" are alike).
+      const key = counts.find(name => new Set(texts(name)).size === 3)!;
+      const fill = (text: string, n: number) => text.replace('{count}', String(n));
+      return numbers.map(n => ['one', 'few', 'other'][texts(key).findIndex(text => fill(text, n) === tn(key as CountKey, n))]);
+    };
+    expect(forms('cs', [0, 1, 2, 4, 5, 22])).toEqual(['other', 'one', 'few', 'few', 'other', 'other']);
+    expect(forms('pl', [0, 1, 2, 4, 5, 12, 21, 22])).toEqual(['other', 'one', 'few', 'few', 'other', 'other', 'other', 'few']);
+    expect(forms('ru', [0, 1, 2, 5, 11, 14, 21, 23, 25, 111])).toEqual(['other', 'one', 'few', 'other', 'other', 'other', 'one', 'few', 'other', 'other']);
   });
 
   it('turns failures and the car’s states into the language shown', () => {

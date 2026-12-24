@@ -214,9 +214,9 @@ flowchart TD
 - "What's new" (`src/whatsNew.ts`): once after an update that brings something, and again
   from About.
 - Touch targets are at least 48 dp. Labels wrap, dialogs scroll, status always includes text.
-- Seven languages (`src/i18n/`), following the phone's, English for any other; More ›
+- Thirteen languages (`src/i18n/`), following the phone's, English for any other; More ›
   Language chooses one. Each language is typed against the English keys; counts have a
-  `.one` and an `.other` form (`tn`). Application names, their settings and the car's own
+  `.one` and an `.other` form, Czech, Polish and Russian a `.few` one too (`tn`). Application names, their settings and the car's own
   messages are shown as sent; the installer core's log stays English.
 
 ## State

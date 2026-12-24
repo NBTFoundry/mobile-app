@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Head units: a file goes only to a car of its own unit, refused with a fixed text otherwise. */
 import { describeError } from '../src/car/messages';
-import { setChoice } from '../src/i18n';
+import { LANGUAGES, setChoice } from '../src/i18n';
 import { ProtocolError } from '../src/protocol/bytes';
 import { carPlatform, ENTRYNAV2, EVO, ORIGINAL_NBT, otherUnit, platformOf, runsOn } from '../src/protocol/platform';
 
@@ -44,7 +44,7 @@ it('takes NBT EVO\'s packages for an EntryNav2 only when nbt-runner runs them', 
 });
 
 it('says why in each language', () => {
-  for (const language of ['en', 'fr', 'de', 'it', 'es', 'zh', 'ja'] as const) {
+  for (const language of LANGUAGES) {
     setChoice(language);
     const texts = ['for-evo', 'for-original-nbt', 'for-entrynav2'].map(code => describeError(new ProtocolError(code)));
     expect(new Set([...texts, describeError(new ProtocolError('bad-reply'))]).size).toBe(4);

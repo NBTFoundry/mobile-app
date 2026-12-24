@@ -17,7 +17,7 @@ the Keystore, bounded untrusted input, the car's network held and released).
 | `src/protocol/` | Wire formats and parsers, including bounded package artwork reads in `packageIcon.ts`; changes shared with the car: `bridge-change` skill |
 | `src/car/` | Running actions on the car; `messages.ts` maps every error class and code to a fixed text |
 | `src/bugreport/` | More › Report a problem: the report's text and rules shared with the intake, masking, the queue and sending (`docs/bug-reports.md`); an intake change goes with `crash-intake` |
-| `src/i18n/` | Seven catalogs: `gui-text` skill |
+| `src/i18n/` | Thirteen catalogs: `gui-text` skill |
 
 Rules:
 
@@ -48,7 +48,7 @@ Rules:
   `release-notes`), not `yarn ota` (`docs/updates.md`).
 - `yarn ota` also sends the JavaScript to the previous store build: code that
   needs native code it lacks checks for it, or raises `updates.oldestBuild`.
-- Every user-visible text in all seven languages (`gui-text`).
+- Every user-visible text in every language (`gui-text`).
 
 Tests: Jest in `tests/`, with `expo-file-system`, `../modules/car-link` and
 `../src/protocol/packageHeader` mocked as in `tests/library.test.ts` and

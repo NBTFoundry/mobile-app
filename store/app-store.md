@@ -64,7 +64,7 @@ NBT Manager puts new apps on the iDrive screen of a BMW, a MINI or a Toyota GR S
 • Your car's look: the app takes the BMW, MINI or Supra theme of the car you select, in light or dark, or the one you choose.
 • First install: put NBT Manager on a car over a Wi-Fi ENET adapter, or an ENET cable with a USB Ethernet adapter.
 • With the HA Bridge app on the car: your car's values in your own Home Assistant, sent from the phone while this app is open and linked to the car.
-• English, French, German, Italian, Spanish, Chinese and Japanese.
+• English, French, German, Italian, Spanish, Portuguese, Polish, Czech, Russian, Chinese (Simplified and Traditional), Japanese and Korean.
 
 Requires a car with a BMW NBT EVO head unit (iDrive 6, the home screen of large tiles) or, in beta, an NBT (iDrive 4, the home screen of a vertical list) or EntryNav2 head unit. Install NBT Manager on it from this app or with the free desktop installer (Windows, macOS, Linux) and an ENET cable. Some cars, the Toyota GR Supra among them, must be coded for apps first, and an EntryNav2 needs its SSH access unlocked first, which this app does not do. No account, no ads. Basic app launch counts are sent on start. Start-up times, crashes and scrubbed car crash reports are shared to fix problems and can be turned off in More › Settings. Home Assistant is off until you enter your own server: the car's values, its position included, then go only there. PCSX crash diagnostics can include emulation settings, disc slot, save-state status, and emulated memory access addresses.
 

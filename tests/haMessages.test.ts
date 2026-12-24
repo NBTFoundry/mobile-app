@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Home Assistant's failures as fixed texts, in the language shown; never the server's own. */
 import { describeError } from '../src/car/messages';
-import { setChoice } from '../src/i18n';
+import { LANGUAGES, setChoice } from '../src/i18n';
 import { HaError, type HaErrorCode } from '../src/protocol/homeAssistant';
 
 jest.mock('expo-file-system', () => ({ Paths: { document: 'doc' }, File: class {}, Directory: class {} }));
@@ -13,7 +13,7 @@ afterEach(() => setChoice('auto'));
 it('says every Home Assistant failure in each language', () => {
   const codes: HaErrorCode[] = ['bad-url', 'not-https', 'credentials', 'local', 'bad-token', 'unauthorized', 'not-found',
     'network', 'timeout', 'status', 'reply'];
-  for (const language of ['en', 'fr', 'de', 'it', 'es', 'zh', 'ja'] as const) {
+  for (const language of LANGUAGES) {
     setChoice(language);
     const texts = codes.map(code => describeError(new HaError(code, code === 'status' ? 502 : undefined)));
     expect(new Set(texts).size).toBe(codes.length);

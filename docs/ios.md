@@ -74,7 +74,7 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
   the Hotspot Configuration and Multicast Networking entitlements:
   `com.apple.developer.networking.HotspotConfiguration` and
   `com.apple.developer.networking.multicast`); no Face ID text (SecureStore without
-  authentication); the permission texts in the seven languages (`locales`).
+  authentication); the permission texts in every language (`locales`).
 - `scripts/build-installer-core-ios.sh` & `.github/workflows/release.yml`: builds `nbt_installerFFI.xcframework`
   and the UniFFI Swift binding for iOS builds on macOS CI and store releases.
 - Privacy and storage (`src/store/cars.ts`, `src/store/iosStorage.ts`, `src/store/library.ts`,
@@ -82,7 +82,7 @@ Checked against Apple's documentation and developer forums (2 Dec), not on an iP
   `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; fresh iOS installs wipe leftover Keychain cars and keys
   while upgrades tighten existing records in place; `Documents/` and `library/` are marked
   excluded from backups.
-- Car tab onboarding (`src/screens/CarScreen.tsx`): iOS copy in seven languages pointing to the
+- Car tab onboarding (`src/screens/CarScreen.tsx`): iOS copy in every language pointing to the
   desktop installer, with Wi-Fi QR and USB pairing.
 - Navigation (`src/ui/EdgeSwipeBack.tsx`): left-edge swipe-back on pushed screens on iOS.
 - The home-screen icon in light, dark and tinted (iOS 18 and later; `scripts/ios_icons.py` draws

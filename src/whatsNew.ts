@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** What changed, shown once after an update (WhatsNewSheet). With each store release that brings
- * something to tell: raise WHATS_NEW_ID and replace the items (i18n keys, seven languages). */
+ * something to tell: raise WHATS_NEW_ID and replace the items (i18n keys, every language). */
 import type { Key } from './i18n';
 
 export const WHATS_NEW_ID = 6;

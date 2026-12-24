@@ -41,8 +41,8 @@ install it, update it; picking a local file still works (More › Downloads). On
 without NBT Manager, **Install NBT Manager on a car** installs it over a Wi-Fi ENET adapter, or the ENET cable on a USB Ethernet adapter with Ethernet tethering on.
 
 Expo SDK 58, React Native 0.88, Android 10 and later, iOS 16.4 and later ([docs/ios.md](docs/ios.md)), application id
-`org.nbtfoundry.manager`. In English, French, German, Italian, Spanish, Chinese and
-Japanese, following the phone's language (English for any other); More › Language
+`org.nbtfoundry.manager`. In English, French, German, Italian, Spanish, Portuguese, Polish, Czech,
+Russian, Chinese (Simplified and Traditional), Japanese and Korean, following the phone's language (English for any other); More › Language
 chooses one ([docs/ui.md](docs/ui.md)). Small updates reach the app between store builds:
 it downloads them by itself and starts them the next time it opens; analytics (start-up times, crashes) and scrubbed car crash reports can be turned off in More
 ([docs/updates.md](docs/updates.md), [docs/crash-upload.md](docs/crash-upload.md)). With HA Bridge on the car, More › Home Assistant
