@@ -86,7 +86,7 @@ describe('languages', () => {
 
   it('turns failures and the car’s states into the language shown', () => {
     setChoice('fr');
-    expect(describeError(new LinkError('refused'))).toBe('La voiture n’a pas répondu. Ouvrez App Manager sur la voiture.');
+    expect(describeError(new LinkError('refused'))).toBe('La voiture n’a pas répondu. Ouvrez App Manager dans la voiture.');
     expect(describeError(new Error('raw native text'))).toBe('Une erreur s’est produite.');
     expect(describeStatus({ state: 'failed', message: 'Update failed; previous application restored' }))
       .toBe('La voiture a signalé un échec. Update failed; previous application restored.');
@@ -101,22 +101,22 @@ describe('languages', () => {
     expect(describeInstall({ state: 'installing', message: 'Checking application health' }, { steps: ['receive', 'unpack', 'check'], done: 2, active: true }))
       .toBe('La voiture vérifie que l’application fonctionne.');
     expect(describeInstall({ state: 'installing', message: 'Anything' }, { steps: ['receive', 'install'], done: 1, active: true }))
-      .toBe('Installation sur la voiture.');
+      .toBe('Installation dans la voiture.');
     expect(describeInstall({ state: 'verified', message: 'Review and confirm on the car' }, { steps: ['receive', 'unpack'], done: 1, active: false }))
-      .toBe('Confirmez sur la voiture.');
+      .toBe('Confirmez dans la voiture.');
     expect(describeInstall({ state: 'installed', message: 'NBT Manager 0.43.0 starts in a moment' }, { steps: ['receive', 'install'], done: 1, active: true }))
       .toBe(t('op.managerRestarting'));
     expect(describeInstall({ state: 'installed', message: 'Update installed' }, { steps: ['receive', 'unpack', 'check'], done: 3, active: false }))
       .toBe('Installé.');
     expect(describeOpening({ kind: 'by-hand', reason: 'moving' }))
-      .toBe('Arrêtez d’abord la voiture. Ouvrez App Manager sur la voiture ; l’action continue dès son ouverture.');
+      .toBe('Arrêtez d’abord la voiture. Ouvrez App Manager dans la voiture ; l’action continue dès son ouverture.');
     expect(describeError(new CarError(413, 'phone-size')))
-      .toBe('Trop grand pour être envoyé depuis un téléphone. Importez-le depuis une clé USB dans la voiture.');
-    expect(describeError(new CarError(404, 'app'))).toBe('Cette application ne prend pas de fichiers.');
+      .toBe('Trop volumineux pour être envoyé depuis un téléphone. Importez-le depuis une clé USB dans la voiture.');
+    expect(describeError(new CarError(404, 'app'))).toBe('Cette application n’utilise pas de fichiers.');
     // An older manager has no files routes.
-    expect(describeError(new CarError(404, 'route'))).toBe('Mettez à jour NBT Manager sur la voiture.');
+    expect(describeError(new CarError(404, 'route'))).toBe('Mettez à jour NBT Manager dans la voiture.');
     setChoice('zh');
-    expect(connectError('no-wifi')).toBe('请先连接适配器的 Wi-Fi，或插入线缆并开启以太网网络共享。');
+    expect(connectError('no-wifi')).toBe('请先连接适配器的 Wi-Fi，或插上 ENET 线并开启以太网网络共享。');
     expect(reduce(initialState(), { type: 'log', kind: 'system', uri: null, size: 0 }, 0).result).toBe('无法保存iDrive 日志。');
   });
 
