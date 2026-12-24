@@ -814,7 +814,7 @@ export const pl: Messages = {
   'update.builtIn': 'Wersja z instalacji',
   'update.dated': 'Zaktualizowano {date}',
   'update.off': 'Wyłączone w tej wersji',
-  'update.bar': 'Aktualizacja aplikacji gotowa',
+  'update.bar': 'Aktualizacja gotowa',
   'update.barDetail': 'Zadziała przy następnym otwarciu aplikacji.',
   'update.barRestart': 'Uruchom ponownie',
   'storeBuild.title': 'Nowa wersja jest w Google Play',

@@ -813,7 +813,7 @@ export const cs: Messages = {
   'update.builtIn': 'Jak byla nainstalována',
   'update.dated': 'Aktualizováno {date}',
   'update.off': 'V tomto sestavení vypnuto',
-  'update.bar': 'Aktualizace aplikace je připravená',
+  'update.bar': 'Aktualizace připravena',
   'update.barDetail': 'Použije se při příštím otevření aplikace.',
   'update.barRestart': 'Restartovat',
   'storeBuild.title': 'Na Google Play je nová verze',
