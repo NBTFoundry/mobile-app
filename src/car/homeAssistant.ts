@@ -30,6 +30,7 @@ async function poll(car: CarRecord): Promise<HaPoll> {
 const forwarder = createForwarder({
   poll,
   send: request => callHa(request),
+  read: request => callHa(request, true),
   now: () => Date.now(),
   onStatus: status => {
     shown = status;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Home Assistant's REST API, as the forward of HA Bridge's values uses it: the address checked,
- * the states set for a car's values (`POST /api/states/<entity>`), the test (`GET /api/`), and
+ * the states set for a car's values (`POST /api/states/<entity>`), its zones, which name the place
+ * the car is at (`POST /api/template`), the test (`GET /api/`), and
  * every failure as a fixed code. The token is only ever put in the Authorization header. */
 import { HA_SENSORS, type HaRow } from './haBridge';
 
@@ -19,6 +20,10 @@ export const HA_TOKEN_MAX = 1024;
 export const HA_TIMEOUT_MS = 8000;
 /** The test's answer is a line of JSON; anything longer is not Home Assistant's. */
 const REPLY_MAX = 4096;
+const ZONES_REPLY_MAX = 64 * 1024;
+const ZONES_MAX = 200;
+/** Home Assistant's own limit for a state. */
+const STATE_MAX = 255;
 
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const PATH = /^(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%-]*)*$/;
@@ -90,10 +95,10 @@ export type HaState = { entityId: string; state: string; attributes: Record<stri
 
 const inRange = (value: number, limit: number) => Number.isFinite(value) && Math.abs(value) <= limit;
 
-/** The states for a car's values: a sensor each, and the car on the map when it has a position. */
+/** The states for a car's values: a sensor each. The car on the map is `haTracker`. */
 export function haStates(carName: string, rows: readonly HaRow[]): HaState[] {
   const car = carSlug(carName);
-  const states: HaState[] = rows.map(({ key, value }) => {
+  return rows.map(({ key, value }) => {
     const sensor: { unit: string; deviceClass?: string; stateClass?: string } = HA_SENSORS[key];
     const attributes: Record<string, string> = { friendly_name: `${carName} ${key.replace(/_/g, ' ')}`,
       unit_of_measurement: sensor.unit };
@@ -101,13 +106,40 @@ export function haStates(carName: string, rows: readonly HaRow[]): HaState[] {
     if (sensor.stateClass) attributes.state_class = sensor.stateClass;
     return { entityId: `sensor.${car}_${key}`, state: value, attributes };
   });
+}
+
+/** A zone of Home Assistant: `home` for its zone.home, else its name; the radius in metres. */
+export type HaZone = { state: string; latitude: number; longitude: number; radius: number };
+export type HaPosition = { latitude: number; longitude: number };
+
+export function haPosition(rows: readonly HaRow[]): HaPosition | undefined {
   const latitude = Number(rows.find(r => r.key === 'latitude')?.value);
   const longitude = Number(rows.find(r => r.key === 'longitude')?.value);
-  if (inRange(latitude, 90) && inRange(longitude, 180)) {
-    states.push({ entityId: `device_tracker.${car}`, state: 'unknown',
-      attributes: { latitude, longitude, source_type: 'gps', friendly_name: carName } });
-  }
-  return states;
+  return inRange(latitude, 90) && inRange(longitude, 180) ? { latitude, longitude } : undefined;
+}
+
+/** Metres between two positions, on a sphere: within 0.5 % of Home Assistant's own. */
+function distance(a: HaPosition, b: HaPosition): number {
+  const rad = Math.PI / 180;
+  const h = Math.sin((b.latitude - a.latitude) * rad / 2) ** 2
+    + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin((b.longitude - a.longitude) * rad / 2) ** 2;
+  return 2 * 6_371_009 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Where the car is, as Home Assistant says it for its own trackers: the smallest zone around
+ * it (the nearest of equal ones), `not_home` outside all. `unknown` only without the zones: a
+ * tracker that stays there has no history and no person follows it. */
+export function placeState(at: HaPosition, zones: readonly HaZone[] | undefined): string {
+  if (!zones) return 'unknown';
+  const [zone] = zones.map(z => ({ z, away: distance(at, z) })).filter(({ z, away }) => away < z.radius)
+    .sort((a, b) => a.z.radius - b.z.radius || a.away - b.away);
+  return zone?.z.state ?? 'not_home';
+}
+
+/** The car on the map. */
+export function haTracker(carName: string, at: HaPosition, zones: readonly HaZone[] | undefined): HaState {
+  return { entityId: `device_tracker.${carSlug(carName)}`, state: placeState(at, zones),
+    attributes: { ...at, source_type: 'gps', friendly_name: carName } };
 }
 
 export type HaRequest = { url: string; method: 'GET' | 'POST'; headers: Record<string, string>; body?: string };
@@ -117,6 +149,37 @@ export function stateRequest(base: string, token: string, state: HaState): HaReq
   return { url: `${base}/api/states/${state.entityId}`, method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ state: state.state, attributes: state.attributes }) };
+}
+
+/** The zones as JSON. Setting a state needs an administrator's token, as this does. */
+const ZONES_TEMPLATE = '{% set ns = namespace(z=[]) %}{% for s in states.zone %}'
+  + "{% set ns.z = ns.z + [[s.entity_id, s.name, s.attributes.get('latitude'), s.attributes.get('longitude'), "
+  + "s.attributes.get('radius'), s.attributes.get('passive', false)]] %}{% endfor %}{{ ns.z | tojson }}";
+
+export function zonesRequest(base: string, token: string): HaRequest {
+  return { url: `${base}/api/template`, method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ template: ZONES_TEMPLATE }) };
+}
+
+/** The zones in Home Assistant's answer, passive ones (for automations only) and malformed ones
+ * left out; HaError `reply` when it is no list. */
+export function readZones(text: string): HaZone[] {
+  let list: unknown;
+  try {
+    list = text.length <= ZONES_REPLY_MAX ? JSON.parse(text) : undefined;
+  } catch {
+    list = undefined;
+  }
+  if (!Array.isArray(list)) throw new HaError('reply');
+  return list.slice(0, ZONES_MAX).flatMap((item: unknown): HaZone[] => {
+    if (!Array.isArray(item)) return [];
+    const [id, name, latitude, longitude, radius, passive] = item as unknown[];
+    if (typeof id !== 'string' || typeof name !== 'string' || !name || name.length > STATE_MAX || passive === true
+      || typeof latitude !== 'number' || !inRange(latitude, 90) || typeof longitude !== 'number' || !inRange(longitude, 180)
+      || typeof radius !== 'number' || !(radius > 0)) return [];
+    return [{ state: id === 'zone.home' ? 'home' : name, latitude, longitude, radius }];
+  });
 }
 
 /** Asks whether the API answers with this token. */

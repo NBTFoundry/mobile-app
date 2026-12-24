@@ -3,7 +3,8 @@
 import type { Widget } from '../src/protocol/companion';
 import { HA_MARKER, readHaRows } from '../src/protocol/haBridge';
 import {
-  HaError, callHa, carSlug, checkHaToken, checkHaUrl, haStates, pingRequest, stateRequest, testHa, type Fetcher,
+  HaError, callHa, carSlug, checkHaToken, checkHaUrl, haPosition, haStates, haTracker, pingRequest, placeState, readZones,
+  stateRequest, testHa, zonesRequest, type Fetcher, type HaZone,
 } from '../src/protocol/homeAssistant';
 
 const text = (t: string): Widget => ({ kind: 'text', text: t });
@@ -55,7 +56,7 @@ describe('entities', () => {
     expect(carSlug('')).toBe('nbt_car');
   });
 
-  it('gives each value its unit and classes, and the car its position', () => {
+  it('gives each value its unit and classes', () => {
     const states = haStates('My BMW', [
       { key: 'fuel_level', value: '38' }, { key: 'odometer', value: '12345' }, { key: 'latitude', value: '48.137154' },
       { key: 'longitude', value: '-11.5' }, { key: 'doors_open', value: '1' },
@@ -71,8 +72,6 @@ describe('entities', () => {
         unit_of_measurement: '°' } },
       { entityId: 'sensor.my_bmw_doors_open', state: '1', attributes: { friendly_name: 'My BMW doors open',
         unit_of_measurement: 'doors', state_class: 'measurement' } },
-      { entityId: 'device_tracker.my_bmw', state: 'unknown', attributes: { latitude: 48.137154, longitude: -11.5,
-        source_type: 'gps', friendly_name: 'My BMW' } },
     ]);
     const temperature = haStates('M', [{ key: 'coolant_temperature', value: '90' }, { key: 'speed', value: '50' },
       { key: 'battery', value: '80' }, { key: 'electric_range', value: '30' }]);
@@ -83,10 +82,47 @@ describe('entities', () => {
 
   it('puts the car on the map only with both numbers in range', () => {
     const tracker = (rows: { key: 'latitude' | 'longitude'; value: string }[]) =>
-      haStates('C', rows).some(s => s.entityId === 'device_tracker.c');
+      haPosition(rows) !== undefined;
     expect(tracker([{ key: 'latitude', value: '48.1' }])).toBe(false);
     expect(tracker([{ key: 'latitude', value: '91' }, { key: 'longitude', value: '2' }])).toBe(false);
     expect(tracker([{ key: 'latitude', value: '-90' }, { key: 'longitude', value: '180' }])).toBe(true);
+  });
+});
+
+describe('the place of the car', () => {
+  const home: HaZone = { state: 'home', latitude: 48.1, longitude: 11.5, radius: 100 };
+  const town: HaZone = { state: 'Town', latitude: 48.1, longitude: 11.5, radius: 5000 };
+  const work: HaZone = { state: 'Work', latitude: 48.2, longitude: 11.5, radius: 200 };
+
+  it('is the smallest zone around it, not_home outside all, unknown only without the zones', () => {
+    const zones = [town, home, work];
+    expect(placeState({ latitude: 48.1008, longitude: 11.5 }, zones)).toBe('home'); // 89 m away
+    expect(placeState({ latitude: 48.101, longitude: 11.5 }, zones)).toBe('Town'); // 111 m
+    expect(placeState({ latitude: 48.2, longitude: 11.502 }, zones)).toBe('Work'); // 148 m, on a shorter degree
+    expect(placeState({ latitude: 47, longitude: 11.5 }, zones)).toBe('not_home');
+    expect(placeState({ latitude: 47, longitude: 11.5 }, [])).toBe('not_home');
+    expect(placeState({ latitude: 48.1, longitude: 11.5 }, undefined)).toBe('unknown');
+    // Of two equal zones, the nearer.
+    expect(placeState({ latitude: 48.1004, longitude: 11.5 }, [{ ...home, state: 'Far', latitude: 48.0998 }, home])).toBe('home');
+  });
+
+  it('is the state of the tracker, its position in the attributes', () => {
+    expect(haTracker('My BMW', { latitude: 48.1, longitude: 11.5 }, [home])).toEqual({ entityId: 'device_tracker.my_bmw',
+      state: 'home', attributes: { latitude: 48.1, longitude: 11.5, source_type: 'gps', friendly_name: 'My BMW' } });
+  });
+
+  it('reads the zones of Home Assistant, passive and malformed ones left out', () => {
+    const request = zonesRequest('https://h.example.com', TOKEN);
+    expect(request).toMatchObject({ url: 'https://h.example.com/api/template', method: 'POST' });
+    expect(JSON.parse(request.body!)).toEqual({ template: expect.stringContaining('states.zone') });
+    expect(readZones(JSON.stringify([
+      ['zone.home', 'Our house', 48.1, 11.5, 100, false], ['zone.work', 'Work', 48.2, 11.5, 200.5, false],
+      ['zone.quiet', 'Quiet', 48, 11, 100, true], ['zone.gone', 'Gone', null, null, null, false], ['zone.x', '', 1, 1, 1, false],
+      ['zone.long', 'n'.repeat(256), 1, 1, 1, false], ['zone.flat', 'Flat', 1, 1, 0, false], ['zone.off', 'Off', 91, 1, 1, false], 7,
+    ]))).toEqual([{ state: 'home', latitude: 48.1, longitude: 11.5, radius: 100 },
+      { state: 'Work', latitude: 48.2, longitude: 11.5, radius: 200.5 }]);
+    expect(readZones('[]')).toEqual([]);
+    for (const bad of ['', '{}', 'null', '<html>', `[${' '.repeat(70_000)}]`]) expect(() => readZones(bad)).toThrow(HaError);
   });
 });
 

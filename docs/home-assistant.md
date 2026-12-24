@@ -33,8 +33,15 @@ token and turns it on. Nothing goes to NBTFoundry.
   `unit_of_measurement`, `device_class`, `state_class` (`HA_SENSORS`).
   `<car>` is the car's name in lower case, `_` for each run of other
   characters, `nbt_car` when none is left.
-- With latitude and longitude: `device_tracker.<car>`, state `unknown`,
-  attributes `latitude`, `longitude`, `source_type: gps`, `friendly_name`.
+- With latitude and longitude: `device_tracker.<car>`, attributes `latitude`,
+  `longitude`, `source_type: gps`, `friendly_name`. Its state is what Home
+  Assistant gives its own trackers: `home` in `zone.home`, the zone's name in
+  another (the smallest around the car), else `not_home`. Home Assistant does
+  not work a posted state out itself, so the phone does, from the zones
+  (`POST <address>/api/template`, read with a position only, every 5 minutes,
+  kept in memory, never to the car or NBTFoundry). It is `unknown` only while
+  the zones cannot be read: such a tracker has no history, and a person
+  linked to it ignores it.
 
 ## When (`car/haForward.ts`, `car/homeAssistant.ts`)
 

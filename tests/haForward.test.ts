@@ -23,6 +23,8 @@ function setup() {
   const pending: { resolve: () => void; reject: (error: unknown) => void }[] = [];
   let hold = false;
   let fail: unknown;
+  const asked: HaRequest[] = [];
+  let zones: () => Promise<string> = async () => '[["zone.home","Home",48.1,11.5,100,false]]';
   const statuses: HaForwardStatus[] = [];
   const forwarder = createForwarder({
     poll: async c => { polls.push(c); return next; },
@@ -32,11 +34,14 @@ function setup() {
       if (!hold) return Promise.resolve();
       return new Promise<void>((resolve, reject) => pending.push({ resolve, reject }));
     },
+    read: request => { asked.push(request); return zones(); },
     now: () => Date.now(),
     onStatus: status => statuses.push(status),
   });
   return {
-    forwarder, polls, sent, pending, statuses,
+    forwarder, polls, sent, pending, statuses, asked,
+    giveZones: (answer: () => Promise<string>) => { zones = answer; },
+    places: () => sent.filter(r => r.url.includes('/device_tracker.')).map(r => JSON.parse(r.body!).state as string),
     show: (poll: HaPoll) => { next = poll; },
     holdAnswers: (on: boolean) => { hold = on; },
     failWith: (error: unknown) => { fail = error; },
@@ -77,6 +82,81 @@ it('sends every value again after 5 minutes', async () => {
   expect(f.sent).toHaveLength(4);
   await jest.advanceTimersByTimeAsync(HA_POLL_MS);
   expect(f.sent).toHaveLength(8);
+});
+
+it('says where the car is, so that its place has a history', async () => {
+  const f = setup();
+  const at = (latitude: string) => f.show(page('speed=50', `latitude=${latitude}`, 'longitude=11.5'));
+  at('48.1');
+  f.forwarder.update(ON);
+  await flush();
+  expect(f.places()).toEqual(['home']);
+  for (const latitude of ['48.2', '48.3', '48.1']) {
+    at(latitude);
+    await jest.advanceTimersByTimeAsync(HA_POLL_MS);
+  }
+  expect(f.places()).toEqual(['home', 'not_home', 'not_home', 'home']);
+  expect(f.asked.map(r => r.url)).toEqual(['https://ha.example.com/api/template']); // the zones once
+  // A zone added in Home Assistant counts after 5 minutes.
+  f.giveZones(async () => '[["zone.garage","Garage",48.1,11.5,50,false]]');
+  await jest.advanceTimersByTimeAsync(HA_REFRESH_MS);
+  expect(f.asked).toHaveLength(2);
+  expect(f.places().at(-1)).toBe('Garage');
+});
+
+it('asks for no zones without a position', async () => {
+  const f = setup();
+  f.forwarder.update(ON);
+  await jest.advanceTimersByTimeAsync(HA_REFRESH_MS);
+  expect(f.asked).toEqual([]);
+});
+
+it('sends the other values without waiting for the zones, and the place without them when they fail', async () => {
+  const f = setup();
+  f.show(page('speed=50', 'latitude=48.1', 'longitude=11.5'));
+  let refuse: (error: unknown) => void = () => undefined;
+  f.giveZones(() => new Promise((_, reject) => { refuse = reject; }));
+  f.forwarder.update(ON);
+  await flush();
+  expect(f.entities()).toContain('sensor.my_bmw_speed');
+  expect(f.places()).toEqual([]);
+  await jest.advanceTimersByTimeAsync(HA_POLL_MS);
+  expect(f.asked).toHaveLength(1); // one read at a time
+  refuse(new HaError('status', 400));
+  await flush();
+  expect(f.places()).toEqual(['unknown']);
+  expect(f.forwarder.status().error).toBeUndefined();
+  // Asked again a minute later; a later failure keeps the zones.
+  f.giveZones(async () => '[["zone.home","Home",48.1,11.5,100,false]]');
+  await jest.advanceTimersByTimeAsync(HA_PAUSE_MS + HA_POLL_MS);
+  expect(f.places()).toEqual(['unknown', 'home']);
+  f.giveZones(async () => 'no list');
+  await jest.advanceTimersByTimeAsync(HA_REFRESH_MS * 2);
+  expect(new Set(f.places().slice(1))).toEqual(new Set(['home']));
+});
+
+it('drops the zones of an address no longer used, and a place found after it was turned off', async () => {
+  const f = setup();
+  f.show(page('latitude=48.1', 'longitude=11.5'));
+  let answer: (text: string) => void = () => undefined;
+  f.giveZones(() => new Promise(resolve => { answer = resolve; }));
+  f.forwarder.update(ON);
+  await flush();
+  f.giveZones(async () => '[]');
+  f.forwarder.update({ ...ON, url: 'https://ha2.example.com' });
+  answer('[["zone.home","Home",48.1,11.5,100,false]]');
+  await jest.advanceTimersByTimeAsync(HA_POLL_MS);
+  expect(f.places()).toEqual(['not_home']);
+  expect(f.sent.filter(r => r.url.includes('device_tracker')).map(r => new URL(r.url).host)).toEqual(['ha2.example.com']);
+  const g = setup();
+  g.show(page('latitude=48.1', 'longitude=11.5'));
+  g.giveZones(() => new Promise(resolve => { answer = resolve; }));
+  g.forwarder.update(ON);
+  await flush();
+  g.forwarder.update({ ...ON, on: false });
+  answer('[]');
+  await flush();
+  expect(g.places()).toEqual([]);
 });
 
 it('keeps one request at a time per entity', async () => {

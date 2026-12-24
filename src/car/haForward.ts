@@ -3,14 +3,18 @@
  * HA Bridge's values to Home Assistant, decided here without React Native (car/homeAssistant.ts
  * gives it the phone's state). While it is on with an address and a token, the app in front and
  * linked to a car with HA Bridge, the car's page is read every 5 s; a value goes to Home
- * Assistant when it changed, and again every 5 minutes, one request at a time per entity. The
+ * Assistant when it changed, and again every 5 minutes, one request at a time per entity. With a
+ * position, Home Assistant's zones are read as often, to say where the car is. The
  * car gives no values (HA Bridge not running, no page): read again after 30 s. Home Assistant
  * fails: nothing is read or sent for a minute. Off: nothing is read or sent. Send now reads the
  * car at once and sends every value, the minute's wait cut short.
  */
 import type { Widget } from '../protocol/companion';
 import { readHaRows, type HaRow } from '../protocol/haBridge';
-import { HaError, haStates, stateRequest, type HaErrorCode, type HaRequest } from '../protocol/homeAssistant';
+import {
+  HaError, haPosition, haStates, haTracker, readZones, stateRequest, zonesRequest,
+  type HaErrorCode, type HaRequest, type HaState, type HaZone,
+} from '../protocol/homeAssistant';
 import type { CarRecord } from '../store/cars';
 
 export const HA_POLL_MS = 5000;
@@ -46,6 +50,8 @@ export type HaForwardStatus = {
 export type HaForwardDeps = {
   poll: (car: CarRecord) => Promise<HaPoll>;
   send: (request: HaRequest) => Promise<unknown>;
+  /** As `send`, with the answer's text. */
+  read: (request: HaRequest) => Promise<string>;
   now: () => number;
   onStatus: (status: HaForwardStatus) => void;
 };
@@ -65,6 +71,10 @@ export function createForwarder(deps: HaForwardDeps) {
   /** Per entity, what it was last sent with and when. */
   const last = new Map<string, { key: string; at: number }>();
   const sending = new Set<string>();
+  /** Home Assistant's zones (undefined: it did not give them), until when they hold, and the
+   * read under way. */
+  let zones: { list?: readonly HaZone[]; until: number } | undefined;
+  let zonesRead: Promise<readonly HaZone[] | undefined> | undefined;
 
   function publish(change: Partial<HaForwardStatus>): void {
     const next = { ...status, ...change };
@@ -103,29 +113,62 @@ export function createForwarder(deps: HaForwardDeps) {
     later(HA_IDLE_MS, mine);
   }
 
+  function failed(error: unknown): void {
+    pausedUntil = deps.now() + HA_PAUSE_MS;
+    const code = error instanceof HaError ? error.code : 'network';
+    const errorStatus = error instanceof HaError ? error.status : undefined;
+    publish({ error: code, errorStatus, lastError: { code, status: errorStatus, at: deps.now() } });
+  }
+
+  /** The zones, read again after 5 minutes, or a minute after a failure, which keeps those read
+   * before and is not shown: the values sent next meet it too. */
+  function readZonesNow(url: string, token: string): Promise<readonly HaZone[] | undefined> {
+    if (zonesRead) return zonesRead;
+    if (zones && deps.now() < zones.until) return Promise.resolve(zones.list);
+    const mine = server;
+    const take = (list: readonly HaZone[] | undefined, ms: number) => {
+      if (mine === server) { zones = { list, until: deps.now() + ms }; zonesRead = undefined; }
+      return list;
+    };
+    const answer = deps.read(zonesRequest(url, token)).then(readZones)
+      .then(list => take(list, HA_REFRESH_MS), () => take(mine === server ? zones?.list : undefined, HA_PAUSE_MS));
+    zonesRead = answer;
+    return answer;
+  }
+
+  /** Sends one state when it changed or 5 minutes passed; settles when Home Assistant answered. */
+  async function sendState(url: string, token: string, state: HaState): Promise<void> {
+    const mine = server;
+    const id = state.entityId;
+    const key = JSON.stringify([state.state, state.attributes]);
+    const before = last.get(id);
+    if (sending.has(id) || (before?.key === key && deps.now() - before.at < HA_REFRESH_MS)) return;
+    sending.add(id);
+    try {
+      await deps.send(stateRequest(url, token, state));
+      if (mine !== server) return;
+      last.set(id, { key, at: deps.now() });
+      publish({ sent: status.sent + 1, lastSentAt: deps.now(), error: undefined, errorStatus: undefined });
+    } catch (error) {
+      if (mine === server) failed(error);
+    } finally {
+      sending.delete(id);
+    }
+  }
+
   /** Sends what changed; settles when Home Assistant answered them all. */
   function forward(carName: string, rows: readonly HaRow[]): Promise<unknown> {
     const { url, token } = inputs;
     if (!url || !token) return Promise.resolve();
     const mine = server;
-    const answers: Promise<unknown>[] = [];
-    for (const state of haStates(carName, rows)) {
-      const id = state.entityId;
-      const key = JSON.stringify([state.state, state.attributes]);
-      const before = last.get(id);
-      if (sending.has(id) || (before?.key === key && deps.now() - before.at < HA_REFRESH_MS)) continue;
-      sending.add(id);
-      answers.push(deps.send(stateRequest(url, token, state)).then(() => {
-        if (mine !== server) return;
-        last.set(id, { key, at: deps.now() });
-        publish({ sent: status.sent + 1, lastSentAt: deps.now(), error: undefined, errorStatus: undefined });
-      }, (error: unknown) => {
-        if (mine !== server) return;
-        pausedUntil = deps.now() + HA_PAUSE_MS;
-        const code = error instanceof HaError ? error.code : 'network';
-        const errorStatus = error instanceof HaError ? error.status : undefined;
-        publish({ error: code, errorStatus, lastError: { code, status: errorStatus, at: deps.now() } });
-      }).finally(() => sending.delete(id)));
+    const answers = haStates(carName, rows).map(state => sendState(url, token, state));
+    const at = haPosition(rows);
+    if (at) {
+      answers.push(readZonesNow(url, token).then(list => {
+        // Another address, turned off or a failure meanwhile: this position is not sent.
+        if (mine !== server || !inputs.on || pausedUntil > deps.now()) return undefined;
+        return sendState(url, token, haTracker(carName, at, list));
+      }));
     }
     return Promise.all(answers);
   }
@@ -138,6 +181,8 @@ export function createForwarder(deps: HaForwardDeps) {
     if (next.url !== before.url || next.token !== before.token) {
       server++;
       last.clear();
+      zones = undefined;
+      zonesRead = undefined;
       pausedUntil = 0;
       publish({ error: undefined, errorStatus: undefined, lastError: undefined });
     }
@@ -159,6 +204,7 @@ export function createForwarder(deps: HaForwardDeps) {
   async function sendNow(): Promise<void> {
     if (!reading()) return;
     last.clear();
+    if (zones) zones.until = 0;
     pausedUntil = 0;
     publish({ error: undefined, errorStatus: undefined });
     stop();
