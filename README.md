@@ -124,7 +124,7 @@ sequenceDiagram
   participant D as Driver (iDrive)
   participant C as NBT Manager (car)
   participant P as Phone app
-  D->>C: Settings → Pair a phone (60-second window)
+  D->>C: Settings → Pairing → Add phone (60-second window)
   C->>D: Wi-Fi QR code
   P->>C: scan the code, join the car's Wi-Fi
   P->>C: POST /v1/pair, signed with the new Keystore key

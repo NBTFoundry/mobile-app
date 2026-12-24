@@ -7,7 +7,7 @@ import { parseApps, parseAutostart, parseCrashes, parseKeys, parseManager, parse
 import { parseCompanion, type CompanionPage } from './companion';
 import { keyAddBody, type DeveloperKey } from './developerKey';
 import { parseSelfTest, type SelfTestReport } from './selfTest';
-import { CarError, type CarSession, type SavedReply } from './session';
+import { CarError, LinkError, type CarSession, type SavedReply } from './session';
 import { pairBody, pairingCode } from './signing';
 
 /** Set `cancelled` to stop following; the car keeps its own state. */
@@ -28,12 +28,25 @@ export const isTerminal = (state: StatusState) => TERMINAL.includes(state);
 
 export type Follow = { onStatus: (status: Status) => void; cancel: Cancel; wait: Wait };
 
+/** Polls lost in a row before the car counts as gone: an install keeps it busy for a while. */
+const LOST_POLLS = 2;
+
 /** Polls this key's last action until it ends, the deadline passes or the driver stops following. */
 export async function followStatus(session: CarSession, follow: Follow, deadlineMs: number): Promise<Status> {
   const started = Date.now();
+  let lost = 0;
   for (;;) {
     if (follow.cancel.cancelled) throw new StoppedFollowing();
-    const status = parseStatus((await session.ok('/v1/status')).body);
+    let reply;
+    try {
+      reply = await session.ok('/v1/status');
+    } catch (error) {
+      if (!(error instanceof LinkError) || error.code === 'stopped' || ++lost > LOST_POLLS) throw error;
+      await follow.wait(1000);
+      continue;
+    }
+    lost = 0;
+    const status = parseStatus(reply.body);
     follow.onStatus(status);
     if (isTerminal(status.state)) return status;
     if (Date.now() - started > deadlineMs) {

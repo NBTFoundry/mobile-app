@@ -26,7 +26,7 @@ If an over-the-air JavaScript update is available for your installed build:
 Start with **App Manager** open on the car (or **Open from phone** off/on as tested).
 
 1. **Pair (if not already paired):**
-   - On the car: **Settings › Pair a phone**.
+   - On the car: **Settings › Pairing › Add phone**.
    - On the phone: **Car › Pair a car** (or **Car › Switch or manage cars › Pair another car**), scan the car's QR code, accept Android's local-network prompt, verify the six digits match on both screens, and choose **Yes, pair** on the car.
    - **Expected:** **Car** shows `Connected` and lists the car's apps; mobile data stays available.
 2. **Download and install or update an app from Apps:**

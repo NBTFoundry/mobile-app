@@ -9,7 +9,7 @@ import { setSystemLocale, t, useLanguage } from './i18n';
 import { systemLocale } from './i18n/system';
 import { parsePairLink } from './protocol/pairLink';
 import { installerAvailable } from '../modules/car-install';
-import { HOME, back, depth, guardRoute, screenKey, type Route, type Tab } from './route';
+import { HOME, back, depth, guardRoute, shownKey, type Route, type Tab } from './route';
 import { useCableFollow } from './car/cableFollow';
 import { followHomeAssistant, setHaCars } from './car/homeAssistant';
 import { refreshApps } from './car/operations';
@@ -240,7 +240,7 @@ function App() {
         <View style={styles.back}><Button label={t('common.back')} kind="plain" onPress={state.back} /></View>
       ) : null}
       <EdgeSwipeBack enabled={Platform.OS === 'ios' && paged} onBack={state.back} style={styles.content}>
-        <Enter key={`${screenKey(route)}:${car?.id ?? ''}`} from={shown.from} style={styles.content}>{screen}</Enter>
+        <Enter key={shownKey(route, car?.id)} from={shown.from} style={styles.content}>{screen}</Enter>
       </EdgeSwipeBack>
       <WhatsNewSheet ready={ready} usedBefore={cars.length > 0 || library.length > 0} />
       {route.page === 'activity' || route.page === 'pairing' ? null

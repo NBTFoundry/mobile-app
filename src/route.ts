@@ -45,6 +45,11 @@ export function back(route: Route): Route | undefined {
 }
 
 /** Changes when another screen is shown, so its state starts afresh and it slides in. */
+/** The shown screen starts over for another car, except where the car is being added: pairing
+ * and the installer end on their own result. */
+export const shownKey = (route: Route, carId: string | undefined): string =>
+  route.page === 'pairing' || route.page === 'installer' ? screenKey(route) : `${screenKey(route)}:${carId ?? ''}`;
+
 export function screenKey(route: Route): string {
   return [route.tab, route.page ?? '', route.app ?? '', route.carId ?? '', route.section ?? '', route.tool ?? '',
     route.pairCode?.ssid ?? ''].join('/');

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Where Back leads, and when a screen counts as another one. */
-import { back, depth, guardRoute, screenKey, type Route } from '../src/route';
+import { back, depth, guardRoute, screenKey, shownKey, type Route } from '../src/route';
 
 it('goes back one level at a time, then to the first tab, then out of the app', () => {
   const section: Route = { tab: 'apps', app: 'doom', carId: 'c1', section: 'settings' };
@@ -36,6 +36,14 @@ it('names each screen apart', () => {
     { tab: 'car', page: 'pairing' }, { tab: 'car', page: 'pairing', pairCode: { ssid: 'DIRECT-car', passphrase: 'p' } },
   ] as Route[]).map(screenKey);
   expect(new Set(keys).size).toBe(keys.length);
+});
+
+it('starts a screen over for another car, but never the one that adds it', () => {
+  const apps: Route = { tab: 'apps' };
+  expect(shownKey(apps, 'c1')).not.toBe(shownKey(apps, 'c2'));
+  for (const page of ['pairing', 'installer'] as const) {
+    expect(shownKey({ tab: 'car', page }, undefined)).toBe(shownKey({ tab: 'car', page }, 'c1'));
+  }
 });
 
 it('drops the installer route when this build has no installer module', () => {
