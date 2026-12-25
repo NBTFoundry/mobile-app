@@ -6,7 +6,7 @@ import { changeAutostart, changeSetting, listApps, pairPhone, readAutostart, rea
   readSettings, realWait, removeApp, type Cancel, type Follow } from '../protocol/actions';
 import { pairHosts, reachManager, reachManagerUsb, type OpeningEvent } from '../protocol/opening';
 import type { Autostart, Setting, Status } from '../protocol/replies';
-import { CarError, CarSession, LinkError } from '../protocol/session';
+import { CarError, CarSession, LinkError, type Signer } from '../protocol/session';
 import { keyId } from '../protocol/signing';
 import type { WifiCode } from '../protocol/wifiCode';
 import { startActivity, updateActivity, type ActivityPhase } from '../store/activity';
@@ -73,8 +73,8 @@ const phaseOf = (status: Status): ActivityPhase =>
     : status.state === 'failed' ? 'failed' : 'refused';
 
 /** The worker if App Manager is open, else the door; both serve lists and settings. */
-export async function anyListener(car: CarRecord): Promise<CarSession> {
-  const { worker, door } = sessions(car);
+export async function anyListener(car: CarRecord, signer?: Signer): Promise<CarSession> {
+  const { worker, door } = sessions(car, signer);
   if (car.connection === 'usb') { await worker.probe(); return worker; }
   try {
     await worker.probe();

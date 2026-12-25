@@ -130,4 +130,12 @@ class RouteGuardTest {
     RouteGuard.checkUsb(cable, "GET", "/v1/apps")
     try { RouteGuard.checkUsb(cable, "GET", "/v1/wake"); fail("refused") } catch (e: LinkException) { assertEquals("not-allowed", e.message) }
   }
+
+  @Test fun aReaderKeyIsRegisteredOnEitherListenerAndByCable() {
+    for (port in listOf(8080, 8081)) {
+      assertEquals(Target("172.16.222.1", port, false), RouteGuard.check("172.16.222.1:$port", "POST", "/v1/reader", null))
+      refused("172.16.222.1:$port", "GET", "/v1/reader")
+    }
+    RouteGuard.checkUsb("usb:0123456789abcdef0123456789abcdef:worker", "POST", "/v1/reader")
+  }
 }

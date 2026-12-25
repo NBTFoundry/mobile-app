@@ -8,6 +8,12 @@ type DeviceKeyNative = {
   publicKey(alias: string): Promise<string | null>;
   sign(alias: string, text: string): Promise<string>;
   remove(alias: string): Promise<void>;
+  /** Android, builds that know them: the car's reader key (car/haReader.ts), which signs while the
+   * phone is locked, and only the request for HA Bridge's page. `create` and `remove` of the
+   * car's key remove it. The new one's public key. */
+  createReader?(alias: string): Promise<string>;
+  signReader?(alias: string, text: string): Promise<string>;
+  removeReader?(alias: string): Promise<void>;
   /** iOS only: deletes every car signing key created by this app (fresh-install cleanup). */
   removeAll?(): Promise<void>;
 };

@@ -60,8 +60,8 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
     its other values (fuel, ranges, mileage, battery, temperatures, speed, open doors), sent over
     HTTPS only to the Home Assistant server whose address the user enters (More › Home Assistant),
     only after they turn it on, while the app is open and linked to the car, and in the background
-    only if they also turn on Keep sending in the background (a notification with Stop shows the
-    whole time). The position is the car's, read from the car: the app asks for no location
+    only if they also turn on Keep sending in the background (while the phone is locked too; a
+    notification with Stop shows the whole time). The position is the car's, read from the car: the app asks for no location
     permission for it and never reads the phone's. NBTFoundry and its
     providers receive none of it; declared as collected, optional, not shared (the user's own
     server, at their request), purpose App functionality.
@@ -83,16 +83,16 @@ NBTFoundry is not affiliated with or endorsed by BMW AG, Toyota Motor Corporatio
     the app keeps reading the values the car's HA Bridge application publishes (fuel, range,
     mileage, battery, temperatures, speed, position, open doors) every 5 seconds and sends those
     that changed to the user's own Home Assistant server. It starts only while the app is on
-    screen, after the user turned on both switches and linked the car. A notification shows the
-    whole time what it does and has a Stop button. It ends on Stop, when either switch is turned
+    screen, after the user turned on both switches and linked the car, and goes on while the
+    phone is locked. A notification shows the whole time what it does and has a Stop button. It ends on Stop, when either switch is turned
     off, or 10 minutes after the car stops giving values."
   - Impact if deferred or interrupted: "The task must start at once and run without interruption:
     the car is reachable only while its link is held, and Android drops the car's Wi-Fi as soon as
     no running app holds it. Deferred, the car's values would be missing from the user's home
     automations for that drive and cannot be read later."
   - Video (a link the reviewer can open): More › Home Assistant, both switches turned on, the car
-    linked, the notification appearing, the app left for another one, a value changing in Home
-    Assistant, Stop tapped and the notification gone.
+    linked, the notification appearing, the app left for another one, the phone locked, a value
+    changing in Home Assistant, the phone unlocked, Stop tapped and the notification gone.
 - **Advertising ID:** no.
 - **Target audience:** 18 and over.
 - **Content rating:** utility; no user-generated content shown to others, no sharing of location, no purchases.

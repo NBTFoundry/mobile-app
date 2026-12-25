@@ -3,7 +3,7 @@
  * then read again every 2 s while shown and tapped, without an activity entry each. */
 import { readCompanion, readManagerPage, sendCompanionEvent } from '../protocol/actions';
 import type { CompanionPage } from '../protocol/companion';
-import { LinkError, type CarSession } from '../protocol/session';
+import { LinkError, type CarSession, type Signer } from '../protocol/session';
 import type { CarRecord } from '../store/cars';
 import { t } from '../i18n';
 import { describeError } from './messages';
@@ -17,24 +17,26 @@ export const COMPANION_POLL_MS = 2000;
 /** `unsupported`: no page (an application without one, or an older manager). */
 export type CompanionResult = { page: CompanionPage } | { unsupported: true } | { problem: string };
 
-/** The listener that answered last, per car: polls skip finding it again. */
+/** The listener that answered last, per car and key: polls skip finding it again. */
 const listeners = new Map<string, CarSession>();
 
 /** Runs on the listener that answered last; when it is gone (App Manager closed or
  * opened), on whichever answers now. */
-async function onListener<T>(car: CarRecord, run: (session: CarSession) => Promise<T>): Promise<T> {
-  const last = listeners.get(car.id);
+async function onListener<T>(car: CarRecord, run: (session: CarSession) => Promise<T>, signer?: Signer): Promise<T> {
+  const id = signer?.keyId ?? car.id;
+  const last = listeners.get(id);
   if (last) {
     try {
       return await run(last);
     } catch (error) {
-      listeners.delete(car.id);
+      // A locked phone sent nothing: the listener is still there.
+      if (!(error instanceof KeyError)) listeners.delete(id);
       if (!(error instanceof LinkError)) throw error;
     }
   }
-  const session = await anyListener(car);
+  const session = await anyListener(car, signer);
   const result = await run(session);
-  listeners.set(car.id, session);
+  listeners.set(id, session);
   return result;
 }
 
@@ -78,6 +80,12 @@ export function readHeldCompanion(car: CarRecord, app: string,
     .catch(error => ({ problem: describeError(error),
       ...(error instanceof KeyError && error.code === 'ERR_KEY_LOCKED' ? { locked: true as const } : {}) }));
 }
+
+/** As `readHeldCompanion`, signed with the car's reader key; null when the application has no page,
+ * undefined without a link. Throws what the key, the link or the car answered. */
+export const readHeldAsReader = (car: CarRecord, app: string, signer: Signer): Promise<CompanionPage | null | undefined> =>
+  serialized(turn => (turn.stillWanted()
+    ? onHeldLink(car, car => onListener(car, session => readCompanion(session, app), signer)) : Promise.resolve(undefined)));
 
 /** NBT Manager's own page, read as a poll; null from a manager without it. Throws what the
  * link or the car answered. */

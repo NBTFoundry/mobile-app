@@ -46,7 +46,7 @@ Russian, Chinese (Simplified and Traditional), Japanese and Korean, following th
 chooses one ([docs/ui.md](docs/ui.md)). Small updates reach the app between store builds:
 it downloads them by itself and starts them the next time it opens; analytics (start-up times, crashes) and scrubbed car crash reports can be turned off in More
 ([docs/updates.md](docs/updates.md), [docs/crash-upload.md](docs/crash-upload.md)). With HA Bridge on the car, More › Home Assistant
-sends the car's values to your own Home Assistant while the app is open and linked to the car (on Android also in the background, if you turn that on), off until set up
+sends the car's values to your own Home Assistant while the app is open and linked to the car (on Android also in the background and while the phone is locked, if you turn that on), off until set up
 ([docs/home-assistant.md](docs/home-assistant.md)).
 
 **Supported head units:** BMW NBT EVO (iDrive 6). The NBT (x86) and the EntryNav2

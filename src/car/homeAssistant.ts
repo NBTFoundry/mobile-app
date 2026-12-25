@@ -16,23 +16,30 @@ import { haToken, homeAssistant, loadHomeAssistant, subscribeHomeAssistant } fro
 import { readHeldCompanion } from './companion';
 import { createBackground, type BackgroundHost } from './haBackground';
 import { currentConnection, subscribeConnection } from './connection';
+import type { HaReader } from './haReader';
 import { createForwarder, type HaForwardStatus, type HaPoll } from './haForward';
 
 let shown: HaForwardStatus = { waiting: 'off', sent: 0 };
 const listeners = new Set<() => void>();
+
+/** The key that reads the page while the phone is locked (haReaderHost.ts, Android). */
+let reader: HaReader | undefined;
 
 async function poll(car: CarRecord): Promise<HaPoll> {
   const result = await readHeldCompanion(car, HA_BRIDGE_APP);
   if ('unheld' in result) return result;
   if ('problem' in result) {
     if (!('locked' in result)) return { car: 'problem' };
-    background.answered(false);
-    return { car: 'locked' };
+    const read = await reader?.read(car);
+    // Without a reader key the car answered, but the locked phone could not ask it for values.
+    if (!read || 'widgets' in read) background.answered(!!read);
+    return read ?? { car: 'locked' };
   }
   if ('unsupported' in result) return { car: 'unsupported' };
   if (!result.page.on) return { car: 'off' };
   background.answered(true);
   followBackground();
+  if (background.running()) reader?.ensure(car);
   return { widgets: result.page.widgets };
 }
 
@@ -54,6 +61,8 @@ const forwarder = createForwarder({
 });
 
 let cars: readonly CarRecord[] = [];
+/** The phone's cars and setting are read: before, nothing is known to be off or forgotten. */
+let carsKnown = false;
 let following = false;
 /** Undoes followHomeAssistant. */
 let unfollow = () => {};
@@ -68,11 +77,16 @@ function linkedCar(): CarRecord | undefined {
 const hasBridge = (car: CarRecord) => !!car.apps?.some(a => a.id === HA_BRIDGE_APP);
 const inFront = () => AppState.currentState === 'active';
 
-function followBackground(): void {
+/** Sending and going on in the background are both on and set up. */
+function wantsBackground(): boolean {
   const settings = homeAssistant();
+  return settings.on && !!settings.background && !!settings.url && !!haToken();
+}
+
+function followBackground(): void {
   const linked = linkedCar();
   background.update({ cars, status: shown, front: inFront(),
-    wanted: following && settings.on && !!settings.background && !!settings.url && !!haToken(),
+    wanted: following && wantsBackground(),
     linked: linked && { id: linked.id, bridge: hasBridge(linked) } });
 }
 
@@ -80,6 +94,7 @@ function evaluate(): void {
   followBackground();
   const settings = homeAssistant();
   const linked = linkedCar();
+  if (carsKnown && settings.ready) reader?.update({ wanted: wantsBackground(), cars, linked });
   forwarder.update({ on: following && settings.on, url: settings.url, token: haToken(), linked: !!linked,
     car: linked && hasBridge(linked) ? linked : undefined, active: inFront() || background.running() });
 }
@@ -87,6 +102,7 @@ function evaluate(): void {
 /** The paired cars as the app has them now (their names, connections and applications). */
 export function setHaCars(next: readonly CarRecord[]): void {
   cars = next;
+  carsKnown = true;
   evaluate();
 }
 
@@ -126,6 +142,9 @@ export function followHomeAssistant(): () => void {
 
 /** What lets the forward go on in the background (haBackgroundHost.ts). */
 export const setHaBackgroundHost = (host: BackgroundHost): void => background.setHost(host);
+
+/** What reads the page while the phone is locked (haReaderHost.ts). */
+export const setHaReader = (next?: HaReader): void => { reader = next; };
 
 /** Stop on the forward's notification. */
 export const stopHaBackground = (): void => background.stop();

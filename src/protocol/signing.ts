@@ -10,7 +10,7 @@ export const ROUTES = ['/v1/nonce', '/v1/apps', '/v1/settings/read', '/v1/settin
   '/v1/logs/clear', '/v1/logs/manager', '/v1/files/list', '/v1/files/put', '/v1/files/data',
   '/v1/files/remove', '/v1/autostart', '/v1/manager', '/v1/crashes', '/v1/crashes/read',
   '/v1/crashes/clear', '/v1/keys', '/v1/keys/add', '/v1/keys/remove', '/v1/companion',
-  '/v1/companion/event', '/v1/selftest', '/v1/theme', '/v1/apps/icon'] as const;
+  '/v1/companion/event', '/v1/selftest', '/v1/theme', '/v1/apps/icon', '/v1/reader'] as const;
 export type Route = (typeof ROUTES)[number];
 
 const GET_ROUTES: readonly Route[] = ['/v1/nonce', '/v1/apps', '/v1/status', '/v1/manager', '/v1/keys',
@@ -76,4 +76,11 @@ export function pairBody(name: string, publicKeyHex: string): Uint8Array {
   checkPublicKey(publicKeyHex);
   if (name !== cleanPhoneName(name)) throw new ProtocolError('bad-name');
   return ascii(`NBTPAIR1\nname=${name}\nkey=${publicKeyHex}\n`);
+}
+
+/** A reader key for `app`'s page (PROTOCOL.md, "Reader keys"); '' removes this phone's. */
+export function readerBody(app: string, publicKeyHex: string): string {
+  if (publicKeyHex) checkPublicKey(publicKeyHex);
+  if (!/^[a-z0-9][a-z0-9._-]{0,31}$/.test(app)) throw new ProtocolError('bad-request');
+  return `NBTREAD1\napp=${app}\nkey=${publicKeyHex}\n`;
 }

@@ -59,8 +59,9 @@ class CarHttp(private val factory: SocketFactory) {
                     progress: (Long, Long) -> Unit): LinkException? {
     val out = socket.getOutputStream()
     try {
-      out.write(head)
-      if (text != null) out.write(text)
+      // In one piece: a car that refuses a request by its head closes without reading a body that
+      // comes after, and that reset can take its answer away (a refused key would look like `io`).
+      out.write(if (text != null) head + text else head)
       if (upload != null) stream(upload, out, progress)
       out.flush()
       return null

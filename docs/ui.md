@@ -104,7 +104,8 @@ flowchart TD
   does, the address (HTTPS, reachable on mobile data), the long-lived access token (typed hidden,
   then only "a token is saved", Remove the token), Save, Test (`GET /api/`), Send the car's values
   (on only with both saved), on Android Keep sending in the background (with a notification and
-  its Stop; asks for notifications, and says so when they are off), and a status: what it waits for (the switch, a link to the car, HA
+  its Stop; asks for notifications, and says so when they are off; with the phone locked too,
+  or that the car needs a newer NBT Manager for that), and a status: what it waits for (the switch, a link to the car, HA
   Bridge on it), what the car said, when a value last went (with the seconds) and how many, the
   last failure and when, how often it reads and sends, and Send now (every value at once). A
   selected car whose applications lack HA Bridge shows Get HA Bridge (Discover).

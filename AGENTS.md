@@ -7,6 +7,12 @@ native module. Test fixtures do not establish compatibility with a car.
 - Keep private keys, Wi-Fi credentials, request bodies and raw native errors out
   of logs and git. Map native errors to fixed codes. Device private keys stay in
   the Android Keystore; car records stay in SecureStore with backup disabled.
+  A car's pairing key signs only while the phone is unlocked
+  (`setUnlockedDeviceRequired`): never loosen that. Its reader key
+  (`src/car/haReader.ts`, Android) is the one key that signs while the phone is locked: it
+  exists only while the user has sending go on in the background, and native code
+  (`ReaderText` in `modules/device-key`) signs nothing with it but the request for HA Bridge's
+  page. Give it no other route or body.
 - The phone requests actions and displays results. Approval for pairing,
   installation and removal comes only from the car. Expose no approval route,
   command or button on the phone.

@@ -65,18 +65,23 @@ function keyCode(error: unknown): string {
   return typeof code === 'string' && KEY_CODES.includes(code) ? code : 'ERR_KEY_STORE';
 }
 
-export function deviceSigner(alias: string, keyId: string): Signer {
-  return {
-    keyId,
-    async sign(text: string) {
-      try {
-        return await DeviceKey.sign(alias, text);
-      } catch (error) {
-        throw new KeyError(keyCode(error));
-      }
-    },
-  };
-}
+const signer = (keyId: string, sign: (text: string) => Promise<string>): Signer => ({
+  keyId,
+  async sign(text: string) {
+    try {
+      return await sign(text);
+    } catch (error) {
+      throw new KeyError(keyCode(error));
+    }
+  },
+});
+
+export const deviceSigner = (alias: string, keyId: string): Signer => signer(keyId, text => DeviceKey.sign(alias, text));
+
+/** The car's reader key (haReader.ts): signs while the phone is locked, and only the request for
+ * HA Bridge's page (checked natively). */
+export const readerSigner = (alias: string, keyId: string): Signer =>
+  signer(keyId, text => DeviceKey.signReader!(alias, text));
 
 export async function createKey(alias: string) {
   try {

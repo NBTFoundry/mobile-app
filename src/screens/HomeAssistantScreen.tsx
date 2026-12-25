@@ -7,6 +7,8 @@ import { AppState as AppFront, ScrollView, StyleSheet, TextInput, View } from 'r
 import type { AppState } from '../App';
 import { askHaNotice, haBackgroundAvailable, haNoticeAllowed } from '../car/haBackgroundHost';
 import { HA_GONE_MS } from '../car/haBackground';
+import { READER_MANAGER } from '../car/haReader';
+import { useHaReaderOld } from '../car/haReaderHost';
 import { haInterval, haStatusLines } from '../car/haStatus';
 import { sendHaNow, testHomeAssistant, useHaForwardStatus } from '../car/homeAssistant';
 import { describeHaError } from '../car/messages';
@@ -29,7 +31,7 @@ export function HomeAssistantScreen({ state }: { state: AppState }) {
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Title>{t('ha.title')}</Title>
       <Body muted>{t(haBackgroundAvailable && settings.on && settings.background ? 'ha.introBackground' : 'ha.intro')}</Body>
-      {settings.ready ? <Form /> : null}
+      {settings.ready ? <Form car={car} /> : null}
       {car && missing ? <Panel>
         <Body>{t('ha.noApp', { car: car.name })}</Body>
         <Button label={t('ha.getApp')} kind="secondary" onPress={() => state.go({ tab: 'discover', app: HA_BRIDGE_APP })} />
@@ -61,7 +63,7 @@ function StatusLines() {
 }
 
 /** Started once the setting is read, with the address saved. */
-function Form() {
+function Form({ car }: { car: AppState['car'] }) {
   const colors = useColors();
   const input = useStyles(makeInput);
   const settings = useHomeAssistant();
@@ -93,6 +95,7 @@ function Form() {
   });
   const turn = (on: boolean) => void setHomeAssistantOn(on).catch(() => setNote(t('error.storage')));
   const background = settings.on && !!settings.background;
+  const lockedNeedsNewer = useHaReaderOld(car);
   // It never starts without its notification, whose Stop would be nowhere: said here, and looked
   // at again when the app comes back from Android's settings.
   const [allowed, setAllowed] = useState(haNoticeAllowed);
@@ -135,7 +138,8 @@ function Form() {
       detail={t(ready ? 'ha.sendDetail' : 'ha.needSetup')} onPress={ready ? () => turn(!settings.on) : undefined}
       right={<Toggle on={settings.on} label={t('ha.send')} disabled={!ready} onChange={turn} />} />
     {haBackgroundAvailable ? <Row compact icon={<IconTile small name="phone" />} title={t('ha.background')}
-      detail={background && !allowed ? t('ha.backgroundDenied') : t('ha.backgroundDetail', { minutes: HA_GONE_MS / 60_000 })}
+      detail={background && !allowed ? t('ha.backgroundDenied')
+        : t(lockedNeedsNewer ? 'ha.backgroundDetailOld' : 'ha.backgroundDetail', { minutes: HA_GONE_MS / 60_000, version: READER_MANAGER })}
       onPress={settings.on ? () => void turnBackground(!background) : undefined}
       right={<Toggle on={background} label={t('ha.background')} disabled={!settings.on}
         onChange={on => void turnBackground(on)} />} /> : null}

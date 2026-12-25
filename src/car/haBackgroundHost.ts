@@ -6,8 +6,9 @@
 import { AppRegistry, PermissionsAndroid, Platform } from 'react-native';
 import { CarLink } from '../../modules/car-link';
 import { t } from '../i18n';
+import { haReader } from './haReaderHost';
 import { haNotice } from './haStatus';
-import { setHaBackgroundHost, stopHaBackground } from './homeAssistant';
+import { setHaBackgroundHost, setHaReader, stopHaBackground } from './homeAssistant';
 import { serialized } from './queue';
 import { keepCarLink, reuseCarWifi } from './transport';
 
@@ -33,6 +34,7 @@ if (haBackgroundAvailable) {
     return started ? new Promise<void>(resolve => { finish = resolve; }) : Promise.resolve();
   });
   CarLink.addListener('onForwardEnd', stopHaBackground);
+  setHaReader(haReader);
   setHaBackgroundHost({
     start(text) {
       started = true;

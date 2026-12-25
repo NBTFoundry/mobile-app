@@ -65,8 +65,11 @@ export const nodeLink: Link = {
         }
       });
       socket.on('connect', () => {
+        // In one piece, as CarHttp.kt does.
+        socket.cork();
         socket.write(head(r, length));
         if (text) socket.write(text);
+        socket.uncork();
         if (r.body?.kind === 'file') {
           let sent = 0;
           const file = createReadStream(new URL(r.body.uri));

@@ -13,7 +13,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { addKey, changeAutostart, changeSetting, clearAppLog, clearCrashes, installPackage, listApps, listCrashes, listKeys, pairPhone,
-  readAppLog, readAutostart, readCompanion, readCrash, readManager, readManagerPage, readSelfTest, readTheme, readSettings, readSystemLog, removeApp, removeKey,
+  readAppLog, readAutostart, readCompanion, readCrash, readManager, readManagerPage, readSelfTest, registerReader, readTheme, readSettings, readSystemLog, removeApp, removeKey,
   sendCompanionEvent, wake,
   type Follow } from '../src/protocol/actions';
 import { readDeveloperKey } from '../src/protocol/developerKey';
@@ -133,6 +133,28 @@ async function main() {
       const selfTest = await readSelfTest(session);
       check(selfTest !== null && 'none' in selfTest, 'the car says no self test has run yet');
     }
+    // A reader key reads one application's page and nothing else; a manager before 0.58.0 has no route.
+    const reader = new SoftwareKey();
+    const [readerWorker, readerDoor] = [new CarSession(nodeLink, reader, workerHost), new CarSession(nodeLink, reader, doorHost)];
+    const shut = async (request: Promise<unknown>) => {
+      const error: unknown = await request.catch(e => e);
+      return error instanceof CarError && error.status === 403;
+    };
+    if (await registerReader(door, 'test', reader.publicKey)) {
+      for (const session of [readerWorker, readerDoor]) {
+        check(await readCompanion(session, 'test') === null, 'a reader key is let through to its application’s page');
+        check(await shut(readCompanion(session, 'other')) && await shut(readManagerPage(session)), 'and to no other page');
+        check(await shut(listApps(session)) && await shut(sendCompanionEvent(session, 'test', 'go', ''))
+          && await shut(registerReader(session, 'test', '')), 'nor to any other route');
+      }
+      const again = new SoftwareKey();
+      check(await registerReader(worker, 'test', again.publicKey) && await shut(readCompanion(readerWorker, 'test'))
+        && await readCompanion(new CarSession(nodeLink, again, workerHost), 'test') === null, 'a new reader key replaces it');
+      const reused = await registerReader(worker, 'test', key.publicKey).catch(e => e);
+      check(reused instanceof CarError && reused.status === 400, 'a pairing key is refused as a reader, not taken for an older manager');
+      check(await registerReader(worker, 'test', '') && await registerReader(worker, 'test', '')
+        && await shut(readCompanion(new CarSession(nodeLink, again, workerHost), 'test')), 'and it is removed, also when there is none');
+    } else console.log('skipped - reader keys: this manager has none');
     // NBT Manager's own page: the open manager says no test runs and offers its start; the
     // door has no page, and refuses a start. The open manager takes one: it leaves the mark its
     // screen starts the test by.

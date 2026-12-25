@@ -8,7 +8,7 @@ import { parseCompanion, type CompanionPage } from './companion';
 import { keyAddBody, type DeveloperKey } from './developerKey';
 import { parseSelfTest, type SelfTestReport } from './selfTest';
 import { CarError, LinkError, type CarSession, type SavedReply } from './session';
-import { pairBody, pairingCode } from './signing';
+import { pairBody, pairingCode, readerBody } from './signing';
 
 /** Set `cancelled` to stop following; the car keeps its own state. */
 export type Cancel = { cancelled: boolean };
@@ -187,6 +187,18 @@ export async function readTheme(session: CarSession): Promise<CarTheme | null> {
     return parseTheme((await session.ok('/v1/theme')).body);
   } catch (error) {
     if (unknownRoute(error)) return null;
+    throw error;
+  }
+}
+
+/** Gives the car the key that reads `app`'s page while the phone is locked, in place of this
+ * phone's earlier one, or removes it (''); no prompt on the car. False from a manager without them. */
+export async function registerReader(session: CarSession, app: string, publicKey: string): Promise<boolean> {
+  try {
+    parseOk((await session.ok('/v1/reader', { kind: 'text', text: readerBody(app, publicKey) })).body);
+    return true;
+  } catch (error) {
+    if (unknownRoute(error)) return false;
     throw error;
   }
 }

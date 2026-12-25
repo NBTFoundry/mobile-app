@@ -333,8 +333,7 @@ export async function reopenCable(car: CarRecord): Promise<void> {
   }
 }
 
-export function sessions(car: CarRecord) {
-  const signer = deviceSigner(car.keyAlias, car.keyId);
+export function sessions(car: CarRecord, signer = deviceSigner(car.keyAlias, car.keyId)) {
   if (car.connection === 'usb') {
     const worker = new CarSession(nativeLink, signer, `usb:${car.usbId}:worker`);
     return { worker, door: worker };

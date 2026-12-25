@@ -35,7 +35,7 @@ function checked(raw: string | null): { url?: string; on: boolean; background?: 
   }
 }
 
-/** Reads the saved setting once; later calls wait for that read. */
+/** Reads the saved setting once; later calls wait for that read, or read again when it failed. */
 export function loadHomeAssistant(): Promise<void> {
   loading ??= (async () => {
     let saved: ReturnType<typeof checked> = { on: false };
@@ -45,7 +45,8 @@ export function loadHomeAssistant(): Promise<void> {
       const raw = await SecureStore.getItemAsync(TOKEN);
       stored = raw ? checkHaToken(raw) : undefined;
     } catch {
-      // Unreadable: nothing saved.
+      // Unreadable (now): as nothing saved, until it is asked for again.
+      loading = undefined;
     }
     token = stored;
     publish({ url: saved.url, on: saved.on && !!stored, token: !!stored, background: saved.background });

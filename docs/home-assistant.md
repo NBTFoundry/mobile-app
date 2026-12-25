@@ -86,14 +86,42 @@ so an iPhone sends only while the app is open. A build without the native part
 - The link lost: every 30 s it looks for the car on a Wi-Fi another app joined
   (Android Auto) and uses it. It never asks Android to join one, which could
   show a dialog over what the driver looks at.
-- The phone locked: the key for the car signs only while the phone is unlocked
-  (`setUnlockedDeviceRequired`, `modules/device-key`), so nothing can be read.
-  The notification says so; it goes on within 30 s of unlocking.
+- The phone locked: the page is read with a second key, the reader key (below).
+  Without one (an NBT Manager before 0.58.0) nothing can be read: the
+  notification says so, and it goes on within 30 s of unlocking.
 - End: either switch off, Stop, the car forgotten or without HA Bridge,
   another car linked behind the screen, 10 minutes without values (a locked
   phone's car that still answers counts as there), or the app restarting. The
   link then goes at once in the background, after 5 minutes in front. After
   Stop it waits for the next link to the car.
+
+### The reader key (`car/haReader.ts`, `car/haReaderHost.ts`)
+
+The key that pairs the phone signs only while the phone is unlocked
+(`setUnlockedDeviceRequired`, `modules/device-key`), and stays so. To read while
+the phone is locked there is a second Keystore key per car, without that
+requirement, which can do one thing: `POST /v1/companion` for `ha-bridge`.
+
+- Both ends hold it to that. Natively (`ReaderText`), the phone signs nothing
+  else with it, whatever JavaScript asks; the car refuses any other route or
+  body from it (the manager's PROTOCOL.md, "Reader keys").
+- It is made, and given to the car with `POST /v1/reader` signed by the pairing
+  key, once a read of the unlocked phone gave values and the service runs. The
+  car does not ask: it can do less than the key that vouches for it.
+- Every read tries the pairing key first; only when the phone is locked does the
+  reader key sign.
+- It is deleted on the phone when either switch goes off, the token is removed
+  or the car is forgotten; on the car, at the next link an action makes with the
+  phone unlocked (nothing is linked for it). Unpairing the phone on the car
+  ends it there too.
+- The car refuses it: deleted, and a new one made after the next unlocked read.
+  An NBT Manager without the route is asked once per version; the switch then
+  says that sending with the phone locked needs 0.58.0.
+- SecureStore keeps, per car, its id or what is still to be removed
+  (`store/haReader.ts`), never a key.
+
+Someone holding the locked phone gains nothing: the values go only to the saved
+Home Assistant, as they do unlocked.
 
 Home Assistant is a trademark of the Open Home Foundation; NBTFoundry is not
 affiliated with or endorsed by it.
