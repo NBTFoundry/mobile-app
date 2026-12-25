@@ -110,6 +110,17 @@ jobs:
           echo "android_runtime=$android_runtime" >>"$GITHUB_OUTPUT"
           echo "ios_runtime=$ios_runtime" >>"$GITHUB_OUTPUT"
           echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$GITHUB_OUTPUT"
+      # What the last release did still works: its own tests against this code
+      # (release/changed-tests.txt names what is meant to change).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NBTFoundry/sdk
+          ref: 84ec9d1d86e5d9ec1bac44776b7102a0a93cf258
+          path: gates
+          persist-credentials: false
+      - uses: ./gates/.github/actions/previous-tests
+        with:
+          run: yarn test
 
   build-android:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'android' || inputs.platform == 'both'
