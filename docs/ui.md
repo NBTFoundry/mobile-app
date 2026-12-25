@@ -24,7 +24,7 @@ flowchart TD
   CAR --> INST["Install NBT Manager on a car<br/>5-step wizard: Wi-Fi ENET or Ethernet tethering"]
   MORE["More<br/>settings · this phone · About"] --> ACT["Activity<br/>every action and its result"]
   MORE --> DL["Downloads<br/>packages on this phone"]
-  MORE --> HA["Home Assistant<br/>address · token · test · send the car's values · status · send now"]
+  MORE --> HA["Home Assistant<br/>address · token · test · send the car's values · keep sending in the background (Android) · status · send now"]
   MORE --> INST
 ```
 
@@ -103,7 +103,8 @@ flowchart TD
 - **Home Assistant** (`HomeAssistantScreen`, [home-assistant.md](home-assistant.md)): what it
   does, the address (HTTPS, reachable on mobile data), the long-lived access token (typed hidden,
   then only "a token is saved", Remove the token), Save, Test (`GET /api/`), Send the car's values
-  (on only with both saved), and a status: what it waits for (the switch, a link to the car, HA
+  (on only with both saved), on Android Keep sending in the background (with a notification and
+  its Stop; asks for notifications, and says so when they are off), and a status: what it waits for (the switch, a link to the car, HA
   Bridge on it), what the car said, when a value last went (with the seconds) and how many, the
   last failure and when, how often it reads and sends, and Send now (every value at once). A
   selected car whose applications lack HA Bridge shows Get HA Bridge (Discover).
@@ -164,7 +165,8 @@ flowchart TD
   (Apps › Check for new versions or a pull on the list). Analytics and scrubbed car crash
   reports ([crash-upload.md](crash-upload.md)) are on until turned off in More › Settings
   ([updates.md](updates.md)). Home Assistant is off until set up in More: then HA Bridge's
-  values go to the user's own server while the app is in front and linked to the car
+  values go to the user's own server while the app is in front and linked to the car, on
+  Android in the background too when that is turned on
   ([home-assistant.md](home-assistant.md)). Nothing else goes online by itself.
 - An app update that is downloaded shows a bar over the tabs (`UpdateBar`): Later, or Restart,
   which starts it now. Not while something runs with the car.
@@ -226,7 +228,7 @@ A screen starts afresh when its route or the selected car changes. Car writes ar
 serialized; late reads merge into the current record and never recreate a forgotten
 pairing. Signed requests are queued; the car's network is held for 2 minutes after the app
 goes to the background and 5 minutes without an action; the Home Assistant forward reads over
-it without holding it. Preferences live in `preferences.json`; a default is not written. The
+it without holding it, except while it goes on in the background, which keeps it. Preferences live in `preferences.json`; a default is not written. The
 Home Assistant address, switch and token live in SecureStore.
 
 Crash reporting has a dedicated disclosure acknowledgment, independent of the general update-list revision. Fresh and existing installations see the explanation before automatic collection starts; More retains its separate opt-out switch and shows a storage error if saving fails.

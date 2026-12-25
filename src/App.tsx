@@ -11,6 +11,7 @@ import { parsePairLink } from './protocol/pairLink';
 import { installerAvailable } from '../modules/car-install';
 import { HOME, back, depth, guardRoute, shownKey, type Route, type Tab } from './route';
 import { useCableFollow } from './car/cableFollow';
+import './car/haBackgroundHost';
 import { followHomeAssistant, setHaCars } from './car/homeAssistant';
 import { refreshApps } from './car/operations';
 import { loadCars, selectCar, type CarRecord } from './store/cars';
@@ -194,8 +195,9 @@ function App() {
   // A bug report written without a connection: sent once there is one.
   useEffect(() => (ready ? followReportUploads(currentCatalog) : undefined), [ready]);
   // HA Bridge's values to the user's Home Assistant, when set up in More: only over a link to
-  // the car an action made, while the app is in front.
-  useEffect(() => setHaCars(cars), [cars]);
+  // the car an action made, while the app is in front, or in the background when chosen too
+  // (Android): the cars once read, as the forward may be going on when the screens come back.
+  useEffect(() => { if (carsReady) setHaCars(cars); }, [cars, carsReady]);
   useEffect(() => (ready ? followHomeAssistant() : undefined), [ready]);
 
   const state: AppState = {

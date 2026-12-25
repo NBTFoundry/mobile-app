@@ -19,7 +19,10 @@ native module. Test fixtures do not establish compatibility with a car.
   the car's network between actions (Android drops it as soon as nothing holds
   it) and release it 2 minutes after the app goes to the background, after 5
   minutes without an action, and when the car is forgotten or another car is
-  joined. Serialize signed requests: nonces are single use.
+  joined. One exception, chosen by the user (Android): while the Home Assistant forward goes on
+  in the background its car's network is kept, with a notification and Stop, until 10 minutes
+  without values (`src/car/haBackground.ts`); it never joins a network itself.
+  Serialize signed requests: nonces are single use.
 - Keep production files around 300 lines, with cohesive responsibilities. Treat
   packages, Wi-Fi codes, responses and stored data as untrusted, bounded input.
 - Run `yarn typecheck`, `yarn lint`, `yarn test`; after prebuild, run
@@ -46,6 +49,8 @@ native module. Test fixtures do not establish compatibility with a car.
   user saves an address and a token and turns it on: then HA Bridge's values go
   to that server, only while the app is in front and already linked to the
   car; its page is read over that link, never joined, opened or kept for it.
+  A second switch (Android only, off until chosen) lets it go on in the background,
+  started with the app on screen only.
   A bug report (More › Report a problem, `docs/bug-reports.md`) goes only when its sender taps
   Send: logs masked on the phone first, pictures and contact as given.
   The privacy page (NBTFoundry.github.io `site/privacy.html`),

@@ -52,7 +52,7 @@ class CarLinkModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("CarLink")
-    Events("onProgress", "onNetwork", "onUsb")
+    Events("onProgress", "onNetwork", "onUsb", "onForwardEnd")
 
     AsyncFunction("join") Coroutine { ssid: String, passphrase: String ->
       try {
@@ -61,6 +61,19 @@ class CarLinkModule : Module() {
         throw fail(e)
       }
     }
+
+    /** The car's address on the network another app joined, or null: never a request of its own
+     * (Android would show its Connect dialog over whatever is on screen). */
+    AsyncFunction("joinShared") Coroutine { -> network.joinShared() }
+
+    // The Home Assistant forward while the app is not in front (ForwardService).
+    Function("forwardAllowed") { ForwardService.allowed(context()) }
+    Function("startForward") { title: String, text: String, stop: String ->
+      ForwardService.onEnded = { sendEvent("onForwardEnd", emptyMap<String, Any>()) }
+      ForwardService.start(context(), ForwardNotice(title, text, stop))
+    }
+    Function("showForward") { text: String -> ForwardService.show(context(), text) }
+    Function("stopForward") { ForwardService.stop(context()) }
 
     Function("usbAvailable") { usb.supported() }
     // Reads files of any size for the car (the limits are the app's and the car's).
@@ -78,7 +91,12 @@ class CarLinkModule : Module() {
       } }
     }
     Function("closeUsb") { if (usbDelegate.isInitialized()) usb.close() }
-    OnDestroy { if (usbDelegate.isInitialized()) usb.destroy() }
+    OnDestroy {
+      if (usbDelegate.isInitialized()) usb.destroy()
+      // The JavaScript it runs is gone (an app update restarted it).
+      ForwardService.onEnded = null
+      appContext.reactContext?.let { ForwardService.stop(it) }
+    }
 
     Function("release") {
       network.release()

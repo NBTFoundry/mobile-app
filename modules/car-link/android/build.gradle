@@ -16,5 +16,7 @@ android {
 }
 
 dependencies {
+  // ForwardService: React Native's headless task service.
+  implementation 'com.facebook.react:react-android'
   testImplementation 'junit:junit:4.13.2'
 }

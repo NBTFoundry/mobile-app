@@ -11,8 +11,9 @@ import { storeOptions } from './cars';
 const SETTINGS = 'ha.settings';
 const TOKEN = 'ha.token';
 
-/** `token`: one is saved. `ready`: read from storage. */
-export type HaSettings = { ready: boolean; url?: string; on: boolean; token: boolean };
+/** `token`: one is saved. `ready`: read from storage. `background`: go on sending while the app is
+ * not in front (Android, haBackground.ts); it does nothing while `on` is off. */
+export type HaSettings = { ready: boolean; url?: string; on: boolean; token: boolean; background?: boolean };
 
 let settings: HaSettings = { ready: false, on: false, token: false };
 let token: string | undefined;
@@ -24,11 +25,11 @@ function publish(next: Omit<HaSettings, 'ready'>): void {
   listeners.forEach(listener => listener());
 }
 
-function checked(raw: string | null): { url?: string; on: boolean } {
+function checked(raw: string | null): { url?: string; on: boolean; background?: boolean } {
   try {
-    const value = JSON.parse(raw ?? 'null') as { url?: unknown; on?: unknown } | null;
+    const value = JSON.parse(raw ?? 'null') as { url?: unknown; on?: unknown; background?: unknown } | null;
     const url = typeof value?.url === 'string' ? checkHaUrl(value.url) : undefined;
-    return { url, on: !!url && value?.on === true };
+    return { url, on: !!url && value?.on === true, background: value?.background === true || undefined };
   } catch {
     return { on: false };
   }
@@ -37,7 +38,7 @@ function checked(raw: string | null): { url?: string; on: boolean } {
 /** Reads the saved setting once; later calls wait for that read. */
 export function loadHomeAssistant(): Promise<void> {
   loading ??= (async () => {
-    let saved: { url?: string; on: boolean } = { on: false };
+    let saved: ReturnType<typeof checked> = { on: false };
     let stored: string | undefined;
     try {
       saved = checked(await SecureStore.getItemAsync(SETTINGS));
@@ -47,7 +48,7 @@ export function loadHomeAssistant(): Promise<void> {
       // Unreadable: nothing saved.
     }
     token = stored;
-    publish({ url: saved.url, on: saved.on && !!stored, token: !!stored });
+    publish({ url: saved.url, on: saved.on && !!stored, token: !!stored, background: saved.background });
   })();
   return loading;
 }
@@ -65,8 +66,8 @@ export function useHomeAssistant(): Readonly<HaSettings> {
   return useSyncExternalStore(subscribeHomeAssistant, homeAssistant);
 }
 
-const writeSettings = (url: string | undefined, on: boolean) =>
-  SecureStore.setItemAsync(SETTINGS, JSON.stringify({ url, on: on || undefined }), storeOptions());
+const writeSettings = (url: string | undefined, on: boolean, background = settings.background) =>
+  SecureStore.setItemAsync(SETTINGS, JSON.stringify({ url, on: on || undefined, background }), storeOptions());
 
 /** Keeps `url` and, when one is given, a new token. Throws HaError for either (nothing kept),
  * or what storage threw. */
@@ -77,7 +78,7 @@ export async function saveHomeAssistant(url: string, newToken?: string): Promise
   if (next) await SecureStore.setItemAsync(TOKEN, next, storeOptions());
   if (next) token = next;
   await writeSettings(address, settings.on);
-  publish({ url: address, on: settings.on, token: !!token });
+  publish({ ...settings, url: address, token: !!token });
 }
 
 /** On only with an address and a token saved; false when it stays off. */
@@ -85,8 +86,16 @@ export async function setHomeAssistantOn(on: boolean): Promise<boolean> {
   await loadHomeAssistant();
   const allowed = on && !!settings.url && !!token;
   await writeSettings(settings.url, allowed);
-  publish({ url: settings.url, on: allowed, token: !!token });
+  publish({ ...settings, on: allowed, token: !!token });
   return allowed === on;
+}
+
+/** Whether sending goes on while the app is not in front. */
+export async function setHomeAssistantBackground(on: boolean): Promise<void> {
+  await loadHomeAssistant();
+  const background = on || undefined;
+  await writeSettings(settings.url, settings.on, background ?? false);
+  publish({ ...settings, background });
 }
 
 /** Deletes the token; sending stops. */
@@ -95,7 +104,7 @@ export async function removeHomeAssistantToken(): Promise<void> {
   await SecureStore.deleteItemAsync(TOKEN);
   token = undefined;
   await writeSettings(settings.url, false);
-  publish({ url: settings.url, on: false, token: false });
+  publish({ ...settings, on: false, token: false });
 }
 
 /** A fresh install on iOS, where the Keychain outlives the app: nothing of a previous one. */

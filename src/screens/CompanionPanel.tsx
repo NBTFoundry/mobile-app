@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { COMPANION_POLL_MS, openCompanion, refreshCompanion, tapCompanion, type CompanionResult } from '../car/companion';
+import { laterWhenShown } from '../car/whenShown';
 import { searchUrl, windowValue, type Widget } from '../protocol/companion';
 import type { CarRecord } from '../store/cars';
 import { ChoiceField } from '../ui/ChoiceField';
@@ -26,19 +27,19 @@ export function CompanionPanel({ car, app, onClose }: { car: CarRecord; app: str
   useEffect(() => () => { mounted.current = false; }, []);
   useEffect(() => {
     let live = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel = () => {};
     // Read again while the car answers, also while the application is not running.
     const next = (shown: CompanionResult) => {
       if (!live) return;
       setResult(shown);
       if ('page' in shown) {
-        timer = setTimeout(() => void refreshCompanion(car, app).then(next), COMPANION_POLL_MS);
+        cancel = laterWhenShown(() => void refreshCompanion(car, app).then(next), COMPANION_POLL_MS);
       }
     };
     void openCompanion(car, app).then(next);
     return () => {
       live = false;
-      if (timer) clearTimeout(timer);
+      cancel();
     };
   }, [car, app, round]);
   /** Sends a tap, then reads the page without waiting 2 s. */

@@ -7,6 +7,7 @@ import { LinkError, type CarSession } from '../protocol/session';
 import type { CarRecord } from '../store/cars';
 import { t } from '../i18n';
 import { describeError } from './messages';
+import { KeyError } from './nativeLink';
 import { act, anyListener, onCarNetwork } from './operations';
 import { serialized } from './queue';
 import { onHeldLink } from './transport';
@@ -68,11 +69,14 @@ export function refreshCompanion(car: CarRecord, app: string): Promise<Companion
 
 /** Reads the page over the link the app holds now, behind the screens (the Home Assistant
  * forward): never joins the car's network nor keeps it (transport.ts `onHeldLink`); `unheld`
- * without such a link, or when a pairing waits. */
-export function readHeldCompanion(car: CarRecord, app: string): Promise<CompanionResult | { unheld: true }> {
+ * without such a link, or when a pairing waits. `locked`: the car answered, but the phone is
+ * locked and its key does not sign. */
+export function readHeldCompanion(car: CarRecord, app: string,
+): Promise<CompanionResult | { unheld: true } | { problem: string; locked: true }> {
   return serialized(async turn => (turn.stillWanted() ? await onHeldLink(car, car => read(car, app)) : undefined)
     ?? { unheld: true as const })
-    .catch(error => ({ problem: describeError(error) }));
+    .catch(error => ({ problem: describeError(error),
+      ...(error instanceof KeyError && error.code === 'ERR_KEY_LOCKED' ? { locked: true as const } : {}) }));
 }
 
 /** NBT Manager's own page, read as a poll; null from a manager without it. Throws what the

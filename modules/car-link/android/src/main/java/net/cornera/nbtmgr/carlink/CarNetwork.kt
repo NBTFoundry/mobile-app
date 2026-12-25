@@ -45,14 +45,24 @@ class CarNetwork(context: Context) {
     // A network just let go of (its car may differ) is never taken for another app's.
     release()
     val found = withContext(Dispatchers.IO) { SharedNetwork.find(connectivity, current) }
-    if (found != null) {
-      shared = found.first
-      sharedIp = found.second
-      network = found.first
-      onState?.invoke("connected")
-      return found.second
-    }
+    if (found != null) return share(found)
     return carIp(request(ssid, passphrase))
+  }
+
+  /** Uses the car's network when another app is on it; null without one, or while this app
+   * holds its own. It asks Android for nothing. */
+  suspend fun joinShared(): String? {
+    if (callback != null) return null
+    val found = withContext(Dispatchers.IO) { SharedNetwork.find(connectivity, null) } ?: return null
+    return if (callback != null) null else share(found)
+  }
+
+  private fun share(found: Pair<Network, String>): String {
+    shared = found.first
+    sharedIp = found.second
+    network = found.first
+    onState?.invoke("connected")
+    return found.second
   }
 
   private suspend fun carIp(n: Network): String =

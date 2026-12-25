@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 /**
  * HA Bridge's values to Home Assistant, decided here without React Native (car/homeAssistant.ts
- * gives it the phone's state). While it is on with an address and a token, the app in front and
+ * gives it the phone's state). While it is on with an address and a token, the app active (in
+ * front, or going on in the background: haBackground.ts) and
  * linked to a car with HA Bridge, the car's page is read every 5 s; a value goes to Home
  * Assistant when it changed, and again every 5 minutes, one request at a time per entity. With a
  * position, Home Assistant's zones are read as often, to say where the car is. The
@@ -22,13 +23,14 @@ export const HA_IDLE_MS = 30_000;
 export const HA_REFRESH_MS = 5 * 60_000;
 export const HA_PAUSE_MS = 60_000;
 
-/** Why the car gave no values: HA Bridge is not running, there is no page, it did not answer. */
-export type HaCarState = 'off' | 'unsupported' | 'problem';
+/** Why the car gave no values: HA Bridge is not running, there is no page, it did not answer, or
+ * the phone is locked and its key for the car cannot sign the request. */
+export type HaCarState = 'off' | 'unsupported' | 'problem' | 'locked';
 /** The car's page read once: its widgets, why there are none, or no link held to read it. */
 export type HaPoll = { widgets: readonly Widget[] } | { car: HaCarState } | { unheld: true };
 
 /** What decides the forward: the setting, the token, the car linked now (`linked`) when it has
- * HA Bridge (`car`), the app in front (`active`). */
+ * HA Bridge (`car`), the app in front or going on in the background (`active`). */
 export type HaInputs = { on: boolean; url?: string; token?: string; linked: boolean; car?: CarRecord; active: boolean };
 
 export type HaForwardStatus = {

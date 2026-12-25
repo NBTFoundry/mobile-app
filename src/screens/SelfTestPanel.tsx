@@ -10,6 +10,7 @@ import { StyleSheet, View } from 'react-native';
 import { answerSelfTestPages, fetchSelfTest, readSelfTestState, resultLabel, rowTitle, selfTestFile,
   startSelfTest, SELF_TEST_STATE_MS, SELF_TEST_WATCH_MAX_MS, SELF_TEST_WATCH_MS, type SelfTestRead,
   type SelfTestWatch } from '../car/selfTest';
+import { laterWhenShown } from '../car/whenShown';
 import { SELF_TEST_APPS, sortedRows } from '../protocol/selfTest';
 import type { CarHealth, CarRecord } from '../store/cars';
 import { Body, Busy, Button, Label, Panel, Row, useColors } from '../ui/kit';
@@ -58,7 +59,7 @@ export function SelfTestPanel({ car, onClose, onRead }: {
         setWatch(0);
         return;
       }
-      return new Promise<void>(resolve => setTimeout(resolve, SELF_TEST_WATCH_MS)).then(() => (live ? round() : undefined));
+      return new Promise<void>(resolve => { laterWhenShown(resolve, SELF_TEST_WATCH_MS); }).then(() => (live ? round() : undefined));
     });
     void round();
     return () => {
@@ -73,7 +74,7 @@ export function SelfTestPanel({ car, onClose, onRead }: {
   const seen = useRef<{ run?: string; running: boolean; asked: number }>({ running: false, asked: 0 });
   useEffect(() => {
     let live = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel = () => {};
     const ask = (): Promise<void> => readSelfTestState(car).then(result => {
       if (!live) return;
       setOnCar(result);
@@ -93,12 +94,12 @@ export function SelfTestPanel({ car, onClose, onRead }: {
         setNote(t('selfTest.notStarted'));
       }
       last.running = !!state?.running;
-      timer = setTimeout(() => void ask(), SELF_TEST_STATE_MS);
+      cancel = laterWhenShown(() => void ask(), SELF_TEST_STATE_MS);
     });
     void ask();
     return () => {
       live = false;
-      clearTimeout(timer);
+      cancel();
     };
   }, [car]);
   const start = () => {

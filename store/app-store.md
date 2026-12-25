@@ -39,7 +39,8 @@ Tracking: no. Data collected, none linked to the user's identity:
   cold-launch usage pings, and analytics. Purposes: App functionality, Analytics.
 - **Home Assistant** (More › Home Assistant, added after 0.11.0): off until the user enters their
   own server's address and token and turns it on; then the car's values and GPS position go over
-  HTTPS from the phone to that server only. Neither NBTFoundry nor its partners can access them:
+  HTTPS from the phone to that server only, while the app is open (sending in the background is
+  Android's only). Neither NBTFoundry nor its partners can access them:
   not collected under Apple's definition, nothing to declare.
 - **Bug reports** (More › Report a problem), only when the user sends one, purpose App
   functionality: Contact Info › Email Address (the contact, if given), User Content › Photos or

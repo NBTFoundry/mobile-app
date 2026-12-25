@@ -10,6 +10,7 @@ const WAITING: Record<NonNullable<HaForwardStatus['waiting']>, Key> = {
 };
 const CAR: Record<NonNullable<HaForwardStatus['car']>, Key> = {
   off: 'ha.statusCarOff', unsupported: 'ha.statusCarNone', problem: 'ha.statusCarProblem',
+  locked: 'ha.statusCarLocked',
 };
 
 /** The time with its seconds when it was today, else the date with it. */
@@ -25,6 +26,13 @@ export function haStatusLines(status: HaForwardStatus, now = Date.now()): string
   if (failed) lines.push(t('ha.lastError', { time: haClock(failed.at, now), reason: describeHaError(failed.code, failed.status) }));
   if (status.error) lines.push(t('ha.retrying'));
   return lines;
+}
+
+/** The one line of the notification shown while the forward goes on in the background. */
+export function haNotice(status: HaForwardStatus, car: string): string {
+  if (status.waiting) return t('ha.noticeWaiting', { car });
+  if (status.error) return describeHaError(status.error, status.errorStatus);
+  return status.car ? t(CAR[status.car]) : t('ha.noticeSending', { car });
 }
 
 /** How often the car is read and its values sent. */

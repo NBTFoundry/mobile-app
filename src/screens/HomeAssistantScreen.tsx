@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 /** More › Home Assistant: the address, the token and the switch that send HA Bridge's values to
  * the user's own Home Assistant, a test, what the forward does now (car/homeAssistant.ts), how
- * often, and Send now. A token typed is never shown again: the page says that one is saved. */
+ * often, and Send now. On Android a second switch lets it go on in the background. A token typed is never shown again: the page says that one is saved. */
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AppState as AppFront, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { AppState } from '../App';
+import { askHaNotice, haBackgroundAvailable, haNoticeAllowed } from '../car/haBackgroundHost';
+import { HA_GONE_MS } from '../car/haBackground';
 import { haInterval, haStatusLines } from '../car/haStatus';
 import { sendHaNow, testHomeAssistant, useHaForwardStatus } from '../car/homeAssistant';
 import { describeHaError } from '../car/messages';
 import { HA_BRIDGE_APP } from '../protocol/haBridge';
 import { HA_TOKEN_MAX, HA_URL_MAX, HaError } from '../protocol/homeAssistant';
-import { homeAssistant, loadHomeAssistant, removeHomeAssistantToken, saveHomeAssistant, setHomeAssistantOn,
-  useHomeAssistant } from '../store/homeAssistant';
+import { homeAssistant, loadHomeAssistant, removeHomeAssistantToken, saveHomeAssistant,
+  setHomeAssistantBackground, setHomeAssistantOn, useHomeAssistant } from '../store/homeAssistant';
 import { Body, Busy, Button, IconTile, Label, Panel, Row, Section, Title, Toggle, useColors, useStyles } from '../ui/kit';
 import type { Palette } from '../ui/theme';
 import { t } from '../i18n';
@@ -26,7 +28,7 @@ export function HomeAssistantScreen({ state }: { state: AppState }) {
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Title>{t('ha.title')}</Title>
-      <Body muted>{t('ha.intro')}</Body>
+      <Body muted>{t(haBackgroundAvailable && settings.on && settings.background ? 'ha.introBackground' : 'ha.intro')}</Body>
       {settings.ready ? <Form /> : null}
       {car && missing ? <Panel>
         <Body>{t('ha.noApp', { car: car.name })}</Body>
@@ -90,6 +92,23 @@ function Form() {
     return t('ha.testOk');
   });
   const turn = (on: boolean) => void setHomeAssistantOn(on).catch(() => setNote(t('error.storage')));
+  const background = settings.on && !!settings.background;
+  // It never starts without its notification, whose Stop would be nowhere: said here, and looked
+  // at again when the app comes back from Android's settings.
+  const [allowed, setAllowed] = useState(haNoticeAllowed);
+  useEffect(() => {
+    const app = AppFront.addEventListener('change', () => setAllowed(haNoticeAllowed()));
+    return () => app.remove();
+  }, []);
+  const turnBackground = async (on: boolean) => {
+    setNote(undefined);
+    try {
+      if (on) setAllowed(await askHaNotice());
+      await setHomeAssistantBackground(on);
+    } catch {
+      setNote(t('error.storage'));
+    }
+  };
   const remove = () => void removeHomeAssistantToken().then(() => setNote(undefined), () => setNote(t('error.storage')));
   return <>
     <Panel>
@@ -115,6 +134,11 @@ function Form() {
     <Row compact icon={<IconTile small name="home" />} title={t('ha.send')}
       detail={t(ready ? 'ha.sendDetail' : 'ha.needSetup')} onPress={ready ? () => turn(!settings.on) : undefined}
       right={<Toggle on={settings.on} label={t('ha.send')} disabled={!ready} onChange={turn} />} />
+    {haBackgroundAvailable ? <Row compact icon={<IconTile small name="phone" />} title={t('ha.background')}
+      detail={background && !allowed ? t('ha.backgroundDenied') : t('ha.backgroundDetail', { minutes: HA_GONE_MS / 60_000 })}
+      onPress={settings.on ? () => void turnBackground(!background) : undefined}
+      right={<Toggle on={background} label={t('ha.background')} disabled={!settings.on}
+        onChange={on => void turnBackground(on)} />} /> : null}
   </>;
 }
 

@@ -68,9 +68,49 @@ export function releaseCarWifi(): void {
   releaseCarNetwork();
 }
 
-/** Lets go of the car's network after `ms`, unless an action takes it first. */
+/** The car whose link the Home Assistant forward keeps while it goes on in the background
+ * (haBackground.ts): the idle and background releases leave it, every other one does not. */
+let keptCar: string | undefined;
+const keptNow = () => {
+  const link = currentConnection();
+  return !!keptCar && link.state === 'connected' && link.carId === keptCar;
+};
+
+/** Keeps the link held to `carId`. Without one the link goes as usual again: at once in the
+ * background, where nothing may run later to let it go, after the idle time in front. */
+export function keepCarLink(carId?: string): void {
+  const kept = keptNow();
+  keptCar = carId;
+  if (keptNow()) {
+    if (!running && idleTimer) { clearTimeout(idleTimer); idleTimer = undefined; }
+  } else if (kept) {
+    if (backgroundSince) releaseCarNetwork();
+    else if (!running) releaseLater(IDLE_RELEASE_MS);
+  }
+}
+
+/** Uses the car's Wi-Fi when another app (wireless phone projection) is on it, for the forward in
+ * the background: it never asks Android to join one. False when it is not there, `car` goes by
+ * cable or its Wi-Fi is held already. Call it in the actions' queue. */
+export async function reuseCarWifi(car: CarRecord): Promise<boolean> {
+  const link = currentConnection();
+  if (car.desk || car.connection === 'usb' || running || !CarLink.joinShared
+    || (link.state === 'connected' && link.method !== 'usb')) return false;
+  CarLink.setDeskIp(null);
+  const ip = await CarLink.joinShared().catch(() => null);
+  if (!ip) return false;
+  if (cableCar) { CarLink.closeUsb?.(); cableCar = undefined; }
+  carIp = ip;
+  setConnection({ state: 'connected', ssid: car.ssid, carId: car.id });
+  releaseLater(releaseDelay(backgroundSince, Date.now()));
+  return true;
+}
+
+/** Lets go of the car's network after `ms`, unless an action takes it first or it is kept. */
 function releaseLater(ms: number): void {
   if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = undefined;
+  if (keptNow() && !releaseRequested) return;
   idleTimer = ms > 0 ? setTimeout(releaseCarNetwork, ms) : undefined;
   if (ms <= 0) releaseCarNetwork();
 }
@@ -272,14 +312,14 @@ export async function onCarNetwork<T, N extends Network>(car: N, run: (car: N) =
  * Runs `run` over the link this app holds now for `car`, for a read behind the screens (the Home
  * Assistant forward): it never joins the car's Wi-Fi or opens its cable, and it is no action:
  * it neither holds the link nor moves its release (networkHold.ts), which may cut it short.
- * Undefined when the app is in the background or holds no link to `car` now. Call it in the
- * actions' queue.
+ * Undefined when the app holds no link to `car` now, or is in the background without keeping it
+ * (keepCarLink). Call it in the actions' queue.
  */
 export async function onHeldLink<T>(car: CarRecord, run: (car: CarRecord) => Promise<T>): Promise<T | undefined> {
   const link = currentConnection();
   const held = link.state === 'connected' && link.carId === car.id && !car.desk && (car.connection === 'usb'
     ? link.method === 'usb' && cableCar === car.usbId : link.method !== 'usb' && link.ssid === car.ssid);
-  if (!held || backgroundSince) return undefined;
+  if (!held || (backgroundSince && keptCar !== car.id)) return undefined;
   if (car.connection !== 'usb') CarLink.setDeskIp(null);
   return run(car);
 }

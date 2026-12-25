@@ -45,9 +45,9 @@ token and turns it on. Nothing goes to NBTFoundry.
 
 ## When (`car/haForward.ts`, `car/homeAssistant.ts`)
 
-- Only while: on, an address and a token saved, the app in front, and the
-  phone already linked to a car (Car tab, an action) whose applications
-  include `ha-bridge`.
+- Only while: on, an address and a token saved, the app in front (or going on
+  in the background, below), and the phone already linked to a car (Car tab,
+  an action) whose applications include `ha-bridge`.
 - The page is read every 5 s over that link (`transport.ts` `onHeldLink`),
   in the actions' queue. It never joins the car's Wi-Fi or opens its cable,
   and it is no action: the link is let go as without it, 5 minutes after the
@@ -65,6 +65,35 @@ token and turns it on. Nothing goes to NBTFoundry.
   every value, unchanged too, the minute after a failure cut short; it is
   off while the forward waits (switch, link, HA Bridge). It is still no
   action: it never makes a link.
+
+## In the background (Android: `car/haBackground.ts`, `car/haBackgroundHost.ts`)
+
+A second switch, Keep sending in the background, off until the user turns it
+on. iPhones do not have it: iOS stops the app soon after it leaves the front,
+so an iPhone sends only while the app is open. A build without the native part
+(older store builds that take this JavaScript) does not show it either.
+
+- What runs: `ForwardService` (`modules/car-link`), a `connectedDevice`
+  foreground service with a notification (what it does now, Stop) and a wake
+  lock. A headless JavaScript task keeps the app's timers running; reading and
+  sending are the same code as in front.
+- Start: only with the app on screen (checked natively too), both switches on,
+  notifications allowed, and once the linked car gave values. Nothing starts
+  it in the background, at boot, or after Android ended it.
+- While it runs, the car's link is kept: the 5-minute and 2-minute releases
+  wait (`transport.ts` `keepCarLink`). Forgetting the car or joining another
+  still lets go. Swiping the app away does not end it.
+- The link lost: every 30 s it looks for the car on a Wi-Fi another app joined
+  (Android Auto) and uses it. It never asks Android to join one, which could
+  show a dialog over what the driver looks at.
+- The phone locked: the key for the car signs only while the phone is unlocked
+  (`setUnlockedDeviceRequired`, `modules/device-key`), so nothing can be read.
+  The notification says so; it goes on within 30 s of unlocking.
+- End: either switch off, Stop, the car forgotten or without HA Bridge,
+  another car linked behind the screen, 10 minutes without values (a locked
+  phone's car that still answers counts as there), or the app restarting. The
+  link then goes at once in the background, after 5 minutes in front. After
+  Stop it waits for the next link to the car.
 
 Home Assistant is a trademark of the Open Home Foundation; NBTFoundry is not
 affiliated with or endorsed by it.
