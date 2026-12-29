@@ -12,6 +12,8 @@ Commands (one per line, each answered by one line starting with "= "):
   approve | reject           approve or cancel the reviewed package
   pack <app> <version> <sequence> [<key|label|default|choices> ...] [files=<policy>]
                              build a signed package; files= declares bridge 1.5 `files`
+  patch <old package> <new package>
+                             build the signed patch between two of them
   quit
 Any other line is sent to the worker's private channel as is (PHONE STATUS, SET ...).
 """
@@ -173,6 +175,12 @@ class HostCar:
         result = subprocess.run([*map(str, args), str(source)], capture_output=True)
         return str(output) if result.returncode == 0 else 'ERR pack'
 
+    def patch(self, base: str, new: str) -> str:
+        output = self.workdir / f'{secrets.token_hex(4)}.nbtd'
+        result = subprocess.run([*map(str, [sys.executable, MANAGER / 'tools/patch_package.py', '--base', base, '--new', new,
+                                            '--key', self.key, '--output', output])], capture_output=True)
+        return str(output) if result.returncode == 0 else 'ERR patch'
+
     def close(self):
         self.door.terminate()
         try:
@@ -225,6 +233,7 @@ def main():
                 reply = (car.pending('YES') if words == ['confirm'] else car.pending('NO') if words == ['decline']
                          else car.approve() if words == ['approve'] else car.command('CANCEL') if words == ['reject']
                          else car.pack(words[1], words[2], words[3], words[4:]) if words[0] == 'pack' and len(words) >= 4
+                         else car.patch(words[1], words[2]) if words[0] == 'patch' and len(words) == 3
                          else car.command(line.strip()))
                 print(f'= {reply}', flush=True)
         finally:

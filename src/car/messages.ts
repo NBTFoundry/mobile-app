@@ -135,6 +135,8 @@ const OWN: Record<string, Key> = {
   'key-added': 'status.keyAdded',
   'key-removed': 'status.keyRemoved',
   staged: 'status.staged',
+  // Only a patch is answered so, and the package follows it.
+  full: 'status.checking',
 };
 
 /** Result text decided from the state; the car's own message is added as detail. */

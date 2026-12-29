@@ -12,6 +12,7 @@ import type { CarRecord } from '../store/cars';
 import { carPlatform } from '../protocol/platform';
 import { listsNewest } from '../store/catalog';
 import { isDownloading, startDownload, useDownloads } from '../store/downloads';
+import { downloadSize } from '../store/patches';
 import { Body, Button, Panel, ProgressButton, Strong, formatSize } from '../ui/kit';
 import { Lottie } from '../ui/Lottie';
 import { t } from '../i18n';
@@ -25,7 +26,7 @@ export function NextStep({ state, car, item, lead }: { state: AppState; car?: Ca
   const [following, setFollowing] = useState<number>();
   const [opened] = useState(() => Date.now());
   const manager = item.id === 'manager';
-  const size = item.online?.files.reduce((sum, f) => sum + f.size, 0) ?? 0;
+  const size = item.online ? downloadSize(item.online, item.id, car, state.library) : 0;
   const send = () => {
     if (car && item.held) void install(car, item.held, setFollowing).then(() => state.reloadCars());
   };
@@ -35,7 +36,7 @@ export function NextStep({ state, car, item, lead }: { state: AppState; car?: Ca
         {lead ? <Body lines={2} muted>{lead}</Body> : null}</View>
       {isDownloading(download)
         ? <ProgressButton value={download.fraction} label={t('store.downloading', { percent: Math.floor(download.fraction * 100) })} />
-        : <Button label={t('store.download', { size: formatSize(size) })} onPress={() => startDownload(item.entry!, item.online!)} />}
+        : <Button label={t('store.download', { size: formatSize(size) })} onPress={() => startDownload(item.entry!, item.online!, car)} />}
       {download && !isDownloading(download) ? <Body>{download.problem}</Body> : null}
     </Panel> : item.step !== 'none' && item.held ? <Panel>
       <View style={styles.lead}><Strong>{t('app.isReady', { version: item.held.info.version })}</Strong>

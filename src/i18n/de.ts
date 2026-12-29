@@ -225,6 +225,7 @@ export const de: Messages = {
   'library.addAFile': 'Eine Datei hinzufügen',
   'library.updating': "Downloads werden aktualisiert…",
   'library.sizeAdded': '{size} · Hinzugefügt am {date}',
+  'library.updateFrom': 'Update von {version}',
   'library.verifies': 'Das Fahrzeug prüft dieses Paket vor der Installation.',
   'library.removeNote': 'Das Entfernen dieser Datei gibt Speicher auf dem Telefon frei. In Ihren Fahrzeugen installierte Apps bleiben verfügbar.',
   'library.remove': 'Datei entfernen',

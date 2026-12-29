@@ -26,6 +26,11 @@ const car: CarRecord = {
 const apps = [{ id: 'test', version: 'v2', sequence: '2', running: false }];
 beforeEach(() => { storage.clear(); setCalls.length = 0; deviceOnly = undefined; });
 
+it('remembers that the car\'s NBT Manager takes patches', () => {
+  const manager = { version: '0.59.0', sequence: '59000', formats: [3], packages: [1, 2] };
+  expect(checkRecord({ ...car, manager: { ...manager, patches: true } })?.manager).toEqual({ ...manager, patches: true });
+  expect(checkRecord({ ...car, manager })?.manager).toEqual(manager);
+});
 it('preserves a rename when an outstanding application read completes', async () => {
   await saveCar(car, true);
   await Promise.all([renameCar(car.id, 'Renamed'), rememberApps(car.id, apps)]);

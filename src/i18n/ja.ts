@@ -225,6 +225,7 @@ export const ja: Messages = {
   'library.addAFile': 'ファイルを追加',
   'library.updating': "ダウンロードを更新中…",
   'library.sizeAdded': '{size} · {date} に追加',
+  'library.updateFrom': '{version} からの更新',
   'library.verifies': 'インストール前に、車両がこのパッケージを検証します。',
   'library.removeNote': 'このファイルを削除すると、スマートフォンの空き容量が増えます。車両にインストール済みのアプリはそのまま使えます。',
   'library.remove': 'ファイルを削除',

@@ -225,6 +225,7 @@ export const pl: Messages = {
   'library.addAFile': 'Dodaj plik',
   'library.updating': 'Aktualizowanie pobranych…',
   'library.sizeAdded': '{size} · Dodano {date}',
+  'library.updateFrom': 'aktualizacja z {version}',
   'library.verifies': 'Samochód sprawdza ten pakiet przed instalacją.',
   'library.removeNote': 'Usunięcie pliku zwalnia pamięć telefonu. Aplikacje zainstalowane w samochodach pozostają.',
   'library.remove': 'Usuń plik',

@@ -100,7 +100,7 @@ export function useAppRows(state: AppState): AppRows {
     setReading(false);
   };
   const act = (item: AppItem) => {
-    if (item.step === 'get' && item.entry && item.online) void startDownload(item.entry, item.online);
+    if (item.step === 'get' && item.entry && item.online) void startDownload(item.entry, item.online, car);
     else if (car && item.held && item.step !== 'none') {
       void install(car, item.held, setFollowing).then(() => state.reloadCars());
     }

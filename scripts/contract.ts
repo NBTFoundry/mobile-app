@@ -18,6 +18,8 @@ import { addKey, changeAutostart, changeSetting, clearAppLog, clearCrashes, inst
   type Follow } from '../src/protocol/actions';
 import { readDeveloperKey } from '../src/protocol/developerKey';
 import { listFiles, removeFile, sendFile } from '../src/protocol/files';
+import { parsePackageHead } from '../src/protocol/packageHeader';
+import { parsePatchHead } from '../src/protocol/patchHeader';
 import { reachManager } from '../src/protocol/opening';
 import { selfTestState } from '../src/protocol/selfTest';
 import { CarError, CarSession } from '../src/protocol/session';
@@ -126,7 +128,7 @@ async function main() {
     for (const session of [worker, door]) {
       const manager = await readManager(session);
       check(manager?.version === 'v1' && manager.sequence === '1' && manager.formats.join() === '1'
-        && manager.packages.join() === '1,2', 'the car names its manager and the formats it takes');
+        && manager.packages.join() === '1,2' && manager.patches === true, 'the car names its manager and the formats it takes');
       // The host car reports no make and its Theme setting is Automatic: BMW's.
       check(await readTheme(session) === 'bmw', 'the car names the theme its screen shows');
       // No self test run on this car yet (Settings › Self test).
@@ -214,6 +216,53 @@ async function main() {
       }
     }));
     check(gamesRemoved.state === 'removed', 'the application that takes files is uninstalled');
+
+    // Patches: one the car can use installs like its package; for another, the car asks for the
+    // package, which the phone sends in the same action.
+    const packages: string[] = [];
+    for (const n of [1, 2, 3]) packages.push(await driver(`pack patched v${n} ${n}`));
+    const sentFile = (name: string) => ({ uri: pathToFileURL(name).href, size: statSync(name).size,
+      sha256: createHash('sha256').update(readFileSync(name)).digest('hex') });
+    const update = async (name: string, full?: string) => {
+      const states: string[] = [];
+      let asked = 0;
+      let approved = false;
+      const end = await installPackage(worker, { ...sentFile(name),
+        ...(full ? { full: async () => { asked += 1; return sentFile(full); } } : {}) }, () => undefined, follow(status => {
+        if (states[states.length - 1] !== status.state) states.push(status.state);
+        if (status.state === 'verified' && !approved) {
+          approved = true;
+          void driver('approve');
+        }
+      }));
+      return { state: end.state, message: end.message, asked, version: (await listApps(worker)).find(a => a.id === 'patched')?.version, states };
+    };
+    check((await update(packages[0]!)).version === 'v1', 'the application to patch is installed');
+    const patch12 = await driver(`patch ${packages[0]} ${packages[1]}`);
+    const patch23 = await driver(`patch ${packages[1]} ${packages[2]}`);
+    const patchHead = readFileSync(patch12);
+    const made = parsePatchHead(patchHead.subarray(0, 4096), patchHead.length);
+    const inside = parsePackageHead(patchHead.subarray(made.headAt, 4096), statSync(packages[1]!).size);
+    check(made.app === 'patched' && made.version === 'v2' && !made.whole && inside.version === 'v2'
+      && inside.payloadSha256 === made.sha256, 'the phone reads a patch and the package it gives');
+    // The stand-in application cannot start here: once approved, the car restores the one before.
+    const restored = 'Update failed; previous application restored';
+    const patched = await update(patch12, packages[1]);
+    check(patched.states.includes('verified') && patched.message === restored && patched.asked === 0,
+      'a patch is reviewed and installed as its package is');
+    const refusedPatch = await update(patch23);
+    check(refusedPatch.state === 'full' && !refusedPatch.states.includes('verified') && refusedPatch.version === 'v1',
+      'a patch for another version changes nothing and asks for the package');
+    const replaced = await update(patch23, packages[2]);
+    check(replaced.asked === 1 && replaced.states.includes('verified') && replaced.message === restored,
+      'the package sent in its place is reviewed and installed');
+    let patchedAsked = false;
+    await removeApp(worker, 'patched', follow(status => {
+      if (status.state === 'waiting' && !patchedAsked) {
+        patchedAsked = true;
+        void driver('confirm');
+      }
+    }));
 
     // Developer keys: listed from either listener, added and removed only once the driver confirms.
     check((await listKeys(door))?.length === 0, 'the car trusts no developer key yet');

@@ -225,6 +225,7 @@ export const cs: Messages = {
   'library.addAFile': 'Přidat soubor',
   'library.updating': 'Aktualizace stažených balíčků…',
   'library.sizeAdded': '{size} · Přidáno {date}',
+  'library.updateFrom': 'aktualizace z {version}',
   'library.verifies': 'Auto balíček před instalací ověří.',
   'library.removeNote': 'Odebráním souboru uvolníte místo v telefonu. Aplikace nainstalované v autech zůstanou.',
   'library.remove': 'Odebrat soubor',

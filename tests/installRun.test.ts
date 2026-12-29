@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { installRun } from '../src/protocol/actions';
+import { installPackage, installRun } from '../src/protocol/actions';
 import { CarError, type CarSession } from '../src/protocol/session';
 
 /** A car that answers each route from a script; what it was asked, in order. */
@@ -85,6 +85,32 @@ describe('Update all', () => {
     const outcomes = await installRun(session, [file(1), file(2)], hooks().hooks, follow);
     expect(outcomes.map(s => s.state)).toEqual(['cancelled']);
     expect(asked.filter(a => a === '/v1/upload')).toHaveLength(1);
+  });
+
+  it('sends the package in the place of a patch the car cannot use, within the batch', async () => {
+    const { session, asked } = car({
+      '/v1/companion/event': ['OK\n'],
+      '/v1/upload': ['STATUS\twaiting\tChecking the package\n', 'STATUS\tstaged\tPackage checked\n',
+        new CarError(400, 'bad-request'), 'STATUS\tverified\tPackage verified; approve in iDrive\n'],
+      '/v1/status': ['STATUS\tfull\tSend the full package\n', 'STATUS\tfull\tSend the full package\n',
+        'STATUS\tinstalled\tUpdates installed\n'],
+    });
+    const full = [jest.fn(async () => file(8)), jest.fn(async () => file(9))];
+    const outcomes = await installRun(session, [{ ...file(1), app: 'gauges', full: full[0] }, { ...file(2), app: 'doom', full: full[1] }],
+      hooks().hooks, follow);
+    expect(outcomes.map(s => s.state)).toEqual(['installed', 'installed']);
+    expect(full.map(f => f.mock.calls.length)).toEqual([1, 1]);
+    expect(asked.filter(a => a === '/v1/upload')).toHaveLength(4);
+  });
+
+  it('sends the package once for a refused patch, and says so when there is none to send', async () => {
+    const answers = () => ({ '/v1/upload': ['STATUS\twaiting\tChecking the package\n', 'STATUS\twaiting\tChecking the package\n'],
+      '/v1/status': ['STATUS\tfull\tSend the full package\n', 'STATUS\tinstalled\tUpdate installed\n'] });
+    const send = jest.fn(async () => file(9));
+    expect((await installPackage(car(answers()).session, { ...file(1), full: send }, () => undefined, { ...follow, onStatus: () => undefined })).state)
+      .toBe('installed');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect((await installPackage(car(answers()).session, file(1), () => undefined, { ...follow, onStatus: () => undefined })).state).toBe('full');
   });
 
   it('announces nothing for one package', async () => {

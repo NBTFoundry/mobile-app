@@ -49,7 +49,7 @@ export function DownloadsScreen({ state }: { state: AppState }) {
     <Body muted>{t('library.intro')}</Body>
     {state.library.length ? <View>{state.library.map(item => (
       <Row key={item.sha256} icon={<AppIcon id={item.info.app} localKey={item.sha256} name={name(item.info.app)} />} title={name(item.info.app)}
-        detail={`${item.info.version} · ${formatSize(item.size)}${unitName(platformOf(item.info)) ? ` · ${unitName(platformOf(item.info))}` : ''}`}
+        detail={`${item.info.version} · ${formatSize(item.size)}${item.patch?.from ? ` · ${t('library.updateFrom', { version: item.patch.from })}` : ''}${unitName(platformOf(item.info)) ? ` · ${unitName(platformOf(item.info))}` : ''}`}
         onPress={() => setSelected(item.sha256)} />
     ))}</View> : <Panel>
       <Heading>{t('library.emptyHeading')}</Heading>

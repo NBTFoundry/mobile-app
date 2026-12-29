@@ -37,6 +37,11 @@ describe('the release the store app sends', () => {
     expect(installRelease(store, [held('doom', '1.0.24', '9000')], accepts('1.0.24', 9000), fileOf)).toEqual(sent(store));
   });
 
+  it('never sends a patch: a whole release only', () => {
+    const patched = { ...held('manager', '0.8.0', '8000'), patch: { sha256: 'a', size: 1 } } as unknown as LibraryEntry;
+    expect(installRelease(store, [patched], accepts('0.8.0', 8000), fileOf)).toEqual(sent(store));
+  });
+
   it('is none in a build without the key', () => {
     const none: BuiltIn = { ...store, files: false };
     let asked = 0;

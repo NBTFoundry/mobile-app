@@ -226,6 +226,7 @@ export const ko: Messages = {
   'library.addAFile': '파일 추가',
   'library.updating': '다운로드 항목을 업데이트하는 중…',
   'library.sizeAdded': '{size} · {date} 추가',
+  'library.updateFrom': '{version}에서 업데이트',
   'library.verifies': '차량은 설치하기 전에 이 패키지를 검증합니다.',
   'library.removeNote': '이 파일을 삭제하면 휴대폰 저장 공간이 확보됩니다. 차량에 설치된 앱은 그대로 사용할 수 있습니다.',
   'library.remove': '파일 삭제',

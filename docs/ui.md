@@ -182,6 +182,13 @@ flowchart TD
   turning them on asks first (`BetaOptIn`, from More or the Apps tab's row). A
   download is checked against the catalog's size and SHA-256 and lands in Downloads like a
   picked file; downloads run one at a time (`store/downloads.ts`).
+- Patches (`store/patches.ts`, the manager's PROTOCOL.md "Patch updates"): when the car's NBT
+  Manager takes them and the catalog has one made from the version the car runs (for NBT
+  Manager itself, also the whole release compressed), only the patch is downloaded, kept in
+  Downloads (*update from 1.6.0*) in the package's place, and sent. The button says its size.
+  The package takes its place by itself when the patch does not check, when it is sent to
+  another car, and when the car answers that it cannot use it: then it is downloaded and sent
+  in the same action, and that patch is not tried again. The installer sends whole releases only.
 - Head units: a car's NBT Manager names its unit when it is not an NBT EVO (`GET /v1/manager`,
   a fifth field; `src/protocol/platform.ts`). The catalog's `apps` are NBT EVO's, its
   `platforms.<id>.apps` another unit's (the NBT, `qnx6.5-x86`; the EntryNav2,

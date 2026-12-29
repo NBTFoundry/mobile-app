@@ -12,6 +12,7 @@ import { fileFormat } from '../protocol/packageHeader';
 import { versionsOf, waitFor, type AppItem, type VersionItem } from '../store/appList';
 import type { CarRecord } from '../store/cars';
 import { isDownloading, startDownload, useDownloads } from '../store/downloads';
+import { downloadSize } from '../store/patches';
 import { useBetas } from '../store/preferences';
 import { Body, Button, ProgressButton, Row, formatSize } from '../ui/kit';
 import { Dialog } from '../ui/Dialog';
@@ -66,8 +67,8 @@ function VersionDialog({ state, car, item, v, onInstall, onClose }: {
       : v.release && item.entry ? <>
         {isDownloading(download)
           ? <ProgressButton value={download.fraction} label={t('store.downloading', { percent: Math.floor(download.fraction * 100) })} />
-          : <Button label={t('store.download', { size: formatSize(sizeOf(v) ?? 0) })}
-            onPress={() => startDownload(item.entry!, v.release!)} />}
+          : <Button label={t('store.download', { size: formatSize(downloadSize(v.release, item.id, car, state.library)) })}
+            onPress={() => startDownload(item.entry!, v.release!, car)} />}
         {download && !isDownloading(download) ? <Body>{download.problem}</Body> : null}
         {replaced ? <Body muted>{t('versions.replaces', { version: replaced })}</Body> : null}
       </> : null}
@@ -79,7 +80,7 @@ export function VersionsPanel({ state, car, item }: { state: AppState; car?: Car
   const [chosen, setChosen] = useState<string>();
   /** An install followed in a modal, and whether it goes back to an older version. */
   const [following, setFollowing] = useState<{ id: number; older: boolean }>();
-  const versions = versionsOf(item, state.library, betas);
+  const versions = versionsOf(item, state.library, betas, car);
   const manager = item.id === 'manager';
   const picked = versions.find(v => v.sequence === chosen);
   const send = (held: NonNullable<VersionItem['held']>) => {

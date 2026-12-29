@@ -225,6 +225,7 @@ export const ru: Messages = {
   'library.addAFile': 'Добавить файл',
   'library.updating': 'Обновление загрузок…',
   'library.sizeAdded': '{size} · Добавлено {date}',
+  'library.updateFrom': 'обновление с {version}',
   'library.verifies': 'Автомобиль проверяет этот пакет перед установкой.',
   'library.removeNote': 'Удаление этого файла освободит место на телефоне. Приложения, установленные в автомобилях, останутся.',
   'library.remove': 'Удалить файл',

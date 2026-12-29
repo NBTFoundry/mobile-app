@@ -39,7 +39,7 @@ export function AppsScreen({ state }: { state: AppState }) {
     if (!car || updatingAll) return;
     setUpdatingAll(true);
     await Promise.all(items.map(item => (item.step === 'get' && item.entry && item.online
-      ? startDownload(item.entry, item.online) : true)));
+      ? startDownload(item.entry, item.online, car) : true)));
     const now = heldLibrary();
     const entries = items.map(item => ({ item, held: newestFor(now, item.id, carPlatform(car)) }))
       .filter((x): x is { item: AppItem; held: LibraryEntry } => !!x.held

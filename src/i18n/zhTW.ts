@@ -225,6 +225,7 @@ export const zhTW: Messages = {
   'library.addAFile': '加入檔案',
   'library.updating': '正在更新下載項目…',
   'library.sizeAdded': '{size} · 加入於 {date}',
+  'library.updateFrom': '從 {version} 更新',
   'library.verifies': '車輛會先驗證此套件，再進行安裝。',
   'library.removeNote': '移除這個檔案可釋出手機空間。車上已安裝的應用程式不受影響。',
   'library.remove': '移除檔案',

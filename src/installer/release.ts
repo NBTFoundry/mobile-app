@@ -32,7 +32,8 @@ const text = (sequence: number) => String(Math.trunc(sequence));
 export function installRelease(built: BuiltIn, library: LibraryEntry[],
   check: (file: string) => CoreRelease, fileOf: (entry: LibraryEntry) => string, platform: string = EVO): InstallRelease {
   if (platform !== EVO) built = { ...built, available: false, version: '', sequence: 0 };
-  const held = newestFor(library, 'manager', platform);
+  // A patch needs the manager it was made from; the installer sends whole releases only.
+  const held = newestFor(library.filter(e => !e.patch), 'manager', platform);
   if (built.files && held && (!built.available || compareU64(held.info.sequence, text(built.sequence)) > 0)) {
     const file = fileOf(held);
     const checked = check(file);

@@ -9,9 +9,10 @@ export const MAX_REPLY = 4096;
 export type CarApp = { id: string; version: string; sequence: string; running: boolean };
 export type Setting = { key: string; label: string; value: string; choices: string[] };
 /** `staged`: a package of an update batch, checked and kept for the batch's review (PROTOCOL.md,
- * "Update batches"). */
+ * "Update batches"). `full`: a patch the car cannot use; it asks for the full package ("Patch
+ * updates"). */
 export const STATUS_STATES = ['waiting', 'verified', 'installing', 'installed', 'removed', 'failed',
-  'cancelled', 'expired', 'paired', 'key-added', 'key-removed', 'staged'] as const;
+  'cancelled', 'expired', 'paired', 'key-added', 'key-removed', 'staged', 'full'] as const;
 export type StatusState = (typeof STATUS_STATES)[number];
 export type Status = { state: StatusState; message: string; usb?: string; car?: { bssid: string; address: string } };
 export const WAKE_STATES = ['opening', 'open', 'busy', 'moving', 'off'] as const;
@@ -104,10 +105,14 @@ export function parseWake(text: string): WakeState {
 }
 
 /** The car's NBT Manager (`GET /v1/manager`): its release, the release formats (`NBTRLS<n>`) an
- * update from the phone can use now, the package formats (`NBTMGR<n>`) it installs and the head
- * unit it runs on, named only when it is not an NBT Evo (protocol/platform.ts). */
+ * update from the phone can use now, the package formats (`NBTMGR<n>`) it installs, whether it takes
+ * patches (`NBTDLT1`) and the head unit it runs on, named only when it is not an NBT Evo
+ * (protocol/platform.ts). */
 export type CarManager = { version: string; sequence: string; formats: number[]; packages: number[];
-  platform?: string };
+  patches?: boolean; platform?: string };
+
+/** The patches this phone sends. */
+export const PATCH_FORMAT = 'NBTDLT1';
 
 /** Formats of a kind (`NBTRLS`, `NBTMGR`) among the listed ones. */
 const formatsOf = (tokens: string[], kind: string) =>
@@ -127,6 +132,7 @@ export function parseManager(text: string): CarManager {
   if (!formats.length) bad();
   // A manager that lists no package format installs NBTMGR1 only.
   return { version: head[1]!, sequence: head[2]!, formats, packages: packages.length ? packages : [1],
+    ...(tokens.includes(PATCH_FORMAT) ? { patches: true } : {}),
     ...(platform !== undefined && platform !== EVO ? { platform } : {}) };
 }
 

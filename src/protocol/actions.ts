@@ -23,7 +23,7 @@ export class StoppedFollowing extends Error {
 }
 
 const TERMINAL: readonly StatusState[] = ['installed', 'removed', 'failed', 'cancelled', 'expired', 'paired',
-  'key-added', 'key-removed'];
+  'key-added', 'key-removed', 'full'];
 export const isTerminal = (state: StatusState) => TERMINAL.includes(state);
 
 export type Follow = { onStatus: (status: Status) => void; cancel: Cancel; wait: Wait };
@@ -208,9 +208,22 @@ export async function changeAutostart(session: CarSession, app: string, on: bool
 }
 
 export type PackageFile = { uri: string; size: number; sha256: string };
+/** What is sent for a package: its file, or a patch of it, with `full` to get the file the car
+ * asks for when it cannot use the patch. */
+export type SentFile = PackageFile & { full?: () => Promise<PackageFile> };
+
+async function orFull(file: SentFile, send: (file: PackageFile) => Promise<Status>): Promise<Status> {
+  const { full, ...sent } = file;
+  const status = await send(sent);
+  return status.state === 'full' && full ? send(await full()) : status;
+}
 
 /** Sends a package; the car reviews it and the driver confirms there. */
-export async function installPackage(session: CarSession, file: PackageFile,
+export const installPackage = (session: CarSession, file: SentFile,
+  onProgress: (sent: number, total: number) => void, follow: Follow): Promise<Status> =>
+  orFull(file, one => installOne(session, one, onProgress, follow));
+
+async function installOne(session: CarSession, file: PackageFile,
   onProgress: (sent: number, total: number) => void, follow: Follow): Promise<Status> {
   let response;
   try {
@@ -219,7 +232,7 @@ export async function installPackage(session: CarSession, file: PackageFile,
     // The car turns a package it rejects away with 400; its status says why.
     if (!(error instanceof CarError) || error.status !== 400) throw error;
     const status = parseStatus((await session.ok('/v1/status')).body);
-    if (status.state !== 'failed') throw error;
+    if (status.state !== 'failed' && status.state !== 'full') throw error;
     follow.onStatus(status);
     return status;
   }
@@ -238,7 +251,7 @@ export type RunHooks = {
 };
 
 /** A package of "Update all"; `app` names it in the car's batch result. */
-export type RunFile = PackageFile & { app?: string };
+export type RunFile = SentFile & { app?: string };
 
 /** Sends one package of an update batch: `staged` once the car kept it, `failed` when it left
  * it out (the car checks it before the next one). */
@@ -251,9 +264,9 @@ async function stagePackage(session: CarSession, file: PackageFile,
     if (!(error instanceof CarError) || error.status !== 400) throw error;
     // Left out; the batch goes on (`staged`) or, after the last, is at its review (`verified`).
     const after = parseStatus((await session.ok('/v1/status')).body);
-    if (!['failed', 'staged', 'verified'].includes(after.state)) throw error;
+    if (!['failed', 'full', 'staged', 'verified'].includes(after.state)) throw error;
     follow.onStatus(after);
-    return after.state === 'failed' ? after : { state: 'failed', message: 'Package rejected' };
+    return after.state === 'failed' || after.state === 'full' ? after : { state: 'failed', message: 'Package rejected' };
   }
   follow.onStatus(status);
   const started = Date.now();
@@ -275,8 +288,8 @@ async function installBatch(session: CarSession, files: RunFile[], hooks: RunHoo
   const sent: Status[] = [];
   for (const [index, file] of files.entries()) {
     hooks.onStart(index);
-    const status = await stagePackage(session, file, hooks.onProgress,
-      { ...follow, onStatus: s => hooks.onStatus(index, s) });
+    const status = await orFull(file, one => stagePackage(session, one, hooks.onProgress,
+      { ...follow, onStatus: s => hooks.onStatus(index, s) }));
     sent.push(status);
     // The last kept one opens the review (`verified`); anything else ends the batch.
     if (status.state !== 'staged' && status.state !== 'failed' && status.state !== 'verified') return sent;

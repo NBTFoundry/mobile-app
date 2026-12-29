@@ -228,6 +228,7 @@ export const en = {
   'library.addAFile': 'Add a file',
   'library.updating': "Updating downloads…",
   'library.sizeAdded': '{size} · Added {date}',
+  'library.updateFrom': 'update from {version}',
   'library.verifies': 'The car verifies this package before installing it.',
   'library.removeNote': 'Removing this file frees phone storage. Applications installed on your cars stay available.',
   'library.remove': 'Remove file',

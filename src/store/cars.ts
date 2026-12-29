@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 /** Paired cars, one SecureStore entry each, plus an index. Stored data is checked when read. */
 import * as SecureStore from 'expo-secure-store';
-import { isCarTheme, parseApps, parseManager, type CarApp, type CarManager, type CarTheme } from '../protocol/replies';
+import { isCarTheme, PATCH_FORMAT, parseApps, parseManager, type CarApp, type CarManager, type CarTheme } from '../protocol/replies';
 import { isHostPort } from '../protocol/signing';
 import type { Protection } from '../../modules/device-key';
 import { CarLink } from '../../modules/car-link';
@@ -105,7 +105,8 @@ export function checkRecord(raw: unknown): CarRecord | undefined {
     try {
       const m = r.manager as Omit<CarManager, 'packages'> & { packages?: number[] };
       // Records from before package formats: NBTMGR1 only, until read again.
-      const tokens = [...m.formats.map(f => `NBTRLS${f}`), ...(m.packages ?? [1]).map(f => `NBTMGR${f}`)];
+      const tokens = [...m.formats.map(f => `NBTRLS${f}`), ...(m.packages ?? [1]).map(f => `NBTMGR${f}`),
+        ...(m.patches === true ? [PATCH_FORMAT] : [])];
       const unit = typeof m.platform === 'string' ? `\t${m.platform}` : '';
       record.manager = parseManager(`MANAGER\t${m.version}\t${m.sequence}\t${tokens.join(',')}${unit}\n`);
     } catch {

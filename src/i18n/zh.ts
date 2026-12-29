@@ -225,6 +225,7 @@ export const zh: Messages = {
   'library.addAFile': '添加文件',
   'library.updating': '正在更新下载内容…',
   'library.sizeAdded': '{size} · 添加于 {date}',
+  'library.updateFrom': '从 {version} 更新',
   'library.verifies': '车机会在安装前验证此安装包。',
   'library.removeNote': '删除此文件可释放手机存储空间，已安装到车机上的应用不受影响。',
   'library.remove': '删除文件',

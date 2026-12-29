@@ -12,6 +12,7 @@ import type { CarRecord } from './cars';
 import { catalogApps, releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
 import { carIconKey, type AppArtwork } from './appIcons';
 import { appLabel, newestFor, type LibraryEntry } from './library';
+import { readyFor } from './patches';
 
 /** `get`: download the newer release; `install` and `update`: send the downloaded package to
  * the car; `none`: nothing to do. */
@@ -76,7 +77,9 @@ export function appItem(id: string, car: CarRecord | undefined, library: Library
   const onCar = !!car && (manager || !!installed);
   const held = newestFor(library, id, unit);
   // Its own releases, the car's NBT Manager judges itself.
-  const sendable = held && !waitFor(id, car, fileFormat(held.info), false) ? held : undefined;
+  // A patch for another car, or one this car refused: the catalog's file again when it has it.
+  const sendable = held && !waitFor(id, car, fileFormat(held.info), false)
+    && (readyFor(held, car) || offered?.sequence !== held.info.sequence) ? held : undefined;
   // A car that does not say which NBT Manager it runs is offered the newest release.
   const online = offered && newer(offered.sequence, installed?.sequence) && newer(offered.sequence, sendable?.info.sequence)
     ? offered : undefined;
@@ -152,7 +155,7 @@ export type VersionItem = {
 
 /** Every version the phone can name, newest first: the catalog's (betas when chosen, and the one
  * the car runs), the packages on this phone, and the car's. */
-export function versionsOf(item: AppItem, library: LibraryEntry[], betas: boolean): VersionItem[] {
+export function versionsOf(item: AppItem, library: LibraryEntry[], betas: boolean, car?: CarRecord): VersionItem[] {
   const bySequence = new Map<string, VersionItem>();
   const at = (sequence: string, version: string) => {
     const found = bySequence.get(sequence) ?? { version, sequence, installed: false };
@@ -163,7 +166,10 @@ export function versionsOf(item: AppItem, library: LibraryEntry[], betas: boolea
   for (const release of item.entry?.releases ?? []) {
     if (betas || !release.prerelease || release.sequence === installed) at(release.sequence, release.version).release = release;
   }
-  for (const entry of library.filter(e => e.info.app === item.id && runsOn(e.info, item.unit))) at(entry.info.sequence, entry.info.version).held = entry;
+  for (const entry of library.filter(e => e.info.app === item.id && runsOn(e.info, item.unit))) {
+    const version = at(entry.info.sequence, entry.info.version);
+    if (readyFor(entry, car) || !version.release) version.held = entry;
+  }
   if (item.installed) at(item.installed.sequence, item.installed.version).installed = true;
   return [...bySequence.values()].sort((a, b) => compareU64(b.sequence, a.sequence));
 }
