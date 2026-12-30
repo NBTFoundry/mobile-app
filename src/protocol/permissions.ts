@@ -20,7 +20,7 @@ export const PERM = {
 } as const;
 
 const CAPS = /^[a-z][a-z0-9-]{0,23}(,[a-z][a-z0-9-]{0,23})*$/;
-const DIAG_CLASSES = ['read', 'codes', 'mhd-monitor', 'clear', 'control', 'drive'];
+const DIAG_CLASSES = ['read', 'codes', 'mhd-monitor', 'clear', 'control', 'mhd-control', 'drive'];
 
 function caps(line: string | undefined): string[] {
   return line && line.length <= 255 && CAPS.test(line) ? line.split(',') : [];
@@ -33,6 +33,8 @@ function diagPermissions(policy: string): number {
     if (classes.some(c => c === 'read' || c === 'codes' || c === 'mhd-monitor')) out |= PERM.engine;
     if (classes.includes('clear')) out |= PERM.clear;
     if (classes.includes('control')) out |= PERM.control;
+    // One of its controls, the exhaust flap, works while driving too.
+    if (classes.includes('mhd-control')) out |= PERM.control | PERM.drive;
     if (classes.includes('drive')) out |= PERM.drive;
   }
   return out;

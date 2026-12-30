@@ -17,6 +17,9 @@ describe('permissions', () => {
     expect(permissionsOf(['bridge=1.24', 'bridge-optional=diag', 'bridge-diag=12:mhd-monitor'])).toBe(PERM.engine);
     expect(permissionsOf(['bridge=1.24', 'bridge-optional=diag', 'bridge-diag=12:read+mhd-monitor+clear']))
       .toBe(PERM.engine | PERM.clear);
+    // MHD+'s live controls (bridge 1.27): the exhaust flap while driving too.
+    expect(permissionsOf(['bridge=1.27', 'bridge-optional=diag', 'bridge-diag=12:mhd-control']))
+      .toBe(PERM.control | PERM.drive);
     expect(permissionsOf(['bridge=1.5', 'bridge-uses=show,status'])).toBe(0);
     expect(permissionsOf([])).toBe(0);
   });
