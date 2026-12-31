@@ -2,7 +2,7 @@
 /** Installing on the car: one package, with its steps as the car's own screen shows them
  * (installSteps.ts), and "Update all". */
 import { Platform } from 'react-native';
-import { installPackage, installRun, readManager, realWait, StoppedFollowing, type Cancel } from '../protocol/actions';
+import { installPackage, installRun, NoPackage, readManager, realWait, StoppedFollowing, type Cancel } from '../protocol/actions';
 import { compareU64, ProtocolError } from '../protocol/bytes';
 import { fileFormat } from '../protocol/packageHeader';
 import { otherUnit } from '../protocol/platform';
@@ -14,7 +14,7 @@ import { appLabel, heldFile, type LibraryEntry } from '../store/library';
 import { readyFor } from '../store/patches';
 import { t } from '../i18n';
 import { placeAfter, sending, stageOf, startPlace } from './installSteps';
-import { describeBatch, describeInstall, describeManagerAccepted, describeStatus, managerRestarts } from './messages';
+import { describeBatch, describeError, describeInstall, describeManagerAccepted, describeStatus, managerRestarts } from './messages';
 import { releaseAfterInstall } from './networkHold';
 import { act, anyListener, follow, managerAction, reachWorker, remember } from './operations';
 import { whenIdle } from './queue';
@@ -86,7 +86,8 @@ export function install(car: CarRecord, entry: LibraryEntry,
   });
 }
 
-/** "Update all": every package in one action, with one approval on the car (`installRun`). */
+/** "Update all": every package in one action, with one approval on the car (`installRun`). One the
+ * car needs whole and the phone cannot download (no internet) is left out, the others go on. */
 export function installAll(car: CarRecord, entries: LibraryEntry[],
   onStarted?: (id: number) => void): Promise<Status | undefined> {
   const count = entries.length;
@@ -94,37 +95,56 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
   const sizes = entries.map(entry => entry.size);
   const label = (index: number) => t('op.updateAllStep', { app: appLabel(entries[index]!.info.app),
     version: entries[index]!.info.version, index: index + 1, count });
-  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => sameUnit(car, entries).then(async () => {
-    const held: LibraryEntry[] = [];
-    for (const [index, entry] of entries.entries()) {
-      held.push(readyFor(entry, car) ? entry : await wholeOf(entry, id, cancel, text => `${label(index)}\n${text}`));
-    }
-    return held;
-  }).then(all => onCarNetwork(car, async reachedCar => {
+  return act(car.name, t('op.updateAllTitle', { count }), t('common.joining'), (id, cancel) => {
+    /** Why packages could not be downloaded, by their place in `entries`. */
+    const missing = new Map<number, unknown>();
+    const whole = async (entry: LibraryEntry, index: number) => {
+      try {
+        return await wholeOf(entry, id, cancel, text => `${label(index)}\n${text}`);
+      } catch (error) {
+        if (cancel.cancelled) throw error;
+        missing.set(index, error);
+        sizes[index] = 0;
+        throw new NoPackage(error);
+      }
+    };
+    /** What `take` gives for each, without those that cannot be downloaded; an error when none is left. */
+    const available = async <T, U>(items: { index: number; value: T }[], take: (value: T, index: number) => Promise<U>) => {
+      const out: { index: number; value: U }[] = [];
+      for (const { index, value } of items) {
+        try {
+          out.push({ index, value: await take(value, index) });
+        } catch (error) { if (!(error instanceof NoPackage)) throw error; }
+      }
+      if (!out.length) throw [...missing.values()][0];
+      return out;
+    };
+    return sameUnit(car, entries).then(() => available(entries.map((value, index) => ({ index, value })),
+      async (entry, index) => (readyFor(entry, car) ? entry : whole(entry, index)))).then(held => onCarNetwork(car, async reachedCar => {
     const worker = await reachWorker(reachedCar, id, cancel);
-    const patches = all.some(e => e.patch) && (await readManager(worker).catch(() => reachedCar.manager))?.patches;
+    const patches = held.some(e => e.value.patch) && (await readManager(worker).catch(() => reachedCar.manager))?.patches;
     const followed = follow(id, cancel);
     let sending = 0;
     const start = (index: number) => {
       sending = index;
       updateActivity(id, { detail: `${label(index)}\n${t('op.sending')}`, progress: sentShare(sizes, index, 0), stage: 'transfer' });
     };
-    const files = [];
-    for (const [index, entry] of all.entries()) {
+    const files = await available(held, async (entry, index) => {
       const full = async () => {
-        const whole = heldFile(await wholeOf(entry, id, cancel, text => `${label(index)}\n${text}`));
+        const file = heldFile(await whole(entry, index));
         start(index);
-        return whole;
+        return file;
       };
-      files.push({ ...(entry.patch && !patches ? await full() : heldFile(entry)), app: entry.info.app,
-        ...(entry.patch && patches ? { full } : {}) });
-    }
-    const outcomes = await installRun(worker, files, {
-        onStart: start,
+      return { ...(entry.patch && !patches ? await full() : heldFile(entry)), app: entry.info.app,
+        ...(entry.patch && patches ? { full } : {}) };
+    });
+    const ended = await installRun(worker, files.map(f => f.value), {
+        onStart: at => start(files[at]!.index),
         onProgress: (sent, total) => updateActivity(id, { progress: sentShare(sizes, sending, total ? sent / total * sizes[sending]! : 0) }),
-        onStatus: (index, status) => {
+        onStatus: (at, status) => {
           if (status.state === 'full') return; // the package follows its patch
-          if (betweenPackages(status, index, count)) { // checked or left out: the next one follows
+          const { index } = files[at]!;
+          if (betweenPackages(status, at, files.length)) { // checked or left out: the next one follows
             updateActivity(id, { detail: `${label(index)}\n${describeStatus(status)}`, progress: sentShare(sizes, index, sizes[index]!), stage: 'transfer' });
             return;
           }
@@ -136,20 +156,25 @@ export function installAll(car: CarRecord, entries: LibraryEntry[],
           updateActivity(id, { detail: describeBatch(status), progress: installShare(status) });
         },
       }, followed);
+    if (missing.size === count) throw [...missing.values()][0];
+    const outcomes: (Status | undefined)[] = entries.map((_, index) =>
+      (missing.has(index) ? { state: 'failed', message: '' } : ended[files.findIndex(f => f.index === index)]));
     const updated = await remember(reachedCar, worker).catch(() => undefined);
-    const done = outcomes.filter(s => s.state === 'installed').length;
+    const done = outcomes.filter(s => s?.state === 'installed').length;
     const installedIds = entries.filter((_, index) => outcomes[index]?.state === 'installed').map(entry => entry.info.app);
     if (installedIds.length > 0
       && releaseAfterInstall(Platform.OS, reachedCar.connection, reachedCar.desk, installedIds, (updated ?? reachedCar).apps)) {
       whenIdle(releaseCarWifi);
     }
-    const failed = outcomes.flatMap((s, index) => (s.state === 'failed' ? [appLabel(entries[index]!.info.app)] : []));
-    const last = outcomes[outcomes.length - 1];
-    const stopped = !!last && last.state !== 'installed' && last.state !== 'failed';
+    const failed = outcomes.flatMap((s, index) => (s?.state === 'failed' ? [appLabel(entries[index]!.info.app)] : []));
+    // Left at its review, or no answer: that is the action's end, whatever came of the others.
+    const stopped = [...ended].reverse().find(s => s.state !== 'installed' && s.state !== 'failed');
+    const why = [...missing.values()].slice(0, 1).map(error => ` ${describeError(error)}`).join('');
     const detail = done === count ? t('op.updateAllDone', { count })
-      : `${t('op.updateAllPartial', { done, count })}${failed.length ? ` ${t('op.updateAllFailed', { apps: failed.join(', ') })}` : ''}`;
-    return { value: last, phase: done === count ? 'done' as const : stopped ? 'refused' as const : 'failed' as const, detail };
-  }, id)), onStarted);
+      : `${t('op.updateAllPartial', { done, count })}${failed.length ? ` ${t('op.updateAllFailed', { apps: failed.join(', ') })}` : ''}${why}`;
+    return { value: stopped ?? ended[ended.length - 1], phase: done === count ? 'done' as const : stopped ? 'refused' as const : 'failed' as const, detail };
+    }, id));
+  }, onStarted);
 }
 
 /** A file for another head unit than the car's goes nowhere: refused before the car is joined

@@ -42,7 +42,9 @@ flowchart TD
   With two or more application updates, *Update all* under them downloads what is missing,
   then sends every package in one action (`installRun`): from NBT Manager 0.34.0 all of them
   first, each checked by the car, then one review on the car listing them all and one Install
-  (PROTOCOL.md, "Update batches"); before, one after the other with one approval ("Update runs"). With an NBT Manager update to take, it shows
+  (PROTOCOL.md, "Update batches"); before, one after the other with one approval ("Update runs"). An
+  application whose package cannot be downloaded (no internet, and the car cannot use its patch)
+  is left out and named at the end; the others go on. With an NBT Manager update to take, it shows
   with one application update or one waiting for that manager, and asks first: *Update NBT Manager*
   installs it alone (it can restart iDrive; the applications follow with Update all once it is back),
   *Applications only* runs the rest.

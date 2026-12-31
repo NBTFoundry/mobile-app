@@ -244,6 +244,12 @@ export function catalogApps(catalog: Catalog | undefined, platform: string = EVO
   return platform === EVO ? catalog.apps : catalog.platforms?.[platform] ?? [];
 }
 
+/** An application's icon as the catalog has it: the one of the release with `sequence`, else its own. */
+export function catalogArtwork(catalog: Catalog | undefined, id: string, platform: string, sequence: string): AppArtwork | undefined {
+  const app = catalogApps(catalog, platform).find(a => a.id === id) ?? catalogApps(catalog).find(a => a.id === id);
+  return app?.releases.find(r => r.sequence === sequence)?.artwork ?? app?.artwork;
+}
+
 /** The release to offer: the newest, or the newest stable one without betas. */
 /** Whether what will take a file reads its format (`format` undefined: unknown, left to it). */
 export type Reads = (format: string | undefined) => boolean;

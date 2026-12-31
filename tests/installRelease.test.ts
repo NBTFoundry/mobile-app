@@ -120,4 +120,18 @@ describe('an original NBT, once the core has read the head unit', () => {
     expect(newerOnline(units, false, store, none)?.release.version).toBe('0.50.0');
     expect(newerOnline(catalog(['0.50.0', '50000']), false, store, none, X86)).toBeUndefined();
   });
+
+  it('gets the beta with its fixes until a stable release has them', () => {
+    const none = sent(store);
+    const offered = (betas: boolean, platform: string, ...releases: [string, string, boolean?][]) =>
+      newerOnline({ ...catalog(...releases), platforms: { [X86]: catalog(...releases).apps } }, betas, store, none, platform)?.release.version;
+    const old: [string, string] = ['0.59.1', '59001'];
+    expect(offered(false, X86, old, ['0.60.5', '60005', true])).toBe('0.59.1');
+    expect(offered(false, X86, old, ['0.60.6', '60006', true])).toBe('0.60.6');
+    expect(offered(false, X86, ['0.60.6', '60006', true])).toBe('0.60.6');
+    expect(offered(false, X86, old, ['0.60.6', '60006'], ['0.61.0', '61000', true])).toBe('0.60.6');
+    expect(offered(true, X86, old, ['0.60.6', '60006'], ['0.61.0', '61000', true])).toBe('0.61.0');
+    // The other units: the stable one, however old.
+    expect(offered(false, 'qnx6.5-armv7le', old, ['0.60.6', '60006', true])).toBe('0.59.1');
+  });
 });

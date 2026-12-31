@@ -9,6 +9,8 @@ const details: string[] = [];
 const steps: string[] = [];
 let answers: Record<string, string> = {};
 let live: { patches?: boolean } | undefined = { patches: true };
+let offline: string[] = [];
+let ended: { phase: string; detail: string } | undefined;
 
 jest.mock('expo-file-system', () => ({ File: class {}, Directory: class {}, Paths: {} }));
 jest.mock('../src/car/nativeLink', () => ({ KeyError: class extends Error {} }));
@@ -27,7 +29,7 @@ jest.mock('../src/car/operations', () => {
   const follow = () => ({ cancel: { cancelled: false }, wait: async () => undefined, onStatus: () => undefined });
   return {
     act: async (_car: string, _title: string, _detail: string, run: (id: number, cancel: { cancelled: boolean }) => Promise<unknown>) =>
-      run(1, { cancelled: false }),
+      ended = await run(1, { cancelled: false }) as typeof ended,
     anyListener: async () => ({}), follow, reachWorker: async () => ({}), remember: async () => undefined,
     managerAction: async (_c: unknown, _i: number, _k: unknown, run: (worker: unknown) => Promise<{ state: string }>) => {
       const value = await run({});
@@ -45,12 +47,16 @@ jest.mock('../src/protocol/actions', () => {
     onStatus(status);
     return status.state === 'full' && file.full ? send(await file.full(), onStatus) : status;
   };
+  class NoPackage extends Error {}
   return {
-    readManager: async () => live, realWait: async () => undefined, StoppedFollowing: class extends Error {},
+    NoPackage, readManager: async () => live, realWait: async () => undefined, StoppedFollowing: class extends Error {},
     installPackage: (_s: unknown, file: File, _p: unknown, f: { onStatus: () => void }) => send(file, f.onStatus),
     installRun: async (_s: unknown, files: File[], hooks: Hooks) => {
       const out = [];
-      for (const [i, file] of files.entries()) { hooks.onStart(i); out.push(await send(file, s => hooks.onStatus(i, s))); }
+      for (const [i, file] of files.entries()) { hooks.onStart(i); out.push(await send(file, s => hooks.onStatus(i, s)).catch(error => {
+        if (error instanceof NoPackage) return { state: 'failed', message: 'none' };
+        throw error;
+      })); }
       return out;
     },
   };
@@ -59,11 +65,13 @@ jest.mock('../src/store/downloads', () => ({
   fetchFull: async (entry: LibraryEntry, onFraction: (f: number) => void) => {
     steps.push(`download ${entry.info.app}`);
     onFraction(0.5);
+    if (offline.includes(entry.info.app)) throw new Error(`offline ${entry.info.app}`);
     const { patch: _patch, ...full } = entry;
     return full;
   },
 }));
 jest.mock('../src/store/library', () => ({
+  LibraryError: class extends Error {},
   appLabel: (app: string) => app,
   heldFile: (e: LibraryEntry) => ({ uri: 'u', size: e.size, sha256: e.patch?.sha256 ?? e.sha256 }),
 }));
@@ -74,7 +82,7 @@ const entry = (app: string, from?: string): LibraryEntry => ({ sha256: `${app}-f
 const car = { name: 'c', manager: { version: '1', sequence: '1', formats: [3], packages: [1, 2], patches: true },
   apps: ['doom', 'snake', 'clock'].map(id => ({ id, version: '1', sequence: '1', running: false })) } as unknown as CarRecord;
 
-beforeEach(() => { sent.length = 0; details.length = 0; steps.length = 0; answers = {}; live = { patches: true }; });
+beforeEach(() => { sent.length = 0; details.length = 0; steps.length = 0; answers = {}; live = { patches: true }; offline = []; });
 
 it('sends the patch alone when the car takes it', async () => {
   expect(await install(car, entry('doom', '1'))).toMatchObject({ value: { state: 'installed' } });
@@ -113,4 +121,39 @@ it('does the same for each package of Update all', async () => {
   live = {};
   await installAll(car, [entry('doom', '1'), entry('snake')]);
   expect(sent).toEqual(['doom-full', 'snake-full']);
+});
+
+describe('Update all without internet', () => {
+  const three = () => [entry('doom', '1'), entry('snake', '1'), entry('clock', '0.5')];
+
+  it('leaves out what it cannot download before joining the car, and sends the others', async () => {
+    offline = ['clock'];
+    await installAll(car, three());
+    expect(steps).toEqual(['download clock', 'join']);
+    expect(sent).toEqual(['doom-patch', 'snake-patch']);
+    expect(ended).toMatchObject({ phase: 'failed', detail: 'op.updateAllPartial op.updateAllFailed error.unknown' });
+  });
+
+  it('goes on after a patch the car cannot use', async () => {
+    offline = ['doom'];
+    answers = { 'doom-patch': 'full' };
+    await installAll(car, [entry('doom', '1'), entry('snake', '1')]);
+    expect(sent).toEqual(['doom-patch', 'snake-patch']);
+    expect(ended).toMatchObject({ phase: 'failed', value: { state: 'installed' } });
+  });
+
+  it('does the same on a car that takes no patches any more', async () => {
+    offline = ['snake'];
+    live = {};
+    await installAll(car, [entry('doom', '1'), entry('snake', '1')]);
+    expect(sent).toEqual(['doom-full']);
+  });
+
+  it('says why when nothing can be sent', async () => {
+    offline = ['doom', 'clock'];
+    await expect(installAll(car, [entry('doom', '0.5'), entry('clock', '0.5')])).rejects.toThrow('offline doom');
+    expect(steps).toEqual(['download doom', 'download clock']);
+    answers = { 'doom-patch': 'full' };
+    await expect(installAll(car, [entry('doom', '1'), entry('clock', '0.5')])).rejects.toThrow('offline');
+  });
 });

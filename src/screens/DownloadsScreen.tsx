@@ -7,7 +7,8 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import type { AppState } from '../App';
 import { describeError } from '../car/messages';
 import { platformOf, unitName } from '../protocol/platform';
-import { addPackage, appLabel, removePackage } from '../store/library';
+import { catalogArtwork } from '../store/catalog';
+import { addPackage, appLabel, removePackage, type LibraryEntry } from '../store/library';
 import { Body, Busy, Button, Heading, Label, Panel, Row, Title, formatSize } from '../ui/kit';
 import { Dialog } from '../ui/Dialog';
 import { AppIcon } from '../ui/AppIcon';
@@ -41,6 +42,8 @@ export function DownloadsScreen({ state }: { state: AppState }) {
   if (!state.libraryReady) return <View style={styles.page}><Title>{t('library.title')}</Title><Busy text={t('library.reading')} /></View>;
   const entry = state.library.find(item => item.sha256 === selected);
   const name = (app: string) => state.catalog?.apps.find(a => a.id === app)?.name ?? state.library.find(e => e.info.app === app)?.info.displayName ?? appLabel(app);
+  // A patch has no icon of its own: the catalog's then.
+  const artwork = (item: LibraryEntry) => catalogArtwork(state.catalog, item.info.app, platformOf(item.info), item.info.sequence);
   return <ScrollView contentContainerStyle={styles.page}>
     <View style={styles.header}>
       <Title>{t('library.title')}</Title>
@@ -48,7 +51,7 @@ export function DownloadsScreen({ state }: { state: AppState }) {
     </View>
     <Body muted>{t('library.intro')}</Body>
     {state.library.length ? <View>{state.library.map(item => (
-      <Row key={item.sha256} icon={<AppIcon id={item.info.app} localKey={item.sha256} name={name(item.info.app)} />} title={name(item.info.app)}
+      <Row key={item.sha256} icon={<AppIcon id={item.info.app} localKey={item.sha256} artwork={artwork(item)} name={name(item.info.app)} />} title={name(item.info.app)}
         detail={`${item.info.version} · ${formatSize(item.size)}${item.patch?.from ? ` · ${t('library.updateFrom', { version: item.patch.from })}` : ''}${unitName(platformOf(item.info)) ? ` · ${unitName(platformOf(item.info))}` : ''}`}
         onPress={() => setSelected(item.sha256)} />
     ))}</View> : <Panel>

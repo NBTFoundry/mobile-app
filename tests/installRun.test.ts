@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-import { installPackage, installRun } from '../src/protocol/actions';
+import { installPackage, installRun, NoPackage, StoppedFollowing } from '../src/protocol/actions';
 import { CarError, type CarSession } from '../src/protocol/session';
 
 /** A car that answers each route from a script; what it was asked, in order. */
@@ -64,6 +64,50 @@ describe('Update all', () => {
     expect(outcomes.map(s => s.state)).toEqual(['installed', 'failed', 'failed']);
     expect(seen.filter(s => s.startsWith('start'))).toEqual(['start 0', 'start 1', 'start 2']);
     expect(batch).toEqual(['verified', 'installing', 'installing', 'failed']);
+  });
+
+  it('announces the batch again without a package it cannot download in its patch\'s place', async () => {
+    const { session, asked } = car({
+      '/v1/companion/event': ['OK\n', 'OK\n'],
+      '/v1/upload': ['STATUS\tstaged\tPackage checked\n', new CarError(400, 'bad-request'),
+        'STATUS\tstaged\tPackage checked\n', 'STATUS\tverified\tPackage verified; approve in iDrive\n'],
+      '/v1/status': ['STATUS\tfull\tThis update needs the full file\n',
+        'STATUS\tfailed\tNot installed: pcsx\n'],
+    });
+    const { seen, hooks: h } = hooks();
+    const files = [{ ...file(1), app: 'gauges' },
+      { ...file(2), app: 'doom', full: async () => { throw new NoPackage(new Error('offline')); } }, { ...file(3), app: 'pcsx' }];
+    const outcomes = await installRun(session, files, h, follow);
+    expect(asked.filter(a => a.startsWith('/v1/companion'))).toEqual([
+      '/v1/companion/event manager\tupdate-batch\t3', '/v1/companion/event manager\tupdate-batch\t2']);
+    expect(asked.filter(a => a === '/v1/upload')).toHaveLength(4);
+    expect(seen.filter(s => s.startsWith('start'))).toEqual(['start 0', 'start 1', 'start 0', 'start 2']);
+    expect(outcomes.map(s => s.state)).toEqual(['installed', 'failed', 'failed']);
+  });
+
+  it('sends a package that did download, not its patch, in a batch announced again', async () => {
+    const { session, asked } = car({
+      '/v1/companion/event': ['OK\n', 'OK\n'],
+      '/v1/upload': [new CarError(400, 'bad-request'), 'STATUS\tstaged\tPackage checked\n', new CarError(400, 'bad-request'),
+        'STATUS\tverified\tPackage verified; approve in iDrive\n'],
+      '/v1/status': ['STATUS\tfull\tx\n', 'STATUS\tfull\tx\n', 'STATUS\tinstalled\tUpdates installed\n'],
+    });
+    let downloads = 0;
+    const files = [{ ...file(1), app: 'gauges', full: async () => { downloads += 1; return file(4); } },
+      { ...file(2), app: 'doom', full: async () => { throw new NoPackage(new Error('offline')); } }];
+    const outcomes = await installRun(session, files, hooks().hooks, follow);
+    expect(downloads).toBe(1);
+    expect(asked.filter(a => a === '/v1/upload')).toHaveLength(4);
+    expect(outcomes.map(s => s.state)).toEqual(['installed', 'failed']);
+  });
+
+  it('sends nothing more when no package is left, and stops for the user', async () => {
+    const script = () => car({ '/v1/companion/event': ['OK\n'], '/v1/upload': [new CarError(400, 'bad-request')],
+      '/v1/status': ['STATUS\tfull\tx\n'] });
+    const one = (error: Error) => [{ ...file(1), full: async () => { throw error; } }];
+    const none = await installRun(script().session, one(new NoPackage(new Error('offline'))), hooks().hooks, follow);
+    expect(none.map(s => s.state)).toEqual(['failed']);
+    await expect(installRun(script().session, one(new StoppedFollowing()), hooks().hooks, follow)).rejects.toBeInstanceOf(StoppedFollowing);
   });
 
   it('ends the batch when the driver cancels its review', async () => {

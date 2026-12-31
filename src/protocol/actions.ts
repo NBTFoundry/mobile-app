@@ -212,6 +212,12 @@ export type PackageFile = { uri: string; size: number; sha256: string };
  * asks for when it cannot use the patch. */
 export type SentFile = PackageFile & { full?: () => Promise<PackageFile> };
 
+/** Thrown by `full` when the package cannot be had (no internet): "Update all" goes on without it. */
+export class NoPackage extends Error {
+  constructor(readonly reason: unknown) { super('no package'); }
+}
+const LEFT_OUT: Status = { state: 'failed', message: 'No package' };
+
 async function orFull(file: SentFile, send: (file: PackageFile) => Promise<Status>): Promise<Status> {
   const { full, ...sent } = file;
   const status = await send(sent);
@@ -282,13 +288,20 @@ async function stagePackage(session: CarSession, file: PackageFile,
 
 /** "Update all" as one batch (NBT Manager 0.34.0, PROTOCOL.md "Update batches"): every package
  * sent and checked first, one review on the car listing them all, then the car installs them.
- * Returns each package's outcome, in order. */
+ * Returns each package's outcome, in order. The car waits for as many as were announced: without
+ * a package it asked for, `NoPackage` ends this batch and `installRun` announces the others. */
 async function installBatch(session: CarSession, files: RunFile[], hooks: RunHooks,
   follow: Pick<Follow, 'cancel' | 'wait'>): Promise<Status[]> {
   const sent: Status[] = [];
   for (const [index, file] of files.entries()) {
     hooks.onStart(index);
-    const status = await orFull(file, one => stagePackage(session, one, hooks.onProgress,
+    const { full } = file;
+    const kept = full && (async () => {
+      const whole = await full();
+      files[index] = { ...whole, app: file.app }; // what a batch announced again sends
+      return whole;
+    });
+    const status = await orFull({ ...file, full: kept }, one => stagePackage(session, one, hooks.onProgress,
       { ...follow, onStatus: s => hooks.onStatus(index, s) }));
     sent.push(status);
     // The last kept one opens the review (`verified`); anything else ends the batch.
@@ -308,12 +321,43 @@ async function installBatch(session: CarSession, files: RunFile[], hooks: RunHoo
   });
 }
 
+/** The batch announced for `files`; when the package of one cannot be had, announced again for the
+ * others (PROTOCOL.md: a new announcement replaces a batch still receiving), until all that can be
+ * sent are. */
+async function batchWithout(session: CarSession, files: RunFile[], hooks: RunHooks,
+  follow: Pick<Follow, 'cancel' | 'wait'>): Promise<Status[]> {
+  const outcomes: Status[] = files.map(() => LEFT_OUT);
+  let left = files.map((file, index) => ({ file, index }));
+  for (;;) {
+    const now = left;
+    const sending = now.map(item => item.file);
+    let at = 0;
+    try {
+      const ended = await installBatch(session, sending, {
+        ...hooks,
+        onStart: index => { at = index; hooks.onStart(now[index]!.index); },
+        onStatus: (index, status) => hooks.onStatus(now[index]!.index, status),
+      }, follow);
+      ended.forEach((status, index) => { outcomes[now[index]!.index] = status; });
+      // Ended early (no answer): the outcomes up to there.
+      return ended.length < now.length ? outcomes.slice(0, now[ended.length - 1]!.index + 1) : outcomes;
+    } catch (error) {
+      if (!(error instanceof NoPackage)) throw error;
+      left = now.map((item, index) => ({ ...item, file: sending[index]! })).filter((_, index) => index !== at);
+      if (!left.length) return outcomes;
+      await sendCompanionEvent(session, 'manager', 'update-batch', String(left.length));
+    }
+  }
+}
+
 /** "Update all": the packages one after the other, with one approval on the car (PROTOCOL.md,
  * "Update runs"). The car's NBT Manager is told how many follow; one before 0.32.0 does not know
  * of runs and reviews each. Returns each package's outcome, in order: a package the car fails to
- * install does not stop the others; a review the driver leaves, or no answer, does. */
-export async function installRun(session: CarSession, files: RunFile[], hooks: RunHooks,
+ * install does not stop the others, nor does one that cannot be downloaded once the car asks for it
+ * in its patch's place; a review the driver leaves, or no answer, does. */
+export async function installRun(session: CarSession, all: RunFile[], hooks: RunHooks,
   follow: Pick<Follow, 'cancel' | 'wait'>): Promise<Status[]> {
+  const files = [...all];
   if (files.length > 1) {
     // From 0.34.0 one batch; before, 400 for that id and a run of reviewed packages.
     const batch = await sendCompanionEvent(session, 'manager', 'update-batch', String(files.length))
@@ -321,7 +365,7 @@ export async function installRun(session: CarSession, files: RunFile[], hooks: R
         if (!(error instanceof CarError)) throw error;
         return false;
       });
-    if (batch) return installBatch(session, files, hooks, follow);
+    if (batch) return batchWithout(session, files, hooks, follow);
     await sendCompanionEvent(session, 'manager', 'update-all', String(files.length)).catch(error => {
       if (!(error instanceof CarError)) throw error;
     });
@@ -337,6 +381,7 @@ export async function installRun(session: CarSession, files: RunFile[], hooks: R
           { ...follow, onStatus: s => hooks.onStatus(index, s) });
         break;
       } catch (error) {
+        if (error instanceof NoPackage) { status = LEFT_OUT; break; }
         if (!(error instanceof CarError) || ![403, 409, 503].includes(error.status) || attempt >= 8) throw error;
         await follow.wait(1000);
       }

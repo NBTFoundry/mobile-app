@@ -8,8 +8,8 @@
  * kit build has a release built in, which a newer one in the library replaces.
  */
 import { compareU64 } from '../protocol/bytes';
-import { EVO } from '../protocol/platform';
-import { catalogApps, releaseFor, type Catalog, type CatalogApp, type CatalogRelease } from '../store/catalog';
+import { EVO, ORIGINAL_NBT } from '../protocol/platform';
+import { catalogApps, releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from '../store/catalog';
 import { newestFor, type LibraryEntry } from '../store/library';
 
 /** A release as the installer core reports it. */
@@ -44,12 +44,26 @@ export function installRelease(built: BuiltIn, library: LibraryEntry[],
   return { available: built.available, version: built.version, sequence: built.sequence, file: null };
 }
 
+/** A first install's oldest sensible release on a head unit whose stable one lacks fixes it needs (NBT:
+ * the menu's, 0.60.6; the installer core's `stable_from`): until one from there on is stable, the
+ * beta that has them. */
+const STABLE_FROM: Record<string, string> = { [ORIGINAL_NBT]: '60006' };
+
+function firstInstall(app: CatalogApp, betas: boolean, platform: string, reads: Reads): CatalogRelease | undefined {
+  const release = releaseFor(app, betas, reads);
+  const from = STABLE_FROM[platform];
+  const has = (r: CatalogRelease | undefined) => !!from && !!r && compareU64(r.sequence, from) >= 0;
+  if (betas || !from || has(release)) return release;
+  const beta = releaseFor(app, true, reads);
+  return has(beta) ? beta : release;
+}
+
 /** The catalog's release to download for a head unit: the phone holds none to send, or an older one. */
 export function newerOnline(catalog: Catalog | undefined, betas: boolean, built: BuiltIn, chosen: InstallRelease,
   platform: string = EVO): { app: CatalogApp; release: CatalogRelease } | undefined {
   const app = built.files ? catalogApps(catalog, platform).find(a => a.id === 'manager') : undefined;
   const formats = built.formats ?? CORE_FORMATS;
-  const release = app && releaseFor(app, betas, format => format === undefined || formats.includes(format));
+  const release = app && firstInstall(app, betas, platform, format => format === undefined || formats.includes(format));
   return app && release && (!chosen.available || compareU64(release.sequence, text(chosen.sequence)) > 0)
     ? { app, release } : undefined;
 }

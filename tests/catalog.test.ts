@@ -3,7 +3,7 @@
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { CATALOG_CURRENT_MS, CATALOG_URL, CatalogError, catalogApps, fetchCatalog, listsNewest, onlineUpdate, parseCatalog, releaseFor, type CatalogApp } from '../src/store/catalog';
+import { CATALOG_CURRENT_MS, CATALOG_URL, CatalogError, catalogApps, catalogArtwork, fetchCatalog, listsNewest, onlineUpdate, parseCatalog, releaseFor, type CatalogApp } from '../src/store/catalog';
 import { downloadRelease } from '../src/store/download';
 
 const files = new Map<string, string>();
@@ -300,4 +300,21 @@ describe('head units', () => {
       else expect((await result).entries[0]!.info).toMatchObject({ platform: 'qnx6.5-armv7le', runner: true });
     }
   });
+});
+
+it('gives Downloads the icon of the release held, a patch having none of its own', () => {
+  const icon = (n: string) => ({ uri: `https://nbtfoundry.github.io/icons/${n}.png`, sha256: n.repeat(64) });
+  const release = (sequence: string, artwork?: ReturnType<typeof icon>) => ({ version: sequence, sequence, prerelease: false,
+    compat: '', properties: [], text: [], notes: [], files: [], artwork });
+  const app = (own: ReturnType<typeof icon>, ...releases: ReturnType<typeof release>[]) => ({ id: 'doom', name: 'Doom',
+    summary: '', repo: 'r', license: 'l', category: 'games', artwork: own, releases }) as CatalogApp;
+  const catalog = { generated: 0, fetchedAt: 0, apps: [app(icon('a'), release('2', icon('b')), release('1'))],
+    platforms: { 'qnx6.5-x86': [app(icon('c'), release('2', icon('d')))] } };
+  expect(catalogArtwork(catalog, 'doom', 'qnx6.5-armv7le', '2')).toEqual(icon('b'));
+  expect(catalogArtwork(catalog, 'doom', 'qnx6.5-armv7le', '1')).toEqual(icon('a'));
+  expect(catalogArtwork(catalog, 'doom', 'qnx6.5-x86', '2')).toEqual(icon('d'));
+  // Not listed for that unit, or no catalog read yet.
+  expect(catalogArtwork(catalog, 'doom', 'linux3.12-armv7hf', '9')).toEqual(icon('a'));
+  expect(catalogArtwork(catalog, 'snake', 'qnx6.5-armv7le', '1')).toBeUndefined();
+  expect(catalogArtwork(undefined, 'doom', 'qnx6.5-armv7le', '1')).toBeUndefined();
 });
