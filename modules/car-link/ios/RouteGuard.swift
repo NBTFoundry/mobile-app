@@ -10,7 +10,20 @@ struct Target {
 
 struct LinkError: Error {
   let code: String
-  init(_ code: String) { self.code = code }
+  /** Why, for the phone's log (src/car/nativeLink.ts `joinCause`): one word, never a name. */
+  let cause: String?
+  init(_ code: String, cause: String? = nil) {
+    self.code = code
+    self.cause = cause
+  }
+  /** The code stays the last word: it is what the app reads. */
+  var text: String { cause.map { "\($0) \(code)" } ?? code }
+
+  /** iOS's own error of a join: its domain's short name and number. */
+  static func join(domain: String, code: Int) -> LinkError {
+    let known = ["NEHotspotConfigurationErrorDomain": "hotspot", "NSPOSIXErrorDomain": "posix", "NSCocoaErrorDomain": "cocoa"]
+    return LinkError("join-failed", cause: "ios-\(known[domain] ?? "other")-\(code.magnitude % 100_000)")
+  }
 }
 
 enum RouteGuard {

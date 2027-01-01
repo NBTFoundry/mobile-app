@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanContact, composeReport, type PhoneFacts, type ReportDetails } from '../src/bugreport/compose';
 import { phoneLog } from '../src/bugreport/phoneLog';
+import { noteFault } from '../src/store/faults';
 import { endReport, loadQueue, markPartSent, queueReport, QUEUE_MAX, QUEUE_MAX_AGE_MS, type NewPart } from '../src/bugreport/queue';
 import { BUG_RULES, checkReport, imageKind, maskDescription, maskLog, reportCode } from '../src/bugreport/rules';
 import { sendQueued, sendReport } from '../src/bugreport/send';
@@ -165,6 +166,13 @@ describe('the report', () => {
     const log = phoneLog()!;
     expect(log.name).toBe('phone');
     expect(log.text).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z failed Install Doom: No answer from <ip>\n$/);
+  });
+
+  it('says why iOS could not join the car, in its place among the actions', () => {
+    const before = phoneLog()!.text;
+    noteFault('join-failed: ios-hotspot-8');
+    expect(phoneLog()!.text).toMatch(/Z join-failed: ios-hotspot-8\n$/);
+    expect(phoneLog()!.text.startsWith(before)).toBe(true);
   });
 });
 

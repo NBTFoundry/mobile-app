@@ -7,6 +7,7 @@ import { currentConnection } from '../src/car/connection';
 import { IDLE_RELEASE_MS } from '../src/car/networkHold';
 import { onCarNetwork, onHeldLink, releaseCarNetwork } from '../src/car/transport';
 import type { CarRecord } from '../src/store/cars';
+import { notedFaults } from '../src/store/faults';
 
 jest.mock('../src/car/messages', () => ({ describeError: (e: Error) => e.message }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: async () => null, setItemAsync: async () => undefined }));
@@ -79,4 +80,20 @@ it('reads over the cable an action opened, never in the background', async () =>
   expect(await onHeldLink(usb, run)).toBeUndefined();
   expect(run).toHaveBeenCalledTimes(1);
   expect(CarLink.openUsb).toHaveBeenCalledTimes(1);
+});
+
+it('notes why iOS could not join, for a report, and still says the fixed text', async () => {
+  const native = (text: string) => new Error(`Call to function 'CarLink.join' has been rejected.\n→ Caused by: ${text}`);
+  jest.mocked(CarLink.join).mockRejectedValueOnce(native('ios-hotspot-8 join-failed'))
+    .mockRejectedValueOnce(native('no-address join-failed'));
+  const failed = expect(onCarNetwork(wifi, async () => undefined)).rejects.toMatchObject({ code: 'join-failed' });
+  await jest.advanceTimersByTimeAsync(4000);
+  await failed;
+  expect(notedFaults().map(fault => fault.text)).toEqual(['join-failed: ios-hotspot-8', 'join-failed: no-address']);
+  // Older native code says none, and nothing else of its text is kept.
+  jest.mocked(CarLink.join).mockRejectedValueOnce(native('join-failed')).mockRejectedValueOnce(native('DIRECT-car join-failed'));
+  const again = expect(onCarNetwork(wifi, async () => undefined)).rejects.toMatchObject({ code: 'join-failed' });
+  await jest.advanceTimersByTimeAsync(4000);
+  await again;
+  expect(notedFaults()).toHaveLength(2);
 });

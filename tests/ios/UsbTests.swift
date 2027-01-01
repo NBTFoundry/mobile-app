@@ -90,7 +90,11 @@ final class Peer: CableStream {
     precondition(!RouteGuard.isUsbTarget("usb:0123456789abcdef0123456789ABCDEF:worker"))
     try RouteGuard.checkUsb(host: "usb:0123456789abcdef0123456789abcdef:worker", method: "POST", route: "/v1/wake")
     do { try RouteGuard.checkUsb(host: "usb:0123456789abcdef0123456789abcdef:worker", method: "GET", route: "/v1/wake"); preconditionFailure() }
-    catch let error as LinkError { precondition(error.code == "not-allowed") }
+    catch let error as LinkError { precondition(error.code == "not-allowed" && error.text == "not-allowed") }
+    // Why a join failed comes before the code, which stays the last word.
+    precondition(LinkError.join(domain: "NEHotspotConfigurationErrorDomain", code: 8).text == "ios-hotspot-8 join-failed")
+    precondition(LinkError.join(domain: "com.example.DIRECT-car", code: -1).text == "ios-other-1 join-failed")
+    precondition(LinkError("join-failed", cause: "no-address").text == "no-address join-failed")
     let canonical = "NBT-REQ-USB-1\nGET\n/v1/apps\nusb:0123456789abcdef0123456789abcdef:worker\n" +
       String(repeating: "a", count: 64) + "\n0\n" + String(repeating: "b", count: 64) + "\n"
     precondition(RequestText.valid(canonical))

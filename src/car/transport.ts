@@ -11,7 +11,8 @@ import { loadCars, type CarRecord } from '../store/cars';
 import { t } from '../i18n';
 import { currentConnection, setActiveRequestCar, setConnection } from './connection';
 import { describeError } from './messages';
-import { deviceSigner, nativeLink, linkCode } from './nativeLink';
+import { deviceSigner, joinCause, linkCode, nativeLink } from './nativeLink';
+import { noteFault } from '../store/faults';
 import { serialized } from './queue';
 import { IDLE_RELEASE_MS, releaseDelay } from './networkHold';
 const KEEP_AWAKE = 'nbt-car-action';
@@ -110,6 +111,8 @@ async function joinCar(car: Extract<Network, { connection?: 'wifi' }>, onRetry: 
         return;
       } catch (error) {
         const code = linkCode(error);
+        const cause = joinCause(error);
+        if (cause) noteFault(`join-failed: ${cause}`);
         if (code !== 'join-failed' || attempt > 0) {
           const failure = new LinkError(code);
           // Given way to the cable: the action goes on there, nothing failed.

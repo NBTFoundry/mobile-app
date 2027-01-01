@@ -17,6 +17,13 @@ export function linkCode(error: unknown): string {
   return (LINK_CODES as readonly string[]).includes(last) ? last : 'io';
 }
 
+/** Why a join failed, when the native code knew it (RouteGuard.swift `LinkError`): iOS's own error,
+ * or what was missing at the end. Nothing else of a native text is kept. */
+export function joinCause(error: unknown): string | undefined {
+  const text = error instanceof Error ? error.message : '';
+  return /(?:^|\s)(ios-[a-z]{1,16}-\d{1,5}|no-answer|no-address|other-address) join-failed$/.exec(text.trim())?.[1];
+}
+
 let progressCounter = 0;
 
 export const nativeLink: Link = {

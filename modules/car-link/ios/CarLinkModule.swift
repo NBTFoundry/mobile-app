@@ -42,7 +42,7 @@ public class CarLinkModule: Module {
   }
 
   private static func fail(_ e: LinkError) -> Exception {
-    Exception(name: "ERR_LINK", description: e.code, code: "ERR_LINK")
+    Exception(name: "ERR_LINK", description: e.text, code: "ERR_LINK")
   }
 
   private static func reject(_ promise: Promise, _ error: Error) {

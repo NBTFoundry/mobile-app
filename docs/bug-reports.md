@@ -11,7 +11,7 @@ A report about a community application (another developer's, `store/appMaker.ts`
 | --- | --- | --- |
 | The report: headers and the description | `compose.ts` | 4000 characters, 16 KiB |
 | Logs from the car: NBT Manager's, iDrive's, the application's, the newest crash report | `collect.ts`, one car action | 256 KiB each, the newest lines |
-| This app's activity since it was opened, without the car's name | `phoneLog.ts` | same |
+| This app's activity since it was opened, without the car's name; why iOS could not join the car's Wi-Fi (its error's number) | `phoneLog.ts` | same |
 | Up to 3 pictures (PNG, JPEG, WebP, HEIC, AVIF, told by their first bytes) | the file picker | 3 MiB each |
 
 - **Headers:** `Report` (the id), `Phone app`, `System`, `Device`, `Language`, `About`, `NBT Manager`, `Head unit` (when known, from the installer for installation reports or the selected car otherwise), `Link`, `Contact` (optional, one line), `Files`, `Masked`. Rules and limits: the `bug` object of `src/crash/rules.json`, shared with the intake; `checkReport` mirrors the intake's check.

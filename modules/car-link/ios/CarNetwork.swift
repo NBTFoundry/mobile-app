@@ -70,7 +70,7 @@ final class CarNetwork {
     }
     // iOS reports success even when the passphrase is wrong; no address means no join.
     _ = drop()
-    throw LinkError("join-failed")
+    throw LinkError("join-failed", cause: Self.addresses().isEmpty ? "no-address" : "other-address")
   }
 
   private func apply(ssid: String, passphrase: String, generation mine: Int) throws {
@@ -85,7 +85,7 @@ final class CarNetwork {
     let deadline = Date().addingTimeInterval(Double(Self.joinMs) / 1000)
     while done.wait(timeout: .now() + 0.25) == .timedOut {
       if lock.locked({ generation }) != mine { _ = drop(); throw LinkError("cancelled") }
-      if Date() > deadline { _ = drop(); throw LinkError("join-failed") }
+      if Date() > deadline { _ = drop(); throw LinkError("join-failed", cause: "no-answer") }
     }
     guard let failure = failure as NSError? else { return }
     if failure.domain == NEHotspotConfigurationErrorDomain,
@@ -93,7 +93,7 @@ final class CarNetwork {
     _ = drop()
     if failure.domain == NEHotspotConfigurationErrorDomain,
        failure.code == NEHotspotConfigurationError.userDenied.rawValue { throw LinkError("cancelled") }
-    throw LinkError("join-failed")
+    throw LinkError.join(domain: failure.domain, code: failure.code)
   }
 
   private func set(_ found: CarInterface, held joined: (ssid: String, passphrase: String)?) {
@@ -141,10 +141,18 @@ final class CarNetwork {
 
   /** Interfaces (not cellular, VPN or loopback) with an address on a car address's link. */
   static func interfaces() -> [CarInterface] {
+    addresses().flatMap { found in
+      RouteGuard.carAddresses.filter { RouteGuard.onCarLink(local: found.local, prefix: found.prefix, ip: $0) }
+        .map { CarInterface(name: found.name, index: if_nametoindex(found.name), carIp: $0) }
+    }
+  }
+
+  /** The IPv4 addresses of the phone's interfaces, without cellular, VPN and loopback. */
+  private static func addresses() -> [(name: String, local: UInt32, prefix: Int)] {
     var first: UnsafeMutablePointer<ifaddrs>?
     guard getifaddrs(&first) == 0, let first else { return [] }
     defer { freeifaddrs(first) }
-    var out: [CarInterface] = []
+    var out: [(name: String, local: UInt32, prefix: Int)] = []
     for entry in sequence(first: first, next: { $0.pointee.ifa_next }) {
       let item = entry.pointee
       let flags = Int32(item.ifa_flags)
@@ -155,10 +163,7 @@ final class CarNetwork {
       if ["utun", "pdp_ip", "ipsec", "awdl", "llw", "lo"].contains(where: name.hasPrefix) { continue }
       let local = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
       let mask = netmask.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { UInt32(bigEndian: $0.pointee.sin_addr.s_addr) }
-      let prefix = mask.nonzeroBitCount
-      for ip in RouteGuard.carAddresses where RouteGuard.onCarLink(local: local, prefix: prefix, ip: ip) {
-        out.append(CarInterface(name: name, index: if_nametoindex(name), carIp: ip))
-      }
+      out.append((name: name, local: local, prefix: mask.nonzeroBitCount))
     }
     return out
   }
