@@ -9,7 +9,7 @@ import { fileFormat } from '../protocol/packageHeader';
 import { carPlatform, runsOn } from '../protocol/platform';
 import { managerReads } from '../protocol/replies';
 import type { CarRecord } from './cars';
-import { catalogApps, releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
+import { catalogApps, managerFor, releaseFor, type Catalog, type CatalogApp, type CatalogRelease, type Reads } from './catalog';
 import { carIconKey, type AppArtwork } from './appIcons';
 import { appLabel, newestFor, type LibraryEntry } from './library';
 import { readyFor } from './patches';
@@ -72,7 +72,8 @@ export function appItem(id: string, car: CarRecord | undefined, library: Library
   const entry = catalogApps(catalog, unit).find(a => a.id === id);
   const reads = carReads(car);
   // The newest release the car reads: an older manager is offered its own update first.
-  const offered = entry && releaseFor(entry, betas, reads);
+  const releaseOf = (app: CatalogApp, read?: Reads) => manager ? managerFor(app, betas, unit, read) : releaseFor(app, betas, read);
+  const offered = entry && releaseOf(entry, reads);
   const installed = manager ? car?.manager ?? undefined : car?.apps?.find(a => a.id === id);
   const onCar = !!car && (manager || !!installed);
   const held = newestFor(library, id, unit);
@@ -88,7 +89,7 @@ export function appItem(id: string, car: CarRecord | undefined, library: Library
   const early = online && waitFor(id, car, online.files[0]?.format, true);
   const step: Step = online && !early ? 'get' : !car || !send ? 'none' : onCar ? 'update' : 'install';
   // The newest version the car's NBT Manager cannot read, from the catalog or this phone.
-  const newest = entry && releaseFor(entry, betas);
+  const newest = entry && releaseOf(entry);
   const unread = [
     ...(newest ? [{ version: newest.version, sequence: newest.sequence, format: newest.files[0]?.format,
       prerelease: newest.prerelease }] : []),

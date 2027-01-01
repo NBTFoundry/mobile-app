@@ -250,6 +250,22 @@ describe('the original NBT', () => {
     expect(evoOnly.betaOnly).toBe(0);
   });
 
+  it('offers an NBT on the older stable NBT Manager the beta its unit needs, until one is stable', () => {
+    const x86 = (...releases: [string, string, boolean?][]): Catalog => ({ ...catalog(online('manager', 'NBT Manager', ...releases)),
+      platforms: { [X86]: [{ ...online('manager', 'NBT Manager', ...releases), platform: X86 }] } });
+    const on = (version: string, sequence: string) => ({ ...nbt([]), manager: { ...nbt([]).manager!, version, sequence } });
+    const now = x86(['0.59.1', '59001'], ['0.60.6', '60006', true], ['0.60.7', '60007', true]);
+    expect(appItem('manager', on('0.59.1', '59001'), [], now, false)).toMatchObject({ step: 'get', target: '0.60.7' });
+    expect(appItem('manager', on('0.60.6', '60006'), [], now, false)).toMatchObject({ step: 'get', target: '0.60.7' });
+    expect(appItem('manager', on('0.60.7', '60007'), [], now, false)).toMatchObject({ step: 'none' });
+    // A stable one with the fixes: later betas only for those who ask.
+    const later = x86(['0.60.8', '60008'], ['0.61.0', '61000', true]);
+    expect(appItem('manager', on('0.59.1', '59001'), [], later, false)).toMatchObject({ step: 'get', target: '0.60.8' });
+    expect(appItem('manager', on('0.60.8', '60008'), [], later, false)).toMatchObject({ step: 'none' });
+    // An NBT Evo: its stable one.
+    expect(appItem('manager', car([], ['0.59.1', '59001']), [], now, false)).toMatchObject({ step: 'none' });
+  });
+
   it('never sends NBT Evo\'s files to an original NBT, nor its own to an NBT Evo', () => {
     const library = [held('doom', '1.0.24', '24'), held('manager', '0.51.0', '51000'), forNbt(held('manager', '0.50.1', '50001'))];
     const onNbt = appList(nbt([['doom', '1.0.0', '1']]), library, undefined, false);

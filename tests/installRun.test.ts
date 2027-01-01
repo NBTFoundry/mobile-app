@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 import { installPackage, installRun, NoPackage, StoppedFollowing } from '../src/protocol/actions';
-import { CarError, type CarSession } from '../src/protocol/session';
+import { CarError, LinkError, type CarSession } from '../src/protocol/session';
 
 /** A car that answers each route from a script; what it was asked, in order. */
-function car(script: Record<string, (string | CarError)[]>) {
+function car(script: Record<string, (string | CarError | LinkError)[]>) {
   const asked: string[] = [];
   const session = {
     ok: async (route: string, body?: { kind: string; text?: unknown }) => {
       asked.push(body?.kind === 'text' && typeof body.text === 'string' ? `${route} ${body.text.trim()}` : route);
       const next = script[route]?.shift();
       if (next === undefined) throw new Error(`unexpected ${route}`);
-      if (next instanceof CarError) throw next;
+      if (next instanceof Error) throw next;
       return { status: route === '/v1/upload' ? 202 : 200, body: next };
     },
   } as unknown as CarSession;
@@ -64,6 +64,20 @@ describe('Update all', () => {
     expect(outcomes.map(s => s.state)).toEqual(['installed', 'failed', 'failed']);
     expect(seen.filter(s => s.startsWith('start'))).toEqual(['start 0', 'start 1', 'start 2']);
     expect(batch).toEqual(['verified', 'installing', 'installing', 'failed']);
+  });
+
+  it('goes on with the batch past a lost answer, and gives up when the car is gone', async () => {
+    const script = (lost: number) => car({
+      '/v1/companion/event': ['OK\n'],
+      '/v1/upload': ['STATUS\twaiting\tChecking the package\n', new CarError(400, 'bad-request')],
+      '/v1/status': [...Array<LinkError>(lost).fill(new LinkError('timeout')), 'STATUS\tstaged\tPackage checked\n',
+        new LinkError('timeout'), 'STATUS\tverified\tPackage verified; approve in iDrive\n',
+        'STATUS\tinstalled\tUpdates installed\n'],
+    });
+    const files = [{ ...file(1), app: 'gauges' }, { ...file(2), app: 'doom' }];
+    const outcomes = await installRun(script(2).session, files, hooks().hooks, follow);
+    expect(outcomes.map(s => s.state)).toEqual(['installed', 'failed']);
+    await expect(installRun(script(3).session, files, hooks().hooks, follow)).rejects.toMatchObject({ code: 'timeout' });
   });
 
   it('announces the batch again without a package it cannot download in its patch\'s place', async () => {

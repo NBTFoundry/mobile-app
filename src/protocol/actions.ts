@@ -34,25 +34,27 @@ const LOST_POLLS = 2;
 /** Polls this key's last action until it ends, the deadline passes or the driver stops following. */
 export async function followStatus(session: CarSession, follow: Follow, deadlineMs: number): Promise<Status> {
   const started = Date.now();
-  let lost = 0;
   for (;;) {
-    if (follow.cancel.cancelled) throw new StoppedFollowing();
-    let reply;
-    try {
-      reply = await session.ok('/v1/status');
-    } catch (error) {
-      if (!(error instanceof LinkError) || error.code === 'stopped' || ++lost > LOST_POLLS) throw error;
-      await follow.wait(1000);
-      continue;
-    }
-    lost = 0;
-    const status = parseStatus(reply.body);
+    const status = await pollStatus(session, follow, 1000);
     follow.onStatus(status);
     if (isTerminal(status.state)) return status;
     if (Date.now() - started > deadlineMs) {
       return { state: 'expired', message: 'No result from the car' };
     }
     await follow.wait(1000);
+  }
+}
+
+/** One answer about this key's last action, past up to `LOST_POLLS` lost ones. */
+async function pollStatus(session: CarSession, follow: Pick<Follow, 'cancel' | 'wait'>, pauseMs: number): Promise<Status> {
+  for (let lost = 0; ;) {
+    if (follow.cancel.cancelled) throw new StoppedFollowing();
+    try {
+      return parseStatus((await session.ok('/v1/status')).body);
+    } catch (error) {
+      if (!(error instanceof LinkError) || error.code === 'stopped' || ++lost > LOST_POLLS) throw error;
+      await follow.wait(pauseMs);
+    }
   }
 }
 
@@ -269,7 +271,7 @@ async function stagePackage(session: CarSession, file: PackageFile,
   } catch (error) {
     if (!(error instanceof CarError) || error.status !== 400) throw error;
     // Left out; the batch goes on (`staged`) or, after the last, is at its review (`verified`).
-    const after = parseStatus((await session.ok('/v1/status')).body);
+    const after = await pollStatus(session, follow, 500);
     if (!['failed', 'full', 'staged', 'verified'].includes(after.state)) throw error;
     follow.onStatus(after);
     return after.state === 'failed' || after.state === 'full' ? after : { state: 'failed', message: 'Package rejected' };
@@ -280,7 +282,7 @@ async function stagePackage(session: CarSession, file: PackageFile,
     if (follow.cancel.cancelled) throw new StoppedFollowing();
     if (Date.now() - started > 5 * 60_000) return { state: 'expired', message: 'No result from the car' };
     await follow.wait(500);
-    status = parseStatus((await session.ok('/v1/status')).body);
+    status = await pollStatus(session, follow, 500); // one lost answer ended the whole batch
     follow.onStatus(status);
   }
   return status;

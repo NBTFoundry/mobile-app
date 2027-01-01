@@ -7,7 +7,7 @@
 import { parseInstallerCores, type InstallerCore } from '../installer/core/catalog';
 import { File, Paths } from 'expo-file-system';
 import { compareU64, isHex, isU64 } from '../protocol/bytes';
-import { EVO, PLATFORM_ID } from '../protocol/platform';
+import { EVO, ORIGINAL_NBT, PLATFORM_ID } from '../protocol/platform';
 import { parsePropertyLine, type PackageProperty } from '../protocol/packageHeader';
 import { parseCover, type AppCover } from './appCovers';
 import { parseArtwork, type AppArtwork } from './appIcons';
@@ -259,6 +259,21 @@ const readsAny: Reads = () => true;
 export function releaseFor(app: CatalogApp, betas: boolean, reads: Reads = readsAny): CatalogRelease | undefined {
   return [...app.releases].filter(r => (betas || !r.prerelease) && reads(r.files[0]?.format))
     .sort((a, b) => compareU64(b.sequence, a.sequence))[0];
+}
+
+/** The oldest sensible NBT Manager for a head unit whose stable one lacks fixes it needs (NBT: the menu's,
+ * 0.60.6; the installer core's `stable_from`): until one from there on is stable, the newest beta. */
+const STABLE_FROM: Record<string, string> = { [ORIGINAL_NBT]: '60006' };
+
+/** NBT Manager's release for a head unit, for a first install and for a car that runs it: an NBT on the
+ * older stable one was told that nothing newer exists. */
+export function managerFor(app: CatalogApp, betas: boolean, platform: string, reads: Reads = readsAny): CatalogRelease | undefined {
+  const release = releaseFor(app, betas, reads);
+  const from = STABLE_FROM[platform];
+  const has = (r: CatalogRelease | undefined) => !!from && !!r && compareU64(r.sequence, from) >= 0;
+  if (betas || !from || has(release)) return release;
+  const beta = releaseFor(app, true, reads);
+  return has(beta) ? beta : release;
 }
 
 /** A newer release than the car runs, online, for its head unit. */
