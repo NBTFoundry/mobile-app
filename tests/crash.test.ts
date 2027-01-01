@@ -203,6 +203,31 @@ describe('car tags', () => {
   });
 });
 
+describe('how a run ended', () => {
+  // The manager's own texts (its tools/check_crash_rules.py reads them from its sources). One the
+  // rules do not know drops the whole report: 15 s came with NBT Manager 0.60.9.
+  it.each([
+    "stopped: it did not signal ready (write 'R' to fd 3) within 5 s",
+    "stopped: it did not signal ready (write 'R' to fd 3) within 15 s",
+    'manager GUI not ready within 5 s',
+    'manager GUI not ready within 15 s',
+    'manager GUI start failed (I/O error)',
+    'manager worker start failed (No such file or directory)',
+  ])('sends a report that says "%s"', ending => {
+    const raw = sampleReport('doom', '7').replace(/^Ended: .*$/m, `Ended: ${ending}`)
+      .replace('[doom] stage: run ', ending.startsWith('manager') ? '$&' : `$&\n--- 2026-11-29 12:00:00 ${ending}`);
+    const text = scrubReport(raw, '0.4.0')!;
+    expect(text).toContain(`\nEnded: ${ending}\n`);
+    if (!ending.startsWith('manager')) expect(text).toContain(`\n--- 2026-11-29 12:00:00 ${ending}\n`);
+    expect(validateReport(text)).toMatchObject({ ok: true });
+  });
+
+  it('still drops a path in place of the error', () => {
+    const raw = sampleReport('doom', '7').replace(/^Ended: .*$/m, 'Ended: manager GUI start failed (/home/me/x)');
+    expect(scrubReport(raw, '0.4.0')).toBeNull();
+  });
+});
+
 describe('scrub and validation vectors', () => {
   const scrubDir = join(VECTORS, 'scrub');
   const inputs = readdirSync(scrubDir).filter(f => f.endsWith('.in.txt')).sort();
